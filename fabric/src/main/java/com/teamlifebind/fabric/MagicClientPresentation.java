@@ -1,5 +1,10 @@
 package com.teamlifebind.fabric;
 
+import com.teamlifebind.common.MagicChannelProgress;
+import com.teamlifebind.common.MagicHitFeedback;
+import com.teamlifebind.common.MagicMechanic;
+import com.teamlifebind.common.MagicSelection;
+import com.teamlifebind.common.SpellBookText;
 import com.teamlifebind.common.SpellCatalogue;
 import com.teamlifebind.common.SpellDefinition;
 import com.teamlifebind.common.SpellGeometry;
@@ -17,15 +22,34 @@ public final class MagicClientPresentation {
     private static MagicSyncPayload snapshot = new MagicSyncPayload(100, 100, 0, 0, List.of(), List.of());
     private static Consumer<MagicInputPayload> sender = ignored -> {};
     private static Object level, player;
+    private static final MagicSelection selection = new MagicSelection();
     private static boolean hadControl;
     private static int elapsed;
     private static float oldPose, castingPose;
     private static long animationAge;
     private static int castTotal;
+    private static final MagicChannelProgress.Timer channelTimer = new MagicChannelProgress.Timer();
     private static final int[] cooldownTotals = new int[3];
     private MagicClientPresentation() {}
+    public static void receiveScene(MagicScenePayload packet) {
+        MagicShaderRenderer.accept(packet);
+        Minecraft client = Minecraft.getInstance();
+        if (client.player == null || client.level == null || !packet.caster().equals(client.player.getUUID())
+                || !packet.dimension().equals(client.level.dimension().identifier())) return;
+        switch (packet.operation()) {
+            case MagicScenePayload.CLEAR_CASTER -> channelTimer.clear();
+            case MagicScenePayload.REMOVE_RUN -> channelTimer.removeRun(packet.sceneId());
+            case MagicScenePayload.REMOVE -> channelTimer.remove(packet.sceneId());
+            case MagicScenePayload.UPSERT -> {
+                if (packet.phase() == SpellGeometry.Phase.TRAVEL.ordinal() && packet.mechanic() == MagicMechanic.CHANNEL.ordinal())
+                    channelTimer.update(packet.sceneId(), SpellCatalogue.byId(packet.spellId()), (int) packet.ageTicks(), client.level.getGameTime());
+            }
+        }
+    }
     public static void receive(MagicSyncPayload value) {
         if (value.learned().size() > 3 || value.learned().size() != value.cooldowns().size() || value.learned().stream().anyMatch(id -> SpellCatalogue.byId(id) == null)) return;
+        if (value.selected() < 0 || value.selected() >= Math.max(1, value.learned().size())) return;
+        selection.sync(value.selected(), !value.learned().equals(snapshot.learned()));
         int previousCast = Math.max(0, snapshot.castRemaining() - elapsed);
         if (value.castRemaining() == 0) castTotal = 0;
         else if (previousCast == 0 || value.selected() != snapshot.selected() || value.castRemaining() > previousCast + 2) castTotal = value.castRemaining();
@@ -43,13 +67,23 @@ public final class MagicClientPresentation {
         if (client.level != level || client.player != player) {
             if (hadControl && channel) send.accept(new MagicInputPayload(0, MagicInputPayload.CANCEL));
             snapshot = new MagicSyncPayload(100, 100, 0, 0, List.of(), List.of()); elapsed = 0;
+            selection.sync(0, true);
+            channelTimer.clear();
             level = client.level; player = client.player; hadControl = false;
             oldPose = castingPose = 0; animationAge = 0;
             castTotal = 0; java.util.Arrays.fill(cooldownTotals, 0);
         }
         elapsed++;
-        boolean control = channel && controls(client);
-        if (hadControl && !control && channel) send.accept(new MagicInputPayload(0, MagicInputPayload.CANCEL));
+        // Opening the picker releases the mouse. This keeps the current chant alive
+        // without enabling gameplay key bindings over any screen.
+        boolean control = channel && (controls(client) || viewingWheel(client));
+        if (control) {
+            selection.tick(TeamMagicClient.SCROLL.isDown());
+            flushSelection();
+        } else {
+            selection.clearInput();
+            if (hadControl && channel) send.accept(new MagicInputPayload(0, MagicInputPayload.CANCEL));
+        }
         hadControl = control;
         oldPose = castingPose;
         float desired = control && snapshot.castRemaining() > elapsed ? 1 : 0;
@@ -58,11 +92,31 @@ public final class MagicClientPresentation {
         animationAge++;
     }
     public static boolean focus(Minecraft client) { return client.player != null && !snapshot.learned().isEmpty(); }
-    public static boolean controls(Minecraft client) { return focus(client) && client.level != null && client.getConnection() != null && client.player.isAlive() && !client.player.isSpectator() && client.gui.screen() == null && client.gui.overlay() == null && client.isWindowActive() && client.mouseHandler.isMouseGrabbed(); }
-    public static void cast() { if (!snapshot.learned().isEmpty()) sender.accept(new MagicInputPayload(snapshot.selected(), MagicInputPayload.CAST)); }
-    public static void select(int slot) { if (slot < 0 || slot >= snapshot.learned().size()) return; sender.accept(new MagicInputPayload(slot, MagicInputPayload.SELECT)); snapshot = new MagicSyncPayload(snapshot.mana(), snapshot.maximum(), slot, snapshot.castRemaining(), snapshot.learned(), snapshot.cooldowns()); }
-    public static void scroll(double direction) { int count = snapshot.learned().size(); if (count > 0 && direction != 0) select(Math.floorMod(snapshot.selected() + (direction > 0 ? -1 : 1), count)); }
-    public static int selected() { return snapshot.selected(); }
+    private static boolean available(Minecraft client) {
+        return focus(client) && client.level != null && client.getConnection() != null && client.player.isAlive()
+            && !client.player.isSpectator() && client.gui.overlay() == null && client.isWindowActive();
+    }
+    public static boolean controls(Minecraft client) {
+        return client.gui.screen() == null && available(client) && client.mouseHandler.isMouseGrabbed();
+    }
+    static boolean viewingWheel(Minecraft client) {
+        return client.gui.screen() instanceof MagicWheelScreen && available(client);
+    }
+    private static void flushSelection() {
+        int slot = selection.flush();
+        if (slot >= 0) sender.accept(new MagicInputPayload(slot, MagicInputPayload.SELECT));
+    }
+    public static void cast() {
+        if (snapshot.learned().isEmpty()) return;
+        flushSelection();
+        sender.accept(new MagicInputPayload(selected(), MagicInputPayload.CAST));
+    }
+    public static void select(int slot) {
+        selection.select(slot, snapshot.learned().size());
+        flushSelection();
+    }
+    public static void scroll(double direction) { selection.scroll(direction, snapshot.learned().size()); }
+    public static int selected() { return selection.selected(); }
     public static boolean shouldTransform(net.minecraft.world.item.ItemStack stack, net.minecraft.world.InteractionHand hand) {
         return hand == net.minecraft.world.InteractionHand.MAIN_HAND && castingPose > 0.001F
             && stack.getItem() instanceof TeamMagicItem item && item.kind() == TeamMagicItem.Kind.GRIMOIRE;
@@ -95,21 +149,59 @@ public final class MagicClientPresentation {
 
     static NativeHud.Magic hudModel() {
         var slots = new java.util.ArrayList<NativeHud.Slot>(3);
+        int progressRemaining = Math.max(0, snapshot.castRemaining() - elapsed);
+        int chanting = progressRemaining > 0 ? snapshot.selected() : -1;
+        Minecraft client = Minecraft.getInstance();
+        var channel = progressRemaining == 0 && client.level != null && client.level == level && client.player == player
+            ? channelTimer.current(client.level.getGameTime()) : null;
+        int channelSlot = channel == null ? -1 : snapshot.learned().indexOf(channel.spell().id());
         for (int index = 0; index < 3; index++) {
             SpellDefinition spell = at(index);
             int remaining = cooldown(index);
             boolean affordable = spell != null && snapshot.mana() >= spell.manaCost();
-            String state = spell == null ? "" : remaining > 0 ? NativeHud.seconds(remaining)
-                : NativeHudRenderer.text(affordable ? "ready" : "low_mana");
+            String state = spell == null ? "" : chanting == index ? NativeHudRenderer.text("casting")
+                : channelSlot == index ? NativeHudRenderer.text("channeling")
+                : remaining > 0 ? NativeHud.seconds(remaining)
+                : snapshot.maximum() < spell.manaCost() ? NativeHudRenderer.text("mana_capacity", spell.manaCost())
+                : affordable ? NativeHudRenderer.text("ready")
+                : NativeHudRenderer.text("mana_missing", (int) Math.ceil(spell.manaCost() - snapshot.mana()));
+            String detail = "";
+            if (spell != null) {
+                var strike = SpellBookText.strongestStrike(spell);
+                detail = Component.translatable(spell.superTier() ? "magic.teamlifebind.slot_peak" : "magic.teamlifebind.slot_detail",
+                    mechanicName(strike.mechanic()), MagicHitFeedback.hearts(strike.healthPoints()), NativeHud.seconds(spell.castTicks())).getString();
+            }
             slots.add(new NativeHud.Slot(name(spell), state, spell == null ? NativeHud.QUIET : TeamMagicRuntime.color(spell.school()),
                 spell == null ? 0 : spell.tier(), spell == null ? 0 : spell.manaCost(), remaining,
-                Math.max(remaining, cooldownTotals[index]), spell != null, affordable));
+                Math.max(remaining, cooldownTotals[index]), spell != null, affordable, detail,
+                spell != null && spell.mechanics().contains(MagicMechanic.CHANNEL) ? MagicChannelProgress.cost(spell) : 0));
+        }
+        int progressTotal = castTotal;
+        String progressLabel = chanting < 0 ? "" : NativeHudRenderer.text("casting") + " · " + name(at(chanting));
+        if (channelSlot >= 0) {
+            String label = name(channel.spell());
+            if (channel.spell().superTier()) label += " " + (channel.stage() + 1) + "/" + channel.spell().mechanics().size();
+            progressLabel = NativeHudRenderer.text("channel_status", label, channel.cost());
+            progressRemaining = channel.remainingTicks();
+            progressTotal = channel.totalTicks();
+        } else if (progressRemaining == 0) {
+            var ritual = MagicShaderRenderer.localRitual(Minecraft.getInstance());
+            if (ritual != null) {
+                progressLabel = NativeHudRenderer.text("ritual_stage", ritual.stageNumber(), ritual.stageCount(),
+                    mechanicName(ritual.mechanic()));
+                progressRemaining = ritual.remainingTicks();
+                progressTotal = ritual.stageTicks();
+            }
         }
         return new NativeHud.Magic(NativeHudRenderer.text("mana"),
             NativeHudRenderer.text("mana"), snapshot.learned().isEmpty() ? NativeHudRenderer.text("unlearned_hint")
                 : NativeHudRenderer.text("magic_hint", TeamMagicClient.CAST.getTranslatedKeyMessage(),
-                    TeamMagicClient.WHEEL.getTranslatedKeyMessage()), NativeHudRenderer.text("casting"),
-            snapshot.mana(), snapshot.maximum(), snapshot.selected(), slots,
-            Math.max(0, snapshot.castRemaining() - elapsed), castTotal);
+                    TeamMagicClient.WHEEL.getTranslatedKeyMessage()), progressLabel,
+            snapshot.mana(), snapshot.maximum(), selected(), slots,
+            progressRemaining, progressTotal, chanting, channelSlot);
+    }
+
+    private static Component mechanicName(MagicMechanic mechanic) {
+        return Component.translatable("magic.teamlifebind.mechanic." + mechanic.name().toLowerCase(java.util.Locale.ROOT));
     }
 }

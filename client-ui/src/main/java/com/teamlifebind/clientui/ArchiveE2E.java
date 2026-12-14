@@ -42,6 +42,7 @@ final class ArchiveE2E {
     private static RenderProbe renderProbe;
     private static ChatProbe chatProbe;
     private static ArchiveInteractionProbe interactionProbe;
+    private static IntegratedArenaProbe integratedArena;
     static void tick(){
         if(done)return;
         try{
@@ -88,7 +89,18 @@ final class ArchiveE2E {
             }
             switch(step){
                 case 0->{mc.player.closeContainer();use(1,0);next();}
-                case 1->{require(mc.player.containerMenu instanceof ChestMenu,"Real chest did not open: player="+mc.player.blockPosition()+" origin="+origin+" target="+mc.level.getBlockState(origin.offset(1,0,0))+" screen="+(mc.gui.screen()==null?"none":mc.gui.screen().getClass().getSimpleName()));require(ArchivePresenter.document()!=null,"Chest is not an HTML layout");snapshot("world-chest");}
+                case 1->{
+                    require(mc.player.containerMenu instanceof ChestMenu,"Real chest did not open: player="+mc.player.blockPosition()+" origin="+origin+" target="+mc.level.getBlockState(origin.offset(1,0,0))+" screen="+(mc.gui.screen()==null?"none":mc.gui.screen().getClass().getSimpleName()));
+                    var doc=ArchivePresenter.document();
+                    require(doc!=null,"Chest is not an HTML layout");
+                    var first=doc.getElementById("inventory-slot-0").getBoundingClientRect();
+                    var ninth=doc.getElementById("inventory-slot-8").getBoundingClientRect();
+                    var tenth=doc.getElementById("inventory-slot-9").getBoundingClientRect();
+                    require(first.width>1 && Math.abs(first.top-ninth.top)<1 && tenth.top>first.top && Math.abs(first.left-tenth.left)<1,
+                        "Chest storage must use nine columns in native order");
+                    require(!overlayVisible("notifications"),"Notification obscured the container header");
+                    snapshot("world-chest");
+                }
                 case 2->{click(0,InputConstants.MOUSE_BUTTON_LEFT,0);next();}
                 case 3->{require(mc.player.containerMenu.getCarried().is(Items.DIAMOND)&&mc.player.containerMenu.getCarried().getCount()==16,"Pickup did not survive server acknowledgement: carried="+mc.player.containerMenu.getCarried()+" slot0="+mc.player.containerMenu.getSlot(0).getItem());click(27,InputConstants.MOUSE_BUTTON_LEFT,0);next();}
                 case 4->{require(mc.player.containerMenu.getCarried().isEmpty()&&mc.player.containerMenu.getSlot(27).getItem().getCount()==16,"Placement did not reach the server");click(27,InputConstants.MOUSE_BUTTON_LEFT,InputConstants.MOD_SHIFT);next();}
@@ -160,13 +172,17 @@ final class ArchiveE2E {
                 case 23->{mc.player.closeContainer();use(3,2);next();}
                 case 24->{snapshot("world-smithing");}
                 case 25->{mc.player.closeContainer();mc.gui.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player));next();}
-                case 26->{require(mc.gui.screen() instanceof MenuAccess<?>,"Inventory did not open");snapshot("world-inventory");}
+                case 26->{
+                    require(mc.gui.screen() instanceof MenuAccess<?>,"Inventory did not open");
+                    require(!overlayVisible("bosses"),"Boss bar overlapped the inventory header");
+                    snapshot("world-inventory");
+                }
                 case 27->{mc.player.closeContainer();mc.gui.setScreen(new net.minecraft.client.gui.screens.ChatScreen("",false));next();}
                 case 28->{
                     var document=ArchivePresenter.document();require(document!=null,"Chat did not use HTML");try(var ignored=Document.withContext(document)){var input=document.querySelector(".native-input");require(input!=null,"Native chat input was omitted");input.setValue("archive-ui-loopback-message");input.dispatchEvent(new com.teamlifebind.aui.event.Event(input,"input",true));}
                     require(((com.teamlifebind.clientui.mixin.ArchiveChatScreenAccess)mc.gui.screen()).tlb$input().getValue().equals("archive-ui-loopback-message"),"Chat HTML input lost native validation");snapshot("world-chat");
                 }
-                case 29->{ArchivePresenter.key(mc.gui.screen(),new net.minecraft.client.input.KeyEvent(InputConstants.KEY_RETURN,0,0));next();}
+                case 29->{ArchivePresenter.key(mc.gui.screen(),new net.minecraft.client.input.KeyEvent(InputConstants.KEY_RETURN,0,0, false));next();}
                 case 30->{require(mc.gui.screen()==null,"Chat confirmation did not return to the world");require(ArchiveOverlays.messages(true).stream().anyMatch(message->message.content().getString().contains("archive-ui-loopback-message")),"Chat message was not echoed by the loopback server");evidence.add("PASS HTML chat input, native validation, native Enter and server echo");mc.gui.setScreen(new net.minecraft.client.gui.screens.advancements.AdvancementsScreen(mc.getConnection().getAdvancements()));next();}
                 case 31->{require(ArchiveModel.read(mc.gui.screen()).controls.stream().anyMatch(c->c.source() instanceof ArchiveSpecials.AdvancementEntry),"Advancement cards missing");snapshot("world-advancements");}
                 case 32->{mc.gui.setScreen(null);mc.gui.hud.getTabList().setVisible(true);mc.options.keyPlayerList.setDown(true);next();}
@@ -194,12 +210,16 @@ final class ArchiveE2E {
                     snapshot("world-pause-reload");
                 }
                 case 49->{
-                    ArchivePresenter.key(mc.gui.screen(),new net.minecraft.client.input.KeyEvent(InputConstants.KEY_ESCAPE,0,0));
+                    ArchivePresenter.key(mc.gui.screen(),new net.minecraft.client.input.KeyEvent(InputConstants.KEY_ESCAPE,0,0, false));
                     require(mc.gui.screen()==null,"Escape waited for an exit animation before returning control to the game");
                     require(AuiScreenTransitions.active(),"Escape skipped the UI-only exit transition");
                     evidence.add("PASS native Escape closes immediately and retains a "+AuiInkTransition.CLOSE_MILLIS+"ms UI-only exit transition");next();
                 }
-                case 50->{snapshot("world-hud-reload");}
+                case 50->{
+                    require(overlayVisible("bosses"),"Boss bar did not return after closing the refreshed menu");
+                    evidence.add("PASS boss bar clears the inventory header and returns after menu reload");
+                    snapshot("world-hud-reload");
+                }
                 default->{
                     if(chatProbe==null)chatProbe=new ChatProbe();
                     if(!chatProbe.tick())return;
@@ -249,10 +269,10 @@ final class ArchiveE2E {
                     var input=(com.teamlifebind.aui.element.AbstractText)doc.querySelector(".native-input");
                     require(input.getCursor()=="你好😀".length(),"Unicode chat prefix cursor is not at the end");input.insertText("!");
                     require(input.getValue().equals("你好😀!"),"Unicode typing did not append");
-                    ArchivePresenter.key(mc.gui.screen(),new net.minecraft.client.input.KeyEvent(InputConstants.KEY_UP,org.lwjgl.sdl.SDLKeycode.SDLK_UP,0));
+                    ArchivePresenter.key(mc.gui.screen(),new net.minecraft.client.input.KeyEvent(InputConstants.KEY_UP,org.lwjgl.sdl.SDLKeycode.SDLK_UP,0, false));
                     require(input.getValue().equals("/help history-fixture")&&input.getCursor()==input.getValue().length(),"Chat history did not restore its end caret: "+input.getValue()+" cursor="+input.getCursor());
                 }
-                ArchivePresenter.key(mc.gui.screen(),new net.minecraft.client.input.KeyEvent(InputConstants.KEY_ESCAPE,0,0));
+                ArchivePresenter.key(mc.gui.screen(),new net.minecraft.client.input.KeyEvent(InputConstants.KEY_ESCAPE,0,0, false));
                 evidence.add("PASS CHAT_CARET prefix, Unicode append, manual middle editing and native command history");advance();return false;
             }
             if(ticks-began<20)return false;
@@ -268,7 +288,7 @@ final class ArchiveE2E {
                 var doc=ArchivePresenter.document();if(doc==null||!AuiPageReadiness.ready(doc))return false;
                 require(ArchiveOverlays.messages(true).stream().anyMatch(message->message.content().getString().equals(full)),"HUD preview destroyed the full native message");
                 require(doc.querySelectorAll(".conversation-line").stream().anyMatch(line->line.getTextContent().equals(full)),"Full native message is not available in the HTML chat history");
-                shot("history");ArchivePresenter.key(mc.gui.screen(),new net.minecraft.client.input.KeyEvent(InputConstants.KEY_ESCAPE,0,0));
+                shot("history");ArchivePresenter.key(mc.gui.screen(),new net.minecraft.client.input.KeyEvent(InputConstants.KEY_ESCAPE,0,0, false));
                 require(mc.gui.screen()==null,"Chat cannot close immediately");
                 evidence.add("PASS CHAT_PREVIEW real fonts; short/long messages; resize; resource refresh; whole cards; complete native history");
                 advance();return false;
@@ -328,6 +348,12 @@ final class ArchiveE2E {
         }
         if(navigation==4&&mc.level!=null&&mc.player!=null){
             require(mc.getSingleplayerServer()!=null,"World selector did not open the isolated single-player save");
+            if (Boolean.getBoolean("teamlifebind.archive.arena.test")) {
+                if (integratedArena == null) integratedArena = new IntegratedArenaProbe();
+                if (!integratedArena.tick(mc)) return false;
+                evidence.add("PASS CLIENT_UI_LANGUAGE live Minecraft language reload and English fallback");
+                evidence.add("PASS INTEGRATED_ARENA_RESET client saw round-one marker, left for lobby and re-entered a fresh arena");
+            }
             evidence.add("PASS single-player: actual main-menu button, asynchronous world discovery, HTML row selection, native Enter and actual local-world entry");
             mc.disconnect(new TitleScreen(),false);navigation=5;navigationEntered=ticks;return false;
         }
@@ -353,7 +379,7 @@ final class ArchiveE2E {
         return false;
     }
     private static void nativeConfirm(Minecraft mc){
-        var key=new net.minecraft.client.input.KeyEvent(InputConstants.KEY_RETURN,0,0);
+        var key=new net.minecraft.client.input.KeyEvent(InputConstants.KEY_RETURN,0,0, false);
         mc.keyboardHandler.keyPress(mc.getWindow().handle(),InputConstants.PRESS,key);
         mc.keyboardHandler.keyPress(mc.getWindow().handle(),InputConstants.RELEASE,key);
     }
@@ -373,6 +399,13 @@ final class ArchiveE2E {
             var event=new MouseButtonEvent(point.x,point.y,new MouseButtonInfo(button,modifiers));
             ArchivePresenter.mouse(mc.gui.screen(),event,true,false);ArchivePresenter.mouse(mc.gui.screen(),event,false,false);
         }
+    }
+    private static boolean overlayVisible(String id){
+        var overlays=ArchiveOverlays.document();
+        if(overlays==null)return false;
+        var host=overlays.getElementById(id);
+        return host.getChildElementCount()>0 && host.getBoundingClientRect().height>1
+            && !host.getAttribute("style").contains("display:none");
     }
     private static void snapshot(String name){
         if(!metersPresented(name)&&++meterWaits<=20)return;
@@ -504,7 +537,7 @@ final class ArchiveE2E {
             var target=(com.mojang.blaze3d.pipeline.TextureTarget)field("effectTarget");require(target!=null,"World magic was never submitted");
             int bytes=target.width*target.height*8;var device=com.mojang.blaze3d.systems.RenderSystem.getDevice();
             try(var buffer=device.createBuffer(()->"TLB compatibility radiance",com.mojang.renderpearl.api.buffers.GpuBuffer.USAGE_COPY_DST|com.mojang.renderpearl.api.buffers.GpuBuffer.USAGE_MAP_READ,bytes)){
-                var encoder=device.createCommandEncoder();encoder.copyTextureToBuffer(target.getColorTexture(),buffer,0,()->{},0);
+                var encoder=device.createCommandEncoder();encoder.copyTextureToBuffer(target.getColorTexture(),buffer,0,0);
                 try(var fence=encoder.createFence()){encoder.submit();require(fence.awaitCompletion(5_000_000_000L),"Compatibility GPU readback timed out");}
                 try(var mapped=buffer.map(true,false)){long energy=0;for(int i=0;i<bytes;i++)if(i%8<6)energy+=Byte.toUnsignedInt(mapped.data().get(i));return energy;}
             }

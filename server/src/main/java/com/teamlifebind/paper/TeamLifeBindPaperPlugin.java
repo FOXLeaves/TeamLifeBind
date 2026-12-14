@@ -8,6 +8,7 @@ import com.teamlifebind.common.TeamTotemCooldown;
 import com.teamlifebind.common.SupplyDropRules;
 import com.teamlifebind.common.TeamUtilityState;
 import com.teamlifebind.common.StartResult;
+import com.teamlifebind.common.SurvivalRestoreResult;
 import com.teamlifebind.common.TeamLifeBindCombatMath;
 import com.teamlifebind.common.TeamLifeBindLanguage;
 import com.teamlifebind.common.TeamLifeBindEngine;
@@ -769,16 +770,15 @@ public final class TeamLifeBindPaperPlugin extends JavaPlugin implements TeamLif
             if (startSurvivalOnJoin && !hasActiveMatchSession() && !player.isDead() && player.getGameMode() != GameMode.SPECTATOR) {
                 startMatch(Bukkit.getConsoleSender());
                 if (engine.isRunning()) startSurvivalOnJoin = false;
-            }
-            if (!engine.isRunning() && !SurvivalProfiles.isSurvivalWorld(player.getWorld())) {
-                Location spawn = survivalWorldSpawn();
-                if (spawn != null) enterSurvival(player, spawn);
+            } else if (!SurvivalProfiles.isSurvivalWorld(player.getWorld())) {
+                enterSurvival(player, survivalWorldSpawn());
             }
             return;
         }
         boolean joinedSurvival = false;
         if (engine.isRunning() && playMode() == com.teamlifebind.common.PlayMode.SUR && engine.teamForPlayer(player.getUniqueId()) == null
             && campaignController.state().eligibleTeams().contains(1)) {
+            if (!enterSurvival(player, resolveTeamRespawnLocation(1))) return;
             boolean registered = campaignController.state().teamForPlayer(player.getUniqueId()) != null
                 || campaignController.state().addCooperativePlayer(player.getUniqueId(), sharedStateTick);
             joinedSurvival = registered && engine.addCooperativePlayer(player.getUniqueId());
@@ -826,8 +826,10 @@ public final class TeamLifeBindPaperPlugin extends JavaPlugin implements TeamLif
         }
 
         if (directSurvival()) {
-            Location spawn = resolveRespawnLocation(player.getUniqueId());
-            if (spawn != null) enterSurvival(player, spawn);
+            if (!enterSurvival(player, resolveRespawnLocation(player.getUniqueId()))) {
+                player.setGameMode(GameMode.SPECTATOR);
+                return;
+            }
             applySurvivalHealth(player);
             notifyEndTotemRestriction(player);
             return;
@@ -850,8 +852,7 @@ public final class TeamLifeBindPaperPlugin extends JavaPlugin implements TeamLif
     public void teleportToLobby(Player player) {
         if (directSurvival()) {
             if (!SurvivalProfiles.isSurvivalWorld(player.getWorld())) {
-                Location spawn = survivalWorldSpawn();
-                if (spawn != null) enterSurvival(player, spawn);
+                enterSurvival(player, survivalWorldSpawn());
             }
             return;
         }
@@ -1471,10 +1472,10 @@ public final class TeamLifeBindPaperPlugin extends JavaPlugin implements TeamLif
         }
 
         Integer team = engine.teamForPlayer(playerId);
-        if (team == null) {
-            return null;
-        }
+        return team == null ? null : resolveTeamRespawnLocation(team);
+    }
 
+    private Location resolveTeamRespawnLocation(int team) {
         Location bed = teamBedSpawns.get(team);
         if (isValidBedBlock(bed)) {
             return findSafeRespawnAroundBed(bed);
@@ -1574,7 +1575,7 @@ public final class TeamLifeBindPaperPlugin extends JavaPlugin implements TeamLif
         clearRoundOptions();
 
         if (directSurvival()) {
-            startDirectSurvival(world, queuedPlayers, resolvedRoundOptions);
+            startDirectSurvival(sender, world, queuedPlayers, resolvedRoundOptions);
             return;
         }
 
@@ -1696,18 +1697,25 @@ public final class TeamLifeBindPaperPlugin extends JavaPlugin implements TeamLif
         );
     }
 
-    private void startDirectSurvival(World world, List<UUID> queuedPlayers, RoundOptions options) {
+    private void startDirectSurvival(CommandSender sender, World world, List<UUID> queuedPlayers, RoundOptions options) {
         Location spawn = world.getSpawnLocation();
+        List<Player> players = new ArrayList<>();
+        for (UUID id : queuedPlayers) {
+            Player player = Bukkit.getPlayer(id);
+            if (player != null && player.isOnline() && enterSurvival(player, spawn)) players.add(player);
+        }
+        if (players.isEmpty()) {
+            cleanupActiveMatchWorld();
+            sender.sendMessage(ChatColor.RED + text(sender, "play.sur.restore_failed"));
+            return;
+        }
         applyRoundOptions(options);
-        engine.start(queuedPlayers, new GameOptions(1, options.healthPreset()));
+        engine.start(players.stream().map(Player::getUniqueId).toList(), new GameOptions(1, options.healthPreset()));
         markMatchStart();
         matchTeamSpawns.put(1, spawn);
         campaignController.startRound();
         restoreSurvivalBed();
-        for (UUID id : queuedPlayers) {
-            Player player = Bukkit.getPlayer(id);
-            if (player == null || !player.isOnline()) continue;
-            enterSurvival(player, spawn);
+        for (Player player : players) {
             applySurvivalHealth(player);
             player.sendMessage(ChatColor.GREEN + text(player, "play.sur.joined"));
         }
@@ -1720,18 +1728,27 @@ public final class TeamLifeBindPaperPlugin extends JavaPlugin implements TeamLif
         return world.getSpawnLocation();
     }
 
-    private void enterSurvival(Player player, Location spawn) {
-        if (SurvivalProfiles.isSurvivalWorld(player.getWorld())) return;
+    private boolean enterSurvival(Player player, Location spawn) {
+        if (SurvivalProfiles.isSurvivalWorld(player.getWorld())) return true;
         World previous = player.getWorld();
-        Location saved = survivalProfiles.restore(player);
-        if (saved != null) {
+        SurvivalRestoreResult restored = survivalProfiles.restore(player);
+        if (restored == SurvivalRestoreResult.RESTORED) {
             player.setGameMode(GameMode.SURVIVAL);
+            magicController.refreshBooks(player);
             player.resetPlayerTime();
             player.resetPlayerWeather();
-        } else if (player.teleport(spawn, PlayerTeleportEvent.TeleportCause.PLUGIN)
-            && (isLobbyWorld(previous) || isLobbyCompanionWorld(previous) || isGeneratedMatchWorldName(previous.getName()))) {
-            preparePlayerForMatch(player);
+            return true;
         }
+        if (restored == SurvivalRestoreResult.MISSING && spawn != null
+                && player.teleport(spawn, PlayerTeleportEvent.TeleportCause.PLUGIN)
+                && SurvivalProfiles.isSurvivalWorld(player.getWorld())) {
+            if (isLobbyWorld(previous) || isLobbyCompanionWorld(previous) || isGeneratedMatchWorldName(previous.getName())) {
+                preparePlayerForMatch(player);
+            }
+            return true;
+        }
+        player.sendMessage(ChatColor.RED + text(player, "play.sur.restore_failed"));
+        return false;
     }
 
     private void applySurvivalHealth(Player player) {
@@ -1785,6 +1802,10 @@ public final class TeamLifeBindPaperPlugin extends JavaPlugin implements TeamLif
     }
 
     public void handlePlayerDeath(Player deadPlayer) {
+        handlePlayerDeath(deadPlayer, null);
+    }
+
+    void handlePlayerDeath(Player deadPlayer, String cause) {
         invalidateSurvival(deadPlayer);
         utilityController.interrupt(deadPlayer);
         pendingMatchObservations.remove(deadPlayer.getUniqueId());
@@ -1801,9 +1822,10 @@ public final class TeamLifeBindPaperPlugin extends JavaPlugin implements TeamLif
         }
 
         campaignPrepareOfflineWipe(result.team());
-        campaignController.wipe(result.team(), shouldLockNoRespawn(deadPlayer.getWorld()));
+        var wipe = campaignController.wipe(result.team(), shouldLockNoRespawn(deadPlayer.getWorld()));
 
-        notifyTeamWiped(result.team(), result.victims());
+        notifyTeamWiped(result.victims(), wipe, viewer -> cause == null || cause.isBlank()
+            ? text(viewer, "match.wipe.fallen", deadPlayer.getName()) : cause);
 
         Bukkit.getScheduler().runTask(this, () -> {
             for (UUID victimId : result.victims()) {
@@ -2195,9 +2217,9 @@ public final class TeamLifeBindPaperPlugin extends JavaPlugin implements TeamLif
     boolean campaignForceWipe(int team) {
         if (!engine.isRunning() || !acquireTeamWipeGuard(team)) return false;
         campaignPrepareOfflineWipe(team);
-        campaignController.wipe(team, campaignController.state().disconnectForfeit(team));
+        var wipe = campaignController.wipe(team, campaignController.state().disconnectForfeit(team));
         List<UUID> victims = engine.assignments().entrySet().stream().filter(entry -> entry.getValue() == team).map(Map.Entry::getKey).toList();
-        notifyTeamWiped(team, victims);
+        notifyTeamWiped(victims, wipe, viewer -> text(viewer, "match.wipe.disconnect"));
         for (UUID id : victims) {
             Player player = Bukkit.getPlayer(id);
             if (player != null && player.isOnline() && !player.isDead()) player.setHealth(0.0D);
@@ -4436,6 +4458,9 @@ public final class TeamLifeBindPaperPlugin extends JavaPlugin implements TeamLif
                 }
             }
             case "campaign" -> campaignController.openMenu(player);
+            case "rg_replay" -> Bukkit.getScheduler().runTask(this, () -> {
+                if (player.isOnline()) pveController.rogue().replay(player, null);
+            });
             case MENU_ACTION_RELOAD -> {
                 if (player.hasPermission("teamlifebind.admin")) {
                     reloadPluginConfig(player);
@@ -5225,6 +5250,11 @@ public final class TeamLifeBindPaperPlugin extends JavaPlugin implements TeamLif
                         ChatColor.AQUA + utilityController.supplyRules(player), ChatColor.GRAY + text(player, "menu.action.toggle"))));
             inventory.setItem(52, createMenuButton("campaign", Material.BEACON, text(player, "menu.button.campaign"),
                 List.of(ChatColor.AQUA + campaignController.ruleLine(player))));
+            if (!hasActiveMatchSession() && playMode() == com.teamlifebind.common.PlayMode.RG) {
+                String next = pveController.rogue().nextCode();
+                inventory.setItem(51, createMenuButton("rg_replay", Material.NAME_TAG, text(player, "rg.replay.input"),
+                    List.of(text(player, "rg.replay.next", next.isEmpty() ? text(player, "rg.replay.fresh") : next))));
+            }
         }
 
         if (specialVotePhase) {
@@ -5584,7 +5614,8 @@ public final class TeamLifeBindPaperPlugin extends JavaPlugin implements TeamLif
         }
     }
 
-    private void notifyTeamWiped(int team, Collection<UUID> victims) {
+    private void notifyTeamWiped(Collection<UUID> victims, com.teamlifebind.common.RoundCampaignState.WipeResult wipe,
+                                 java.util.function.Function<Player, String> cause) {
         if (victims == null || victims.isEmpty()) {
             return;
         }
@@ -5593,8 +5624,11 @@ public final class TeamLifeBindPaperPlugin extends JavaPlugin implements TeamLif
             if (player == null || !player.isOnline()) {
                 continue;
             }
-            showTitle(player, trimScoreboardText(text(player, "match.notice.team_wipe.title")), trimScoreboardText(text(player, "match.notice.team_wipe.subtitle")));
-            player.sendMessage(ChatColor.RED + text(player, "match.life_bind_wipe"));
+            boolean locked = isRespawnLocked(victimId) || shouldLockNoRespawn(player.getWorld());
+            String outcome = text(player, wipe.outcomeKey(campaignController.rules().limitedRespawns(), locked), wipe.remainingRespawnCredits());
+            String title = text(player, "match.notice.team_wipe.title");
+            showTitle(player, trimScoreboardText(title), trimScoreboardText(outcome));
+            player.sendMessage(ChatColor.RED + title + " · " + cause.apply(player) + " · " + outcome);
         }
     }
 

@@ -31,6 +31,6 @@ public final class ArchivePolicy {
         return false;
     }
     public static void stripFriends(Screen screen){
-        for(var child:screen.children())if(child instanceof AbstractWidget widget&&hidden(widget)){widget.visible=false;widget.active=false;}
+        for(var child:screen.children())if(child instanceof AbstractWidget widget&&hidden(widget)){widget.setVisible(false);widget.active=false;}
     }
 }

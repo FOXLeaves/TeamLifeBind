@@ -1,0 +1,22 @@
+{
+  "description": {
+    "translate": "enchantment.teamlifebind.tidal_sift",
+    "fallback": "潜淘"
+  },
+  "supported_items": "minecraft:brush",
+  "weight": 1,
+  "max_level": 1,
+  "min_cost": {
+    "base": 9,
+    "per_level_above_first": 0
+  },
+  "max_cost": {
+    "base": 35,
+    "per_level_above_first": 0
+  },
+  "anvil_cost": 2,
+  "slots": [
+    "hand"
+  ],
+  "effects": {}
+}

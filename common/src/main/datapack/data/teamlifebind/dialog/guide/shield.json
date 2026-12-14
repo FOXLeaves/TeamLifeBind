@@ -1,0 +1,341 @@
+{
+  "type": "minecraft:notice",
+  "title": "附魔图鉴 · 盾牌",
+  "external_title": "盾牌  (9)",
+  "body": [
+    {
+      "type": "minecraft:plain_message",
+      "contents": {
+        "text": "",
+        "extra": [
+          "上格放 ",
+          {
+            "translate": "block.minecraft.oak_planks",
+            "fallback": "橡木木板",
+            "color": "gold"
+          },
+          "，下格材料见各条。\n书居中，左右各一块青金石块，四角留空。\n同组只能选一种。用铁砧将书转移到装备。"
+        ]
+      },
+      "width": 246
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:arrow"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.arrow_ward",
+              "fallback": "列阵",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " II",
+              "color": "aqua"
+            },
+            "\n下格放 ",
+            {
+              "translate": "item.minecraft.arrow",
+              "fallback": "箭",
+              "color": "gold"
+            },
+            "\n副手持盾并潜行时，获得 3 或 6 点弹射物保护。即使箭从侧后方射来，也能得到减伤。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:blaze_powder"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.shield_riposte",
+              "fallback": "还锋",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " I",
+              "color": "aqua"
+            },
+            {
+              "text": "  [挡击]",
+              "color": "light_purple"
+            },
+            "\n下格放 ",
+            {
+              "translate": "item.minecraft.blaze_powder",
+              "fallback": "烈焰粉",
+              "color": "gold"
+            },
+            "\n用这面盾挡下攻击并实际消耗耐久时，获得 3 秒力量 I，适合收盾后立即反击。主手、副手均可触发。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:rabbit_foot"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.rolling_guard",
+              "fallback": "转守",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " I",
+              "color": "aqua"
+            },
+            {
+              "text": "  [挡击]",
+              "color": "light_purple"
+            },
+            "\n下格放 ",
+            {
+              "translate": "item.minecraft.rabbit_foot",
+              "fallback": "兔子脚",
+              "color": "gold"
+            },
+            "\n格挡耗耐久后获得 3 秒速度 II，便于绕到敌人背后。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:packed_ice"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.ice_parry",
+              "fallback": "冻返",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " I",
+              "color": "aqua"
+            },
+            {
+              "text": "  [挡击]",
+              "color": "light_purple"
+            },
+            "\n下格放 ",
+            {
+              "translate": "block.minecraft.packed_ice",
+              "fallback": "浮冰",
+              "color": "gold"
+            },
+            "\n格挡耗耐久时，周围 3 格内的常见怪物缓慢 II 持续 2 秒。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:amethyst_shard"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.guard_pulse",
+              "fallback": "守望",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " I",
+              "color": "aqua"
+            },
+            {
+              "text": "  [挡击]",
+              "color": "light_purple"
+            },
+            "\n下格放 ",
+            {
+              "translate": "item.minecraft.amethyst_shard",
+              "fallback": "紫水晶碎片",
+              "color": "gold"
+            },
+            "\n格挡耗耐久时，周围 4 格内的非旁观玩家获得 2 秒抗性提升 I。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:honeycomb"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.clear_guard",
+              "fallback": "洗咒",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " I",
+              "color": "aqua"
+            },
+            {
+              "text": "  [挡击]",
+              "color": "light_purple"
+            },
+            "\n下格放 ",
+            {
+              "translate": "item.minecraft.honeycomb",
+              "fallback": "蜜脾",
+              "color": "gold"
+            },
+            "\n格挡耗耐久时解除自己的虚弱和缓慢。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:obsidian"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.blast_screen",
+              "fallback": "掩体",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " II",
+              "color": "aqua"
+            },
+            {
+              "text": "  [盾壁]",
+              "color": "light_purple"
+            },
+            "\n下格放 ",
+            {
+              "translate": "block.minecraft.obsidian",
+              "fallback": "黑曜石",
+              "color": "gold"
+            },
+            "\n副手持盾潜行时，爆炸伤害获得 3／6 点保护。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:iron_block"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.tower_shield",
+              "fallback": "塔盾",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " II",
+              "color": "aqua"
+            },
+            {
+              "text": "  [盾壁]",
+              "color": "light_purple"
+            },
+            "\n下格放 ",
+            {
+              "translate": "block.minecraft.iron_block",
+              "fallback": "铁块",
+              "color": "gold"
+            },
+            "\n副手持盾时增加 2／4 点护甲，移速降低 8%。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:stone_bricks"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.parapet",
+              "fallback": "垛口",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " II",
+              "color": "aqua"
+            },
+            {
+              "text": "  [盾壁]",
+              "color": "light_purple"
+            },
+            "\n下格放 ",
+            {
+              "translate": "block.minecraft.stone_bricks",
+              "fallback": "石砖",
+              "color": "gold"
+            },
+            "\n副手持盾时增加 25%／50% 爆炸击退抗性。"
+          ]
+        },
+        "width": 246
+      }
+    }
+  ],
+  "action": {
+    "label": "返回装备目录",
+    "action": {
+      "type": "minecraft:show_dialog",
+      "dialog": "teamlifebind:field_guide"
+    }
+  }
+}

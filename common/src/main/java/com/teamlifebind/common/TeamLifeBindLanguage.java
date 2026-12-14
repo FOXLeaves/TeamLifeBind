@@ -182,7 +182,18 @@ public final class TeamLifeBindLanguage {
         }
 
         try (Reader reader = Files.newBufferedReader(languageFile, StandardCharsets.UTF_8)) {
-            return readProperties(reader, languageFile.toString(), logger);
+            Map<String, String> entries = readProperties(reader, languageFile.toString(), logger);
+            // Older installations copied these defaults to the editable language directory.
+            // Only skip exact obsolete hints. Custom translations and files stay untouched.
+            String obsoleteHint = switch (languageFile.getFileName().toString()) {
+                case "zh_cn.properties" -> "[TLB] 测试槽 {1} 已选择 {0}。主手持总魔典施法；测试记录仅临时保存。";
+                case "en_us.properties" -> "[TLB] Selected {0} in test slot {1}. Hold the grimoire to cast. Test progression is temporary.";
+                default -> null;
+            };
+            if (obsoleteHint != null && obsoleteHint.equals(entries.get("magic.dev.test.started"))) {
+                entries.remove("magic.dev.test.started");
+            }
+            return entries;
         } catch (IOException ex) {
             logger.accept("Failed to read language file " + languageFile + ": " + ex.getMessage());
             return Map.of();

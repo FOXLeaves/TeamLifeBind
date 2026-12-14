@@ -1,0 +1,50 @@
+{
+  "description": {
+    "translate": "enchantment.teamlifebind.rally_impact",
+    "fallback": "振军"
+  },
+  "supported_items": "#minecraft:enchantable/mace",
+  "weight": 1,
+  "max_level": 1,
+  "min_cost": {
+    "base": 9,
+    "per_level_above_first": 0
+  },
+  "max_cost": {
+    "base": 35,
+    "per_level_above_first": 0
+  },
+  "anvil_cost": 2,
+  "slots": [
+    "mainhand"
+  ],
+  "effects": {
+    "minecraft:post_attack": [
+      {
+        "enchanted": "attacker",
+        "affected": "victim",
+        "effect": {
+          "type": "minecraft:run_function",
+          "function": "teamlifebind:rally_impact"
+        },
+        "requirements": {
+          "type": "minecraft:damage_source_properties",
+          "predicate": {
+            "tags": [
+              {
+                "id": "#minecraft:mace_smash",
+                "expected": true
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  "exclusive_set": [
+    "teamlifebind:impact_guard",
+    "teamlifebind:glacier_ring",
+    "teamlifebind:fault_line",
+    "teamlifebind:broken_bell"
+  ]
+}

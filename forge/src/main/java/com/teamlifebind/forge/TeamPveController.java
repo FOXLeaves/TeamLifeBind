@@ -37,6 +37,7 @@ final class TeamPveController {
     private final Map<UUID, Double> attackScales = new HashMap<>();
     private final Map<UUID, ServerBossEvent> bossBars = new HashMap<>();
     private UUID bossId;
+    private com.teamlifebind.arena.NativeSiegeBeast siege;
     private TeamCampaignController.Anchor center;
     private ServerLevel encounterWorld;
     private boolean savedMobGriefing;
@@ -59,6 +60,7 @@ final class TeamPveController {
         if (host.playMode() == PlayMode.RG) rogue.start(host.campaignAssignments().size()); else previewNext();
     }
     void clear() {
+        clearSiege();
         rogue.clear();
         clearBossBars(); bossId = null;
         for (Mob enemy : enemies.values()) if (!enemy.isRemoved()) enemy.discard();
@@ -73,7 +75,7 @@ final class TeamPveController {
     void died(Entity entity) {
         attackScales.remove(entity.getUUID());
         if (enemies.remove(entity.getUUID()) != null) state.defeated(state.epoch(), entity.getUUID(), host.utilityTick());
-        if (entity.getUUID().equals(bossId)) { bossId = null; clearBossBars(); }
+        if (entity.getUUID().equals(bossId)) { clearSiege(); bossId = null; clearBossBars(); }
     }
     String hud(ServerPlayer viewer) {
         if (!host.playMode().encounter() || !host.campaignRunning()) return "";
@@ -100,7 +102,9 @@ final class TeamPveController {
         host.magic().giveStarter(player);
     }
     void tick(MinecraftServer server) {
-        if (!host.campaignRunning() || !host.playMode().encounter() || center == null || host.utilityTick() % 10L != 0L) return;
+        if (!host.campaignRunning() || !host.playMode().encounter() || center == null) return;
+        if (siege != null) siege.update(host.utilityTick());
+        if (host.utilityTick() % 10L != 0L) return;
         rogue.tick();
         updateBossBars(server);
         if (state.completed()) {
@@ -116,6 +120,7 @@ final class TeamPveController {
         for (Mob enemy : List.copyOf(enemies.values())) {
             if (enemy.isDeadOrDying()) { died(enemy); continue; }
             if (enemy.isRemoved()) {
+                if (enemy.getUUID().equals(bossId)) { clearSiege(); bossId = null; }
                 state.missing(state.epoch(), enemy.getUUID()); enemies.remove(enemy.getUUID()); attackScales.remove(enemy.getUUID()); continue;
             }
             List<ServerPlayer> nearby = fighters.stream().filter(player -> player.level() == world).toList();
@@ -181,6 +186,9 @@ final class TeamPveController {
         attackScales.put(mob.getUUID(), spec.damageMultiplier());
         if (spec.boss()) bossId = mob.getUUID();
         if (!world.addFreshEntity(mob)) { enemies.remove(mob.getUUID()); attackScales.remove(mob.getUUID()); mob.discard(); return false; }
+        if (spec.boss() && state.wave() == 5 && host.playMode() == PlayMode.PVE) {
+            siege = new com.teamlifebind.arena.NativeSiegeBeast(world, mob, host::utilityParticipant, this::announce, host.utilityTick());
+        }
         if (spec.boss()) WorldVfx.at(world, WorldVfxPayload.Kind.BOSS, mob.position().add(0, 1, 0), 3.5F);
         else if (arrivalsShown < 3) {
             arrivalsShown++;
@@ -253,7 +261,9 @@ final class TeamPveController {
             if (host.campaignAssignments().containsKey(player.getUUID())) player.sendSystemMessage(Component.literal(host.text(player,
                 "play.pve.summary", host.text(player, summary.difficulty().languageKey()), summary.clearedWaves(), PveWaves.TOTAL_WAVES,
                 summary.defeats(), summary.elapsedLabel())));
-        if (host.playMode() == PlayMode.RG) announce("rg.result", Long.toUnsignedString(rogue.state().seed(), 16), rogue.state().totalRelics());
+        if (host.playMode() == PlayMode.RG) for (ServerPlayer player : host.utilityServer().getPlayerList().getPlayers()) {
+            if (host.campaignAssignments().containsKey(player.getUUID())) rogue.result(player);
+        }
     }
     private String stageKey(int wave) {
         var route = rogue.state().selected();
@@ -290,4 +300,7 @@ final class TeamPveController {
         bossBars.entrySet().removeIf(entry -> { if (visible.contains(entry.getKey())) return false; entry.getValue().removeAllPlayers(); return true; });
     }
     private void clearBossBars() { bossBars.values().forEach(ServerBossEvent::removeAllPlayers); bossBars.clear(); }
+    private void clearSiege() {
+        if (siege != null) { siege.clear(); siege = null; }
+    }
 }

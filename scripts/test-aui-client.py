@@ -1,4 +1,4 @@
-"""Run the real 26.3 client in a separate test directory, capture AUI, check inputs.
+"""Run the real 26.4 client in a separate test directory, capture AUI, check inputs.
 
 Usage: python scripts/test-aui-client.py fabric [forge neoforge]
 Requires Java 26 and a graphical session. No world or external server is opened.
@@ -53,7 +53,7 @@ for platform in platforms:
     command.extend(['--offline','--max-workers=1','-Dorg.gradle.parallel=false','-Dorg.gradle.jvmargs=-Xms256m -Xmx2g -XX:ActiveProcessorCount=3'])
     if platform == 'neoforge' and os.getenv('TLB_NEOFORM_CACHED') == '1':
         cache=json.loads((ROOT/'.tools/archive-neoforge-cache-evidence.json').read_text())
-        artifact=ROOT/'neoforge/build/moddev/artifacts/minecraft-patched-26.3.0.71-beta-merged.jar'
+        artifact=ROOT/'neoforge/build/moddev/artifacts/minecraft-patched-26.4.0.21-beta-merged.jar'
         assert cache['membersIdentical'] and digest(artifact)==cache['sha256'], 'Unverified NeoForm cache'
         command.extend(['-x', ':neoforge:createMinecraftArtifacts'])
     print(f"Starting {platform} AUI runtime check", flush=True)

@@ -1,10 +1,46 @@
-<!doctype html><html><head><meta charset="UTF-8"><meta name="aui-viewport" content="mode=browser,user-scalable=false"><meta name="aui-mouse-events" content="ignore"><link rel="stylesheet" href="magic.css"><link rel="stylesheet" href="corners.css"><link rel="stylesheet" href="motion.css"></head>
-<body><div class="magic-frame"></div><header><span>TLB / ARCANUM</span><span id="magic-memory"></span><span>◆</span></header>
-<section class="magic-intro"><div>03 — SPELL WEAVING</div><h1 id="magic-heading"></h1><p id="magic-intro"></p></section>
-<div class="magic-sigil"></div>
-<main class="memories">
-<article id="magic-slot-0" class="spell-memory"><div class="memory-top">I<span>01</span></div><h2 id="magic-name-0"></h2><p id="magic-cost-0"></p><div id="magic-state-0" class="memory-state"></div><div class="cooldown"><div id="magic-cooldown-0"></div></div></article>
-<article id="magic-slot-1" class="spell-memory"><div class="memory-top">II<span>02</span></div><h2 id="magic-name-1"></h2><p id="magic-cost-1"></p><div id="magic-state-1" class="memory-state"></div><div class="cooldown"><div id="magic-cooldown-1"></div></div></article>
-<article id="magic-slot-2" class="spell-memory"><div class="memory-top">III<span>03</span></div><h2 id="magic-name-2"></h2><p id="magic-cost-2"></p><div id="magic-state-2" class="memory-state"></div><div class="cooldown"><div id="magic-cooldown-2"></div></div></article>
-</main><section class="mana"><div><span id="magic-mana-label"></span><span id="magic-value"></span></div><div class="mana-track"><div id="magic-reserve"></div></div><p id="magic-release"></p></section>
-<footer><span id="magic-controls"></span></footer></body></html>
+<!doctype html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="aui-viewport" content="mode=browser,user-scalable=false">
+    <meta name="aui-mouse-events" content="ignore">
+    <link rel="stylesheet" href="magic.css">
+    <link rel="stylesheet" href="corners.css">
+</head>
+<body>
+<main class="magic-panel">
+    <header class="magic-intro">
+        <div class="magic-copy"><h1 id="magic-heading"></h1><p id="magic-intro"></p></div>
+        <div class="sigil-well"><div class="magic-sigil"></div></div>
+    </header>
+    <section class="memories">
+        <article id="magic-slot-0" class="spell-memory">
+            <div class="memory-head"><span class="memory-key">1</span><h2 id="magic-name-0"></h2></div>
+            <p id="magic-cost-0" class="memory-cost"></p>
+            <p id="magic-upkeep-0" class="memory-upkeep" style="display:none"></p>
+            <div id="magic-state-0" class="memory-state"></div>
+            <div class="cooldown"><div id="magic-cooldown-0"></div></div>
+        </article>
+        <article id="magic-slot-1" class="spell-memory">
+            <div class="memory-head"><span class="memory-key">2</span><h2 id="magic-name-1"></h2></div>
+            <p id="magic-cost-1" class="memory-cost"></p>
+            <p id="magic-upkeep-1" class="memory-upkeep" style="display:none"></p>
+            <div id="magic-state-1" class="memory-state"></div>
+            <div class="cooldown"><div id="magic-cooldown-1"></div></div>
+        </article>
+        <article id="magic-slot-2" class="spell-memory">
+            <div class="memory-head"><span class="memory-key">3</span><h2 id="magic-name-2"></h2></div>
+            <p id="magic-cost-2" class="memory-cost"></p>
+            <p id="magic-upkeep-2" class="memory-upkeep" style="display:none"></p>
+            <div id="magic-state-2" class="memory-state"></div>
+            <div class="cooldown"><div id="magic-cooldown-2"></div></div>
+        </article>
+    </section>
+    <section class="mana">
+        <div class="mana-head"><span id="magic-mana-label"></span><span id="magic-value"></span></div>
+        <div class="mana-track"><div id="magic-reserve"></div></div>
+        <p id="magic-controls"></p>
+    </section>
+</main>
+</body>
+</html>

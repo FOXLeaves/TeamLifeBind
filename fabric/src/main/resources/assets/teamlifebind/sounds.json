@@ -6,6 +6,11 @@
         "name": "teamlifebind:gun/fire_battle_pistol",
         "stream": false,
         "attenuation_distance": 48
+      },
+      {
+        "name": "teamlifebind:gun/fire_battle_pistol_alt",
+        "stream": false,
+        "attenuation_distance": 48
       }
     ]
   },
@@ -14,6 +19,11 @@
     "sounds": [
       {
         "name": "teamlifebind:gun/fire_tactical_smg",
+        "stream": false,
+        "attenuation_distance": 40
+      },
+      {
+        "name": "teamlifebind:gun/fire_tactical_smg_alt",
         "stream": false,
         "attenuation_distance": 40
       }
@@ -26,6 +36,11 @@
         "name": "teamlifebind:gun/fire_assault_rifle",
         "stream": false,
         "attenuation_distance": 64
+      },
+      {
+        "name": "teamlifebind:gun/fire_assault_rifle_alt",
+        "stream": false,
+        "attenuation_distance": 64
       }
     ]
   },
@@ -34,6 +49,11 @@
     "sounds": [
       {
         "name": "teamlifebind:gun/fire_breach_shotgun",
+        "stream": false,
+        "attenuation_distance": 48
+      },
+      {
+        "name": "teamlifebind:gun/fire_breach_shotgun_alt",
         "stream": false,
         "attenuation_distance": 48
       }
@@ -46,6 +66,11 @@
         "name": "teamlifebind:gun/fire_marksman_rifle",
         "stream": false,
         "attenuation_distance": 80
+      },
+      {
+        "name": "teamlifebind:gun/fire_marksman_rifle_alt",
+        "stream": false,
+        "attenuation_distance": 80
       }
     ]
   },
@@ -56,6 +81,11 @@
         "name": "teamlifebind:gun/fire_support_machine_gun",
         "stream": false,
         "attenuation_distance": 56
+      },
+      {
+        "name": "teamlifebind:gun/fire_support_machine_gun_alt",
+        "stream": false,
+        "attenuation_distance": 56
       }
     ]
   },
@@ -64,6 +94,11 @@
     "sounds": [
       {
         "name": "teamlifebind:gun/fire_siege_launcher",
+        "stream": false,
+        "attenuation_distance": 64
+      },
+      {
+        "name": "teamlifebind:gun/fire_siege_launcher_alt",
         "stream": false,
         "attenuation_distance": 64
       }

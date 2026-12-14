@@ -1,6 +1,7 @@
 package com.teamlifebind.fabric;
 
 import com.mojang.serialization.DynamicOps;
+import com.teamlifebind.common.SurvivalRestoreResult;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
@@ -40,15 +41,13 @@ public final class TeamSurvivalProfiles {
 
     public TeamSurvivalProfiles() { }
 
-    /** A restored snapshot is consumed; a later capture is required before another mode transition. */
-    public boolean restore(ServerPlayer player) {
+    public SurvivalRestoreResult restore(ServerPlayer player) {
         Path file = profile(player);
         // A deferred shared death outranks any old inventory, including after a restart.
-        if (Files.exists(deathMarker(player.level().getServer(), player.getUUID()))) return false;
-        if (!Files.isRegularFile(file)) return false;
-        boolean consumed = false;
+        if (!Files.notExists(deathMarker(player.level().getServer(), player.getUUID()))) return SurvivalRestoreResult.FAILED;
+        if (Files.notExists(file)) return SurvivalRestoreResult.MISSING;
         try {
-            if (Files.size(file) > MAX_BYTES) throw new IOException("Survival profile exceeds size limit");
+            if (!Files.isRegularFile(file) || Files.size(file) > MAX_BYTES) throw new IOException("Invalid survival profile file");
             CompoundTag data = NbtIo.readCompressed(file, NbtAccounter.create(MAX_BYTES));
             if (data.getInt("version").orElse(-1) != VERSION || !player.getUUID().toString().equals(data.getString("player").orElse(""))) {
                 throw new IOException("Unsupported survival profile");
@@ -57,7 +56,7 @@ public final class TeamSurvivalProfiles {
             ResourceKey<Level> key = dimension == null ? null : ResourceKey.create(Registries.DIMENSION, dimension);
             if (key == null || !SURVIVAL_LEVELS.contains(key)) throw new IOException("Invalid survival dimension");
             ServerLevel world = player.level().getServer().getLevel(key);
-            if (world == null) return false;
+            if (world == null) throw new IOException("Survival world is unavailable");
             double x = data.getDouble("x").orElse(Double.NaN), y = data.getDouble("y").orElse(Double.NaN), z = data.getDouble("z").orElse(Double.NaN);
             float yaw = data.getFloat("yaw").orElse(Float.NaN), pitch = data.getFloat("pitch").orElse(Float.NaN);
             int selected = data.getInt("selected").orElse(-1), level = data.getInt("level").orElse(-1), total = data.getInt("total").orElse(-1);
@@ -92,9 +91,8 @@ public final class TeamSurvivalProfiles {
                 worn.add(new Equipment(slot, decode(entry, ops)));
             }
             // Validate every item before moving or replacing any inventory content.
-            if (!player.teleportTo(world, x, y, z, Set.of(), yaw, pitch, false)) return false;
-            Files.delete(file);
-            consumed = true;
+            if (!player.teleportTo(world, x, y, z, Set.of(), yaw, pitch, false)
+                    || !SURVIVAL_LEVELS.contains(player.level().dimension())) return SurvivalRestoreResult.FAILED;
             player.getInventory().clearContent();
             for (EquipmentSlot slot : EquipmentSlot.values()) if (slot != EquipmentSlot.MAINHAND) player.setItemSlot(slot, ItemStack.EMPTY);
             for (Slot slot : slots) player.getInventory().setItem(slot.index, slot.stack);
@@ -109,12 +107,13 @@ public final class TeamSurvivalProfiles {
             player.fallDistance = 0;
             player.getInventory().setChanged();
             player.containerMenu.broadcastChanges();
-            return true;
         } catch (IOException | IllegalArgumentException error) {
-            if (consumed) throw new IllegalStateException("Survival inventory commit failed", error);
-            TeamLifeBindFabric.LOGGER.warn("Cannot restore survival profile for {}: {}", player.getUUID(), error.getClass().getSimpleName());
-            return false;
+            TeamLifeBindFabric.LOGGER.warn("Cannot restore survival profile for {}: {}", player.getUUID(), error.getMessage());
+            return SurvivalRestoreResult.FAILED;
         }
+        // Keep the snapshot until its contents are live. Failed cleanup leaves a recoverable copy.
+        invalidate(player);
+        return SurvivalRestoreResult.RESTORED;
     }
 
     public void capture(ServerPlayer player) { tryCapture(player); }

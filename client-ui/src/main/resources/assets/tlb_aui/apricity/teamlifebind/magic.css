@@ -1,13 +1,152 @@
-@font-face{font-family:"TLBArchive";src:url("fonts/archive-serif.ttf")}
-*{box-sizing:border-box;pointer-events:none}body{margin:0;width:100vw;height:100vh;overflow:hidden;background:transparent;color:#eee5d3;font-family:"Microsoft YaHei",sans-serif}
-.magic-frame{position:fixed;inset:18px;border:1px solid rgba(193,168,242,.3)}header{position:fixed;left:38px;right:38px;top:32px;display:flex;justify-content:space-between;font-size:11px;letter-spacing:3px;color:#b8a9cc}
-.magic-intro{position:fixed;left:7vw;top:15vh;width:34vw}.magic-intro>div{font-size:10px;letter-spacing:3px;color:#b6a77f}h1{font-family:"TLBArchive",serif;font-size:46px;margin:16px 0}p{font-size:13px;color:#b4c3d8;line-height:1.8}
-.magic-sigil{position:fixed;right:12vw;top:12vh;width:190px;height:190px}.orbit{position:absolute;inset:16px;border:1px solid rgba(193,168,242,.6);border-radius:50%}.orbit.two{inset:34px;transform:rotate(45deg);border-radius:0;border-color:rgba(216,195,146,.65)}.orbit.three{inset:4px;border-color:rgba(193,168,242,.25)}.sigil-core{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:60px;color:#c1a8f2}
-.memories{position:fixed;left:7vw;right:7vw;top:45vh;bottom:20vh;display:flex;gap:22px}.spell-memory{position:relative;flex:1;min-width:0;display:flex;flex-direction:column;padding:22px 26px;background:rgba(10,16,31,.78);border-top:1px solid rgba(193,168,242,.45);border-bottom:1px solid rgba(193,168,242,.25)}.spell-memory.selected{background:linear-gradient(125deg,rgba(89,71,113,.6),rgba(14,22,38,.85));border-color:#d8c392}.memory-top{display:flex;justify-content:space-between;font-family:"TLBArchive",serif;font-size:22px;color:#d8c392}.memory-top>span{font-family:sans-serif;font-size:10px;letter-spacing:2px;color:#8f819d}h2{font-family:"TLBArchive",serif;font-size:27px;line-height:1.3;margin:16px 0 4px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}.spell-memory p{margin:4px 0;font-size:12px}.memory-state{margin-top:auto;padding-top:10px;font-size:13px;color:#c1a8f2}.empty{opacity:.65}.cooldown{position:absolute;left:0;right:0;bottom:0;height:2px}.cooldown>div{height:2px;background:#c1a8f2}
-.mana{position:fixed;left:7vw;right:7vw;bottom:7vh}.mana>div:first-child{display:flex;justify-content:space-between;font-size:12px;color:#c1a8f2;letter-spacing:2px}.mana-track{margin-top:9px;height:3px;background:rgba(193,168,242,.16)}#magic-reserve{height:3px;background:linear-gradient(90deg,#74639e,#d0bcf3)}.mana p{margin:7px 0;font-size:10px}footer{position:fixed;left:38px;right:38px;bottom:25px;display:flex;justify-content:space-between;font-size:10px;color:#9babbc}
-@media(max-width:850px){h1{font-size:32px}.magic-intro{top:12vh;width:55vw}.magic-sigil{right:7vw;top:12vh;width:130px;height:130px}.sigil-core{font-size:40px}.memories{gap:10px;top:43vh}.spell-memory{padding:14px}h2{font-size:20px}.memory-top{font-size:16px}}
-@media(max-height:580px){h1{font-size:28px;margin:8px 0}.magic-intro{top:16vh}.magic-intro p{font-size:11px}.memories{top:43vh;bottom:24vh}.spell-memory{padding:12px 18px}h2{font-size:21px;margin:8px 0}.memory-state{font-size:11px;padding-top:4px}.mana{bottom:9vh}.magic-sigil{width:124px;height:124px;top:14vh}header{top:24px}footer{bottom:20px}}
-.magic-sigil .orbit,.magic-sigil .sigil-core{display:none}
-.magic-sigil{width:220px;height:220px;top:11vh;right:12vw;visibility:hidden;background:transparent;border:0;box-shadow:none}
-@media(max-width:850px){.magic-sigil{width:150px;height:150px;right:7vw;top:12vh}}
-@media(max-height:580px){.magic-sigil{width:124px;height:124px;top:14vh}}
+@font-face { font-family: "TLBArchive"; src: url("fonts/archive-serif.ttf"); }
+* { box-sizing: border-box; pointer-events: none; }
+
+body {
+    margin: 0;
+    width: 100vw;
+    height: 100vh;
+    overflow: hidden;
+    color: var(--archive-ink);
+    background: transparent;
+    font-family: "Microsoft YaHei", sans-serif;
+}
+
+.magic-panel {
+    position: fixed;
+    left: 50%;
+    bottom: max(9vh, 122px);
+    transform: translateX(-50%);
+    width: 88vw;
+    max-width: 780px;
+    padding: 16px 20px 14px;
+    background: var(--archive-panel);
+    border: 1px solid #726881;
+    border-radius: 7px;
+    box-shadow: 0 10px 28px rgba(5, 8, 16, .28);
+}
+.magic-intro {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 12px;
+}
+.magic-copy { flex: 1; min-width: 0; }
+.magic-copy h1 {
+    margin: 0 0 8px;
+    color: var(--archive-ink);
+    font-family: "TLBArchive", serif;
+    font-size: 34px;
+    font-weight: 600;
+    line-height: 1.2;
+}
+.magic-copy p {
+    margin: 0;
+    max-height: 96px;
+    overflow: hidden;
+    color: var(--archive-muted);
+    font-size: 13px;
+    line-height: 1.55;
+    white-space: pre-wrap;
+}
+.sigil-well {
+    width: 160px;
+    height: 118px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+}
+/* This empty box positions the separate GPU preview inside the well. */
+.magic-sigil { width: 108px; height: 108px; }
+
+.memories { display: flex; gap: 9px; }
+.spell-memory {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    min-height: 94px;
+    flex-direction: column;
+    padding: 10px 12px;
+    background: #13222e;
+    border: 1px solid #344856;
+    border-top: 3px solid var(--spell-accent, #506572);
+}
+.memory-head { display: flex; align-items: center; gap: 8px; }
+.memory-key {
+    flex-shrink: 0;
+    width: 23px;
+    padding: 3px 0;
+    background: #29384b;
+    border: 1px solid var(--spell-accent, #54627a);
+    border-radius: 6px;
+    color: var(--archive-ink);
+    text-align: center;
+    font-size: 11px;
+    line-height: 1.35;
+}
+.spell-memory h2, .memory-cost, .memory-upkeep, .memory-state {
+    min-width: 0;
+    margin: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.spell-memory h2 {
+    flex: 1;
+    font-family: "TLBArchive", serif;
+    font-size: 19px;
+    font-weight: 600;
+    line-height: 1.3;
+}
+.memory-cost { margin-top: 7px; color: var(--archive-muted); font-size: 11px; line-height: 1.35; }
+.memory-upkeep { margin-top: 2px; color: #8ddacc; font-size: 11px; line-height: 1.35; }
+.memory-state { margin-top: auto; padding-top: 6px; color: #ddc9f7; font-size: 11px; line-height: 1.35; }
+.spell-memory.empty { background: rgba(6, 15, 24, .5); border-color: #314149; }
+.spell-memory.empty h2 { color: var(--archive-muted); }
+.spell-memory.selected {
+    background: linear-gradient(140deg, #403549, #272c3e);
+    border-color: var(--archive-gold);
+}
+.spell-memory.selected .memory-key {
+    background: var(--archive-action);
+    border-color: var(--archive-gold);
+    color: #241d1a;
+}
+.cooldown, .mana-track {
+    height: 3px;
+    margin-top: 5px;
+    overflow: hidden;
+    background: #354257;
+}
+.cooldown > div { height: 100%; background: var(--spell-accent, #c1a8f2); }
+.mana { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--archive-line); }
+.mana-head { display: flex; justify-content: space-between; gap: 8px; color: #e5d6f5; font-size: 12px; }
+#magic-value { font-weight: 600; }
+#magic-reserve { height: 100%; background: linear-gradient(90deg, #8974be, #e2c7ff); }
+.spell-memory.chanting .memory-state { color: var(--archive-gold); }
+.spell-memory.chanting .cooldown > div { background: var(--archive-gold); }
+.spell-memory.channeling .memory-state { color: #8ddacc; }
+.spell-memory.channeling .cooldown > div { background: #8ddacc; }
+#magic-controls.switch-warning { color: #ffb895; }
+#magic-controls { margin: 7px 0 0; color: var(--archive-muted); font-size: 11px; line-height: 1.45; }
+
+@media (max-height: 540px) {
+    .magic-panel { bottom: min(112px, 28vh); padding: 12px 14px; }
+    .magic-intro { gap: 10px; margin-bottom: 9px; }
+    .magic-copy h1 { font-size: 26px; margin-bottom: 5px; }
+    .magic-copy p { font-size: 11px; max-height: 68px; }
+    .sigil-well { width: 122px; height: 92px; }
+    .magic-sigil { width: 76px; height: 76px; }
+    .spell-memory { min-height: 83px; }
+    .mana { margin-top: 8px; padding-top: 7px; }
+}
+
+@media (max-width: 670px) {
+    .memories { gap: 6px; }
+    .spell-memory { padding: 7px 8px; }
+    .memory-head { gap: 5px; }
+    .memory-key { width: 19px; padding: 2px 0; font-size: 10px; }
+    .spell-memory h2 { font-size: 14px; }
+    .memory-cost, .memory-upkeep, .memory-state { font-size: 10px; }
+}

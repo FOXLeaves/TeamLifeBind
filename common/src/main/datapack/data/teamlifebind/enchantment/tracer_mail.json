@@ -1,0 +1,60 @@
+{
+  "description": {
+    "translate": "enchantment.teamlifebind.tracer_mail",
+    "fallback": "溯源"
+  },
+  "supported_items": "#minecraft:enchantable/chest_armor",
+  "weight": 1,
+  "max_level": 2,
+  "min_cost": {
+    "base": 9,
+    "per_level_above_first": 10
+  },
+  "max_cost": {
+    "base": 35,
+    "per_level_above_first": 10
+  },
+  "anvil_cost": 2,
+  "slots": [
+    "chest"
+  ],
+  "effects": {
+    "minecraft:post_attack": [
+      {
+        "enchanted": "victim",
+        "affected": "attacker",
+        "effect": {
+          "type": "minecraft:apply_mob_effect",
+          "to_apply": "minecraft:glowing",
+          "min_duration": {
+            "type": "minecraft:linear",
+            "base": 4,
+            "per_level_above_first": 4
+          },
+          "max_duration": {
+            "type": "minecraft:linear",
+            "base": 4,
+            "per_level_above_first": 4
+          },
+          "min_amplifier": 0,
+          "max_amplifier": 0
+        },
+        "requirements": {
+          "type": "minecraft:damage_source_properties",
+          "predicate": {
+            "tags": [
+              {
+                "id": "#minecraft:is_projectile",
+                "expected": true
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  "exclusive_set": [
+    "teamlifebind:smoke_veil",
+    "teamlifebind:frost_thorn"
+  ]
+}

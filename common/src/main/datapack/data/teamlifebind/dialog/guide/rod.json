@@ -1,0 +1,294 @@
+{
+  "type": "minecraft:notice",
+  "title": "附魔图鉴 · 钓鱼竿",
+  "external_title": "钓鱼竿  (8)",
+  "body": [
+    {
+      "type": "minecraft:plain_message",
+      "contents": {
+        "text": "",
+        "extra": [
+          "上格放 ",
+          {
+            "translate": "item.minecraft.cod",
+            "fallback": "生鳕鱼",
+            "color": "gold"
+          },
+          "，下格材料见各条。\n书居中，左右各一块青金石块，四角留空。\n同组只能选一种。装备也可直接上附魔台。"
+        ]
+      },
+      "width": 246
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:prismarine_crystals"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.raincaller",
+              "fallback": "听雨",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " II",
+              "color": "aqua"
+            },
+            "\n下格放 ",
+            {
+              "translate": "item.minecraft.prismarine_crystals",
+              "fallback": "海晶砂粒",
+              "color": "gold"
+            },
+            "\n世界处于雨天且抛竿位置露天时，本次抛竿的钓鱼幸运增加 1 或 2 点。宝藏仍需满足原版开放水域条件。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:salmon"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.river_angler",
+              "fallback": "溪钓",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " II",
+              "color": "aqua"
+            },
+            "\n下格放 ",
+            {
+              "translate": "item.minecraft.salmon",
+              "fallback": "生鲑鱼",
+              "color": "gold"
+            },
+            "\n玩家站在河流或冻河生物群系抛竿时，初始等待时间减少 2 或 4 秒。可与听雨搭配，在雨中的河岸同时获得速度和幸运。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:glow_ink_sac"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.moon_float",
+              "fallback": "夜漂",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " II",
+              "color": "aqua"
+            },
+            {
+              "text": "  [钓场]",
+              "color": "light_purple"
+            },
+            "\n下格放 ",
+            {
+              "translate": "item.minecraft.glow_ink_sac",
+              "fallback": "荧光墨囊",
+              "color": "gold"
+            },
+            "\n主世界夜晚露天抛竿，钓鱼幸运增加 1／2 点。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:nautilus_shell"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.bluewater",
+              "fallback": "深钓",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " II",
+              "color": "aqua"
+            },
+            {
+              "text": "  [钓场]",
+              "color": "light_purple"
+            },
+            "\n下格放 ",
+            {
+              "translate": "item.minecraft.nautilus_shell",
+              "fallback": "鹦鹉螺壳",
+              "color": "gold"
+            },
+            "\n在深海生物群系抛竿，钓鱼幸运增加 1／2 点。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:oak_boat"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.boat_cast",
+              "fallback": "舟钓",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " II",
+              "color": "aqua"
+            },
+            {
+              "text": "  [钓法]",
+              "color": "light_purple"
+            },
+            "\n下格放 ",
+            {
+              "translate": "item.minecraft.oak_boat",
+              "fallback": "橡木船",
+              "color": "gold"
+            },
+            "\n坐在船里抛竿，初始等待时间减少 2／4 秒。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:glow_berries"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.cave_fisher",
+              "fallback": "洞钓",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " II",
+              "color": "aqua"
+            },
+            {
+              "text": "  [钓法]",
+              "color": "light_purple"
+            },
+            "\n下格放 ",
+            {
+              "translate": "item.minecraft.glow_berries",
+              "fallback": "发光浆果",
+              "color": "gold"
+            },
+            "\n头顶有遮挡且 Y≤48 时抛竿，初始等待时间减少 3／6 秒。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:cooked_cod"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.angler_meal",
+              "fallback": "渔餐",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " I",
+              "color": "aqua"
+            },
+            "\n下格放 ",
+            {
+              "translate": "item.minecraft.cooked_cod",
+              "fallback": "熟鳕鱼",
+              "color": "gold"
+            },
+            "\n钓到鳕鱼或鲑鱼时，获得瞬间饱和 I，并保留渔获。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:pufferfish"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.puffer_elixir",
+              "fallback": "豚息",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " I",
+              "color": "aqua"
+            },
+            "\n下格放 ",
+            {
+              "translate": "item.minecraft.pufferfish",
+              "fallback": "河豚",
+              "color": "gold"
+            },
+            "\n钓到河豚时获得 60 秒水下呼吸，可随即潜水。"
+          ]
+        },
+        "width": 246
+      }
+    }
+  ],
+  "action": {
+    "label": "返回装备目录",
+    "action": {
+      "type": "minecraft:show_dialog",
+      "dialog": "teamlifebind:field_guide"
+    }
+  }
+}

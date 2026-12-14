@@ -1,0 +1,40 @@
+{
+  "description": {
+    "translate": "enchantment.teamlifebind.piton",
+    "fallback": "险落"
+  },
+  "supported_items": "#minecraft:enchantable/mace",
+  "weight": 1,
+  "max_level": 2,
+  "min_cost": {
+    "base": 9,
+    "per_level_above_first": 10
+  },
+  "max_cost": {
+    "base": 35,
+    "per_level_above_first": 10
+  },
+  "anvil_cost": 2,
+  "slots": [
+    "mainhand"
+  ],
+  "effects": {
+    "minecraft:attributes": [
+      {
+        "attribute": "minecraft:fall_damage_multiplier",
+        "amount": {
+          "type": "minecraft:linear",
+          "base": -0.15,
+          "per_level_above_first": -0.15
+        },
+        "operation": "add_multiplied_total",
+        "id": "teamlifebind:enchantment.piton.fall_damage_multiplier"
+      }
+    ]
+  },
+  "exclusive_set": [
+    "teamlifebind:crystal_hammer",
+    "teamlifebind:gravity_well",
+    "teamlifebind:high_hammer"
+  ]
+}

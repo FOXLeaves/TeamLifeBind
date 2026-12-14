@@ -9,6 +9,17 @@ import net.minecraft.server.level.ServerBossEvent;
 import com.teamlifebind.common.PveWaveState;
 import com.teamlifebind.common.PveWaves;
 import com.teamlifebind.common.RoundCampaignState;
+import com.teamlifebind.common.MagicMechanic;
+import com.teamlifebind.common.MagicHitFeedback;
+import com.teamlifebind.common.MagicSound;
+import com.teamlifebind.common.SpellBehaviour;
+import com.teamlifebind.common.SpellBookText;
+import com.teamlifebind.common.SpellCatalogue;
+import com.teamlifebind.common.SpellGeometry;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.phys.Vec3;
 import com.teamlifebind.common.TeamLifeBindEngine;
 import com.teamlifebind.fabric.MagicSyncPayload;
 import com.teamlifebind.fabric.TeamLifeBindFabric;
@@ -36,6 +47,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket;
+import net.minecraft.network.protocol.game.ClientboundSetActionBarTextPacket;
+import net.minecraft.network.protocol.game.ClientboundSoundPacket;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
@@ -53,7 +66,21 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.monster.Ravager;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.ShapedRecipe;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.item.enchantment.EnchantmentInstance;
+import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.entity.Pose;
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
+import net.minecraft.world.entity.projectile.arrow.Arrow;
+import net.minecraft.world.entity.projectile.arrow.ThrownTrident;
+import net.minecraft.world.level.block.CropBlock;
+import net.minecraft.world.inventory.AnvilMenu;
+import net.minecraft.world.inventory.ContainerLevelAccess;
+import net.minecraft.world.inventory.CraftingMenu;
+import net.minecraft.world.inventory.EnchantmentMenu;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
@@ -75,6 +102,9 @@ public final class PlayModesProbe implements ModInitializer {
     private PveWaveState waves;
     private List<ServerPlayer> online;
     private Map<UUID, ServerPlayer> byId;
+    private final Map<UUID, List<MagicScenePayload>> spellScenes = new HashMap<>();
+    private final Map<UUID, List<String>> spellReadouts = new HashMap<>();
+    private final Map<UUID, List<ClientboundSoundPacket>> spellSounds = new HashMap<>();
     private final List<ServerPlayer> probes = new ArrayList<>();
     private final Map<ServerLevel, Map<BlockPos, BlockState>> blocks = new LinkedHashMap<>();
     private final Map<ServerLevel, Map<ChunkPos, Visibility>> visibility = new LinkedHashMap<>();
@@ -82,6 +112,7 @@ public final class PlayModesProbe implements ModInitializer {
     private final List<Mob> encounterEntities = new ArrayList<>();
     private final Map<UUID, List<String>> messages = new HashMap<>();
     private final Map<UUID, Integer> bossPackets = new HashMap<>();
+    private final Map<UUID, Integer> dialogPackets = new HashMap<>();
     private final Map<WorldVfxPayload.Kind, Integer> worldVfx = new java.util.EnumMap<>(WorldVfxPayload.Kind.class);
     private final Map<UUID, Map<WorldVfxPayload.Kind, Integer>> worldVfxByPlayer = new HashMap<>();
     private ServerPlayer player;
@@ -119,6 +150,9 @@ public final class PlayModesProbe implements ModInitializer {
             survival();
             survivalDeathBoundaries(false);
             survivalDeathBoundaries(true);
+            survivalWorldIsolation();
+            spellReference();
+            arenaReset();
             pvpCompatibility();
             dungeon();
             roguelike();
@@ -129,6 +163,7 @@ public final class PlayModesProbe implements ModInitializer {
                 check(worldVfx.getOrDefault(kind, 0) > 0, "actual gameplay emits world VFX " + kind);
             utilityVisuals();
             worldVfxContracts();
+            paidCastCapacity();
             System.out.println("WORLD_VFX_GAMEPLAY=" + worldVfx);
             passed = true;
         } catch (Throwable error) {
@@ -139,6 +174,52 @@ public final class PlayModesProbe implements ModInitializer {
         }
         if (passed) System.out.println(MARKER + " PASS assertions=" + assertions + " realDeaths=" + realDeaths
             + " replacements=" + replacements + " originalManager=true realCommands=true realMobs=true worldAndConfigRestoredByDriver=true");
+    }
+
+    private void paidCastCapacity() throws Exception {
+        ServerPlayer caster = createPlayer(server.overworld(), "ReservedCast");
+        ServerPlayer holder = createPlayer(server.overworld(), "CapacityHolder");
+        var magic = manager.magic();
+        var runtime = (TeamMagicRuntime) field(TeamMagicController.class, magic, "runtime");
+        runtime.clear();
+        long start = clock() + 100;
+        try {
+            set(manager.getClass(), manager, "sharedStateTick", start);
+            var spell = SpellCatalogue.byId("fire_bolt");
+            var mine = SpellCatalogue.byId("fire_mine");
+            for (ServerPlayer player : List.of(caster, holder)) {
+                check(magic.state().learn(player.getUUID(), spell.id()).accepted(), "capacity fixture learns fire bolt");
+            }
+            magic.acceptInput(caster, new MagicInputPayload(0, MagicInputPayload.CAST));
+            var charging = magic.state().snapshot(caster.getUUID(), start);
+            check(charging.mana() == 80 && charging.castRemainingTicks() == 6, "ordinary cast pays once and starts charging");
+            for (int i = 0; i < 128; i++) runtime.launch(holder, mine);
+            check(magic.activeEffectCount() == 127 && !runtime.canLaunch(spell), "live mines leave the promised effect slot free");
+            magic.acceptInput(holder, new MagicInputPayload(0, MagicInputPayload.CAST));
+            var rejected = magic.state().snapshot(holder.getUUID(), start);
+            check(rejected.mana() == 100 && rejected.cooldownRemainingTicks() == 0 && rejected.castRemainingTicks() == 0,
+                "full runtime rejects additional casters before taking mana or cooldown");
+
+            long ready = start + spell.castTicks();
+            set(manager.getClass(), manager, "sharedStateTick", ready);
+            spellScenes.remove(caster.getUUID());
+            spellScenes.remove(holder.getUUID());
+            magic.tick(server);
+            var completed = magic.state().snapshot(caster.getUUID(), ready);
+            check(magic.activeEffectCount() == 128 && completed.mana() == 80 && completed.castRemainingTicks() == 0,
+                "charged spell converts its reservation to the final live effect");
+            check(spellScenes.getOrDefault(caster.getUUID(), List.of()).stream()
+                    .anyMatch(scene -> scene.spellId().equals(spell.id()) && scene.phase() == SpellGeometry.Phase.CAST.ordinal()),
+                "reserved spell emits a real cast scene at full capacity");
+            check(spellScenes.getOrDefault(holder.getUUID(), List.of()).stream().noneMatch(scene -> scene.spellId().equals(spell.id())),
+                "caster confirmation stays local when the broadcast budget is exhausted");
+        } finally {
+            magic.cancel(caster.getUUID());
+            magic.cancel(holder.getUUID());
+            runtime.clear();
+            removePlayer(holder);
+            removePlayer(caster);
+        }
     }
 
     private void directSurvivalEntry() throws Exception {
@@ -265,10 +346,30 @@ public final class PlayModesProbe implements ModInitializer {
         check(campaignState.completeTask(1, RoundCampaignState.StageTask.CLAIM_SUPPLY), "existing SUR team completes a task");
         long cooldownAt = clock();
         check(campaignState.tryActivateSilence(player.getUUID(), cooldownAt), "existing team starts a real shared cooldown");
-        ServerPlayer partner = createPlayer(lobby(), "ModePartner");
+        ServerPlayer partner = createPlayer(server.overworld(), "ModePartner");
+        partner.getInventory().setItem(7, diamond.copy());
+        check(new TeamSurvivalProfiles().tryCapture(partner), "late join fixture writes an authentic survival checkpoint");
+        var checkpoint = profile.resolveSibling(partner.getUUID() + ".dat");
+        byte[] saved = Files.readAllBytes(checkpoint);
+        check(partner.teleportTo(lobby(), partner.getX(), partner.getY(), partner.getZ(), Set.of(), 0, 0, false),
+            "late join fixture returns from the lobby");
+        partner.getInventory().setItem(7, new ItemStack(Items.GOLD_INGOT, 3));
+        byte[] invalid = {1, 2, 3};
+        Files.write(checkpoint, invalid);
+        try {
+            manager.onPlayerJoin(partner);
+            call(manager, "syncJoinedPlayer", new Class<?>[] {ServerPlayer.class, MinecraftServer.class}, partner, server);
+            check(engine.teamForPlayer(partner.getUUID()) == null && campaignState.teamForPlayer(partner.getUUID()) == null,
+                "failed restore defers admission to both cooperative rosters");
+            check(partner.level() == lobby() && partner.getInventory().getItem(7).is(Items.GOLD_INGOT)
+                    && java.util.Arrays.equals(invalid, Files.readAllBytes(checkpoint)),
+                "failed restore preserves the lobby inventory and checkpoint bytes");
+        } finally { Files.write(checkpoint, saved); }
         manager.onPlayerJoin(partner);
         call(manager, "syncJoinedPlayer", new Class<?>[] {ServerPlayer.class, MinecraftServer.class}, partner, server);
         check(engine.teamForPlayer(partner.getUUID()) == 1 && partner.level() == server.overworld(), "new player joins a running SUR cooperative team");
+        check(ItemStack.matches(diamond, partner.getInventory().getItem(7)) && Files.notExists(checkpoint),
+            "successful retry restores and consumes the original checkpoint");
         check(campaignState.teamForPlayer(partner.getUUID()) == 1, "campaign roster includes the late joiner");
         check(campaignState.completedTasks(1).contains(RoundCampaignState.StageTask.CLAIM_SUPPLY), "late join does not reset tasks");
         check(campaignState.silenceCooldownRemainingTicks(1, cooldownAt) == RoundCampaignState.SILENCE_COOLDOWN_TICKS,
@@ -278,6 +379,144 @@ public final class PlayModesProbe implements ModInitializer {
         manager.stop(server);
         removePlayer(partner);
         System.out.println("PLAY_SUR_PASS solo=true snapshotComponents=true xp=true position=true blocks=true midJoin=true transientProfiles=130");
+    }
+
+
+    private void survivalWorldIsolation() throws Exception {
+        ServerLevel original = server.overworld();
+        GameRules rules = original.getGameRules();
+        rules.set(GameRules.SHOW_DEATH_MESSAGES, true, server);
+        rules.set(GameRules.IMMEDIATE_RESPAWN, false, server);
+        rules.set(GameRules.LOCATOR_BAR, true, server);
+        rules.set(GameRules.MOB_GRIEFING, true, server);
+        call(manager, "applyManagedWorldRules", new Class<?>[]{MinecraftServer.class}, server);
+        check(rules.get(GameRules.SHOW_DEATH_MESSAGES), "managed rules preserve the original death-message rule");
+        check(!rules.get(GameRules.IMMEDIATE_RESPAWN), "managed rules preserve the original death screen");
+        check(rules.get(GameRules.LOCATOR_BAR), "managed rules preserve the original locator bar");
+        command("tlb mode sur");
+        command("tlb border on");
+        command("tlb objectives on");
+        manager.start(server);
+        check(player.level() == original, "SUR enters the real overworld");
+        survivalTreasure(original);
+        check(((Map<?, ?>) field(campaign.getClass(), campaign, "savedBorders")).isEmpty(), "SUR never captures or drives vanilla borders");
+        check(field(campaign.getClass(), campaign, "controlPoint") == null, "SUR has no arena objective");
+        set(manager.getClass(), manager, "matchStartTick", clock() - 300000L);
+        manager.onServerTick(server);
+        check(!(Boolean) field(manager.getClass(), manager, "autoNetherPortalsSpawned"), "SUR suppresses automatic portals");
+        check(!(Boolean) field(manager.getClass(), manager, "supplyDropsSpawned"), "SUR suppresses automatic supply drops");
+        manager.stop(server);
+        command("tlb border off");
+        command("tlb objectives off");
+        check(rules.get(GameRules.SHOW_DEATH_MESSAGES) && !rules.get(GameRules.IMMEDIATE_RESPAWN), "start/stop leaves SUR rules alone");
+        System.out.println("SUR_WORLD_ISOLATION_PASS vanillaWorld=true timedEventsSkipped=true configuredBorderIgnored=true");
+    }
+
+    private void survivalTreasure(ServerLevel world) {
+        BlockPos at = new BlockPos(63, world.getMaxY() - 22, 61);
+        change(world, at, Blocks.CHEST.defaultBlockState());
+        var chest = (net.minecraft.world.level.block.entity.ChestBlockEntity) world.getBlockEntity(at);
+        chest.setLootTable(net.minecraft.world.level.storage.loot.BuiltInLootTables.ANCIENT_CITY, 43L);
+        chest.unpackLootTable(player);
+        int books = 0, apples = 0, vanilla = 0;
+        for (int slot = 0; slot < chest.getContainerSize(); slot++) {
+            ItemStack stack = chest.getItem(slot);
+            if (stack.isEmpty()) continue;
+            var spell = TeamMagicController.spell(stack);
+            if (spell != null) {
+                check(spell.tier() >= 5, "SUR treasure draws from the high-tier pool");
+                books++;
+                chest.setItem(slot, ItemStack.EMPTY);
+            } else if (stack.getItem() instanceof TeamMagicItem item) {
+                check(item.kind() == TeamMagicItem.Kind.MANA_APPLE, "SUR treasure has the expected companion");
+                apples += stack.getCount();
+                chest.setItem(slot, ItemStack.EMPTY);
+            } else if (stack.getItem() instanceof com.teamlifebind.gear.GunModuleItem) {
+                throw new AssertionError("SUR treasure must not contain a gun module");
+            } else vanilla++;
+        }
+        check(books == 1 && apples == 2 && vanilla > 0, "actual SUR loot adds one spell and two apples to vanilla loot");
+        chest.unpackLootTable(player);
+        for (int slot = 0; slot < chest.getContainerSize(); slot++) {
+            check(!(chest.getItem(slot).getItem() instanceof TeamMagicItem), "reopening an exhausted SUR chest cannot replenish magic");
+        }
+    }
+
+    private void spellReference() throws Exception {
+        var spell = SpellCatalogue.byId("hourglass_end");
+        ItemStack book = manager.magic().createBook(spell, player);
+        book.set(DataComponents.CUSTOM_NAME, Component.literal("Personal Time Book"));
+        book.set(DataComponents.LORE, new net.minecraft.world.item.component.ItemLore(List.of(Component.literal("Legacy tooltip"))));
+        player.getInventory().setItem(5, book);
+        manager.magic().login(player);
+        check(book.getHoverName().getString().equals("Personal Time Book")
+            && book.get(DataComponents.LORE).lines().stream().anyMatch(line -> line.getString().contains("/tlb magic inspect")),
+            "existing native books refresh their tooltip without rewriting their custom name");
+        check(command("tlb magic inspect " + spell.id()) == 1, "the native command tree exposes spell inspection");
+        String description = manager.text(player, "magic.book.description", spell.zhDescription(), spell.enDescription());
+        check(messages.getOrDefault(player.getUUID(), List.of()).contains(description),
+            "inspection returns the complete configured conditions and actions");
+        player.getInventory().setItem(5, ItemStack.EMPTY);
+    }
+
+    private void arenaReset() throws Exception {
+        command("tlb mode pve");
+        changeClientLanguage(player, "zh_cn");
+        manager.start(server);
+        check(engine.isRunning(), "arena reset fixture starts a match");
+        checkStartNotice("zh_cn");
+        check(server.overworld().getGameRules().get(GameRules.MOB_GRIEFING), "PVE mob griefing cannot alter the vanilla rules");
+        check(!server.overworld().getGameRules().get(GameRules.IMMEDIATE_RESPAWN), "PVE cannot change the vanilla death screen");
+        var arena = player.level();
+        var portal = ((net.minecraft.world.level.block.EndPortalBlock) Blocks.END_PORTAL)
+            .getPortalDestination(arena, player, player.blockPosition());
+        check(portal != null && portal.newLevel().dimension().equals(com.teamlifebind.arena.ArenaDimensions.END),
+            "arena End portal prepares its platform only in the disposable End");
+        BlockPos marker = new BlockPos(64, 110, 64);
+        BlockPos chest = marker.above();
+        Map<ResourceKey<Level>, ServerLevel> previous = new LinkedHashMap<>();
+        Map<ResourceKey<Level>, UUID> dropped = new LinkedHashMap<>();
+        for (String name : List.of("battle_overworld", "battle_nether", "battle_end")) {
+            var key = ResourceKey.create(Registries.DIMENSION, Identifier.fromNamespaceAndPath("teamlifebind", name));
+            ServerLevel old = server.getLevel(key);
+            previous.put(key, old);
+            change(old, marker, Blocks.DIAMOND_BLOCK.defaultBlockState());
+            change(old, chest, Blocks.CHEST.defaultBlockState());
+            ((net.minecraft.world.Container) old.getBlockEntity(chest)).setItem(0, new ItemStack(Items.DIAMOND, 4));
+            var item = new net.minecraft.world.entity.item.ItemEntity(old, 64.5, 112, 64.5, new ItemStack(Items.EMERALD));
+            check(old.addFreshEntity(item), "arena fixture spawned a previous-round entity");
+            dropped.put(key, item.getUUID());
+            check(old.getBlockState(marker).is(Blocks.DIAMOND_BLOCK), "fixture placed the previous round's marker");
+        }
+        change(server.overworld(), marker, Blocks.EMERALD_BLOCK.defaultBlockState());
+        manager.stop(server);
+        check(player.level() == lobby(), "stop sends the player out of the old arena");
+        changeClientLanguage(player, "fr_fr");
+        manager.start(server);
+        check(engine.isRunning(), "arena reset fixture starts a second match in the same server");
+        checkStartNotice("en_us");
+        for (var entry : previous.entrySet()) {
+            var next = server.getLevel(entry.getKey());
+            check(next != entry.getValue(), "new match reused the previous ServerLevel for " + entry.getKey());
+            check(!next.getBlockState(marker).is(Blocks.DIAMOND_BLOCK),
+                "new round still contains the previous round's block at the same coordinates");
+            check(!next.getBlockState(chest).is(Blocks.CHEST), "old inventory block was retained");
+            check(next.getEntity(dropped.get(entry.getKey())) == null, "old arena entity was retained");
+        }
+        manager.onServerTick(server);
+        check(server.overworld().getBlockState(marker).is(Blocks.EMERALD_BLOCK), "arena reset touched the persistent SUR overworld");
+        manager.stop(server);
+        command("tlb mode sur");
+        changeClientLanguage(player, "en_us");
+        System.out.println("ARENA_RESET_PASS sameServer=true threeLevels=true blockReset=true containerReset=true entityReset=true survivalIntact=true");
+    }
+
+    private void checkStartNotice(String language) throws Exception {
+        var notices = (Map<?, ?>) field(manager.getClass(), manager, "importantNotices");
+        Object notice = notices.get(player.getUUID());
+        check(manager.effectiveLanguageCode(player).equals(language), "correct language for the arena HUD");
+        check(notice != null && call(notice, "message").equals(manager.text(player, "match.notice.start.title")),
+            "arena start notice follows the viewer's language");
     }
 
     private void pvpCompatibility() throws Exception {
@@ -335,6 +574,7 @@ public final class PlayModesProbe implements ModInitializer {
         manager.onPlayerLeave(id, server);
         removePlayer(offline);
         check(Files.isRegularFile(snapshot), "offline player has a genuine survival snapshot before a team wipe");
+        int beforeRecap = messages.getOrDefault(player.getUUID(), List.of()).size();
         if (naturalDeath) {
             ServerLevel world = player.level();
             // Complete the normal client acknowledgement after the previous dimension transitions.
@@ -347,6 +587,9 @@ public final class PlayModesProbe implements ModInitializer {
             check(Boolean.TRUE.equals(call(manager, "campaignTeamWipe", new Class<?>[] {int.class, boolean.class}, 1, false)),
                 "real SUR team wipe includes an offline teammate");
         }
+        String trigger = naturalDeath ? player.getScoreboardName() : manager.text(player, "match.wipe.disconnect");
+        check(messages.get(player.getUUID()).stream().skip(beforeRecap).anyMatch(line -> line.contains(trigger)
+            && line.contains(manager.text(player, "match.wipe.respawn"))), "recap reports the triggering death or disconnect and actual respawn outcome");
         check(Files.isRegularFile(marker) && !Files.exists(snapshot), "offline team wipe persists a death marker and invalidates its inventory snapshot");
         manager.stop(server);
         check(!engine.isRunning() && Files.isRegularFile(marker), "offline death marker survives the round boundary");
@@ -447,6 +690,7 @@ public final class PlayModesProbe implements ModInitializer {
             check(visuals(player,WorldVfxPayload.Kind.ENCOUNTER_SPAWN)==arrivals+3,"each wave caps ordinary arrival VFX at three: "+wave);
             if (wave == 1) check(enemies.values().stream().allMatch(mob -> Math.abs(mob.getMaxHealth() - 27.0F) < 0.01F), "hard difficulty changes actual first-wave max health to 27");
             if (wave == 5 || wave == 10) verifyBossBar(enemies.values().stream().filter(mob -> mob instanceof Ravager).findFirst().orElseThrow(), spectator);
+            BlockPos pillar = wave == 5 ? verifySiegeCharge(enemies.values().stream().filter(mob -> mob instanceof Ravager).findFirst().orElseThrow()) : null;
             if (wave == 3) verifyRangedDamage(enemies.values().stream().filter(mob -> mob.getType() == EntityTypes.SKELETON).findFirst().orElseThrow());
             for (Mob mob : enemies.values()) {
                 encounterEntities.add(mob);
@@ -477,6 +721,8 @@ public final class PlayModesProbe implements ModInitializer {
             }
             check(waves.remaining() == 0, "real death callbacks clear exactly this wave " + wave);
             check(bossBars().isEmpty(), "death of the tracked boss removes its bar immediately");
+            if (pillar != null) check(arena.getBlockState(pillar).isAir() && arena.getBlockState(pillar.above(2)).isAir(),
+                "boss death removes the temporary three-block pillar");
             check(((Map<?, ?>) field(pve.getClass(), pve, "attackScales")).isEmpty(), "dead enemies retain no projectile strength records");
             check(waves.summary(clock()).defeats() == realDeaths, "team defeat total counts only actual accepted deaths");
             jumpTo(clock() + 10L);
@@ -533,7 +779,15 @@ public final class PlayModesProbe implements ModInitializer {
 
     @SuppressWarnings("unchecked") private Map<UUID, ServerBossEvent> bossBars() throws Exception { return (Map<UUID, ServerBossEvent>) field(pve.getClass(), pve, "bossBars"); }
     @SuppressWarnings("unchecked") private void roguelike() throws Exception {
-        command("tlb mode rg"); command("tlb pve normal"); manager.start(server);
+        command("tlb mode rg"); command("tlb pve normal");
+        int dialogs = dialogPackets.getOrDefault(player.getUUID(), 0);
+        manager.openLobbyMenu(player);
+        player.containerMenu.clicked(51, 0, net.minecraft.world.inventory.ContainerInput.PICKUP, player);
+        check(dialogPackets.getOrDefault(player.getUUID(), 0) == dialogs + 1, "the lobby button opens the vanilla code input dialog");
+        check(command("tlb rg replay FFFFFFFFFFFFFFFF") == 1 && command("tlb rg replay invalid") == 0, "replay command validates the unsigned code");
+        manager.start(server);
+        check(((TeamRogueController) call(pve, "rogue")).state().seed() == -1L, "the actual RG start consumes the selected seed");
+        check(command("tlb rg replay 123") == 0, "an active encounter locks the next-code selection");
         check(rules().playMode() == PlayMode.RG && engine.isRunning(), "RG starts through the real mode command and manager");
         ((Map<?, ?>) field(manager.getClass(), manager, "pendingMatchObservations")).clear();
         ServerLevel arena = player.level(); BlockPos base = player.blockPosition(); int height = arena.getMaxY() - 12;
@@ -597,6 +851,7 @@ public final class PlayModesProbe implements ModInitializer {
             if (floor < 10) check(run.waitingForChoice() && run.floor() == floor + 1, "clear opens the next route exactly once");
         }
         check(run.relics().size() == 8 && run.totalRelics() == 10 && run.completed(), "full RG run exercises all eight relics");
+        check(command("tlb rg replay " + Long.toUnsignedString(seed, 16)) == 1, "settlement accepts its replay action during extraction");
         long completedAt = (Long) field(pve.getClass(), pve, "completedAt"); jumpTo(completedAt + 400);
         call(pve, "tick", new Class<?>[]{MinecraftServer.class}, server);
         check(!engine.isRunning() && !run.active() && run.relics().isEmpty(), "RG completion returns to lobby and clears run growth");
@@ -604,6 +859,7 @@ public final class PlayModesProbe implements ModInitializer {
         check(armor.getModifier(foreign) != null, "RG cleanup preserves unrelated attribute modifiers"); armor.removeModifier(foreign);
         removePlayer(outsider);
         manager.start(server); ((Map<?, ?>) field(manager.getClass(), manager, "pendingMatchObservations")).clear();
+        check(run.seed() == seed && routes.nextCode().isEmpty(), "replay survives settlement cleanup and is consumed only once");
         staleMenu.clicked(10, 0, net.minecraft.world.inventory.ContainerInput.PICKUP, player);
         check(run.totalRelics() == 0, "previous-run menu cannot award a relic in a new run");
         routes.chooseCurrent(player, 1);
@@ -768,6 +1024,39 @@ public final class PlayModesProbe implements ModInitializer {
         call(pve, "updateBossBars", new Class<?>[] {MinecraftServer.class}, server);
     }
 
+    private BlockPos verifySiegeCharge(Mob boss) throws Exception {
+        ServerLevel world = player.level();
+        BlockPos origin = boss.blockPosition();
+        BlockPos pillar = BlockPos.betweenClosedStream(origin.offset(-12, -4, -12), origin.offset(12, 4, 12))
+            .filter(pos -> world.getBlockState(pos).is(Blocks.CHISELED_STONE_BRICKS)
+                && !world.getBlockState(pos.below()).is(Blocks.CHISELED_STONE_BRICKS)).findFirst().orElseThrow().immutable();
+        var previous = player.position();
+        boss.setPos(pillar.getX() - 4.5, pillar.getY(), pillar.getZ() + .5);
+        player.setPos(pillar.getX() + 3.5, pillar.getY(), pillar.getZ() + .5);
+        boss.setTarget(player);
+        long first = clock() + 60;
+        set(manager.getClass(), manager, "sharedStateTick", first);
+        call(pve, "tick", new Class<?>[]{MinecraftServer.class}, server);
+        check(boss.isNoAi() && messages.get(player.getUUID()).contains(manager.text(player, "play.pve.siege.warning")),
+            "the boss locks its aim and announces the charge");
+        player.setPos(pillar.getX() + 3.5, pillar.getY(), pillar.getZ() + 5.5);
+        long stunned = 0;
+        for (long tick = first + 1; tick <= first + 55; tick++) {
+            set(manager.getClass(), manager, "sharedStateTick", tick);
+            call(pve, "tick", new Class<?>[]{MinecraftServer.class}, server);
+            if (messages.get(player.getUUID()).contains(manager.text(player, "play.pve.siege.stunned"))) { stunned = tick; break; }
+        }
+        check(stunned >= first + 32 && boss.getX() > pillar.getX() - 4.5, "committed charge moves along the warned route and hits the pillar after the dodge");
+        set(manager.getClass(), manager, "sharedStateTick", stunned + 59);
+        call(pve, "tick", new Class<?>[]{MinecraftServer.class}, server);
+        check(boss.isNoAi(), "the boss cannot retaliate during the three-second counterattack window");
+        set(manager.getClass(), manager, "sharedStateTick", stunned + 60);
+        call(pve, "tick", new Class<?>[]{MinecraftServer.class}, server);
+        check(!boss.isNoAi(), "the boss resumes hunting at the end of the stun");
+        player.setPos(previous);
+        return pillar;
+    }
+
     @SuppressWarnings("unchecked") private Map<UUID, Mob> enemies() throws Exception { return (Map<UUID, Mob>) field(pve.getClass(), pve, "enemies"); }
     private CampaignRules rules() throws Exception { return (CampaignRules) call(campaign, "rules"); }
     private ServerLevel lobby() { return server.getLevel(ResourceKey.create(Registries.DIMENSION, Identifier.fromNamespaceAndPath("teamlifebind", "lobby_overworld"))); }
@@ -813,12 +1102,1845 @@ public final class PlayModesProbe implements ModInitializer {
         channels.add(WorldVfxPayload.TYPE.id());
     }
 
+    private void attackPresentation(ServerPlayer caster) throws Exception {
+        var runtime = (TeamMagicRuntime) field(TeamMagicController.class, manager.magic(), "runtime");
+        runtime.clear();
+        long now = clock();
+        runtime.tick(server, now);
+        caster.setPos(64.5, caster.level().getMaxY() - 20, 64.5);
+        caster.setYRot(0);
+        caster.setXRot(0);
+        BlockPos wall = BlockPos.containing(caster.getEyePosition().add(0, 0, 1));
+        change(caster.level(), wall, Blocks.STONE.defaultBlockState());
+
+        var bolt = com.teamlifebind.common.SpellCatalogue.byId("fire_bolt");
+        check(bolt.mechanics().getFirst() == com.teamlifebind.common.MagicMechanic.BOLT, "fixture uses a real projectile spell");
+        spellScenes.remove(caster.getUUID());
+        runtime.launch(caster, bolt);
+        runtime.tick(server, now + 1);
+        var packets = spellScenes.getOrDefault(caster.getUUID(), List.of());
+        check(packets.stream().anyMatch(p -> p.operation() == MagicScenePayload.UPSERT && p.phase() == 1),
+            "a bolt stopped by the first block must still publish its attack trail");
+        check(packets.stream().anyMatch(p -> p.operation() == MagicScenePayload.UPSERT && p.phase() == 2),
+            "block contact must publish a separate impact");
+        check(packets.stream().anyMatch(p -> p.operation() == MagicScenePayload.UPSERT && p.phase() == 3 && p.durationTicks() >= 20),
+            "completed attack must publish a visible finish");
+
+        change(caster.level(), wall, Blocks.AIR.defaultBlockState());
+        var warded = EntityTypes.ZOMBIE.create(caster.level(), EntitySpawnReason.COMMAND);
+        warded.setPos(64.5, caster.getY(), 65.6);
+        warded.setPermanentlyInvulnerable(true);
+        ensureVisible(caster.level(), 4, 4, 4, 4);
+        check(caster.level().addFreshEntity(warded), "invulnerable contact fixture registered");
+        spellScenes.remove(caster.getUUID());
+        spellReadouts.remove(caster.getUUID());
+        runtime.launch(caster, bolt);
+        runtime.tick(server, now + 2);
+        check(warded.getHealth() == warded.getMaxHealth() && spellScenes.getOrDefault(caster.getUUID(), List.of()).stream()
+                .anyMatch(p -> p.operation() == MagicScenePayload.UPSERT && p.phase() == 2),
+            "a blocked projectile still shows contact without dealing damage");
+        check(spellScenes.getOrDefault(caster.getUUID(), List.of()).stream().noneMatch(p -> p.phase() == 2
+                && (p.sceneId() & 255) >= MagicScenePayload.HEALTH_IMPACT_OFFSET), "invulnerability has no confirmed hit accent");
+        warded.discard();
+
+        var shield = com.teamlifebind.common.SpellCatalogue.all().stream()
+            .filter(spell -> spell.mechanics().equals(List.of(com.teamlifebind.common.MagicMechanic.SHIELD))).findFirst().orElseThrow();
+        spellScenes.remove(caster.getUUID());
+        runtime.launch(caster, shield);
+        for (long at = now + 3; at <= now + 170; at++) runtime.tick(server, at);
+        check(spellReadouts.getOrDefault(caster.getUUID(), List.of()).isEmpty(), "blocked hits and passive wards do not report damage");
+        check(spellScenes.getOrDefault(caster.getUUID(), List.of()).stream().anyMatch(p -> p.operation() == MagicScenePayload.UPSERT
+                && p.phase() == 3 && Math.abs(p.originZ() - caster.getZ()) < 2),
+            "a completed shield closes where it surrounded the player");
+        runtime.clear();
+    }
+
+    private void magicCompletion(ServerPlayer caster) throws Exception {
+        var runtime = (TeamMagicRuntime) field(TeamMagicController.class, manager.magic(), "runtime");
+        var level = caster.level();
+        int y = level.getMaxY() - 20;
+        ensureVisible(level, 3, 5, 3, 6);
+        for (int z = 63; z <= 85; z++)
+            change(level, new BlockPos(64, y - 1, z), Blocks.STONE.defaultBlockState());
+        caster.setPos(64.5, y, 64.5);
+        caster.setYRot(0);
+        caster.setXRot(0);
+        var target = EntityTypes.ZOMBIE.create(level, EntitySpawnReason.COMMAND);
+        check(target != null, "native magic test target can be created");
+        target.setNoAi(true);
+        target.setNoGravity(true);
+        target.getAttribute(Attributes.MAX_HEALTH).setBaseValue(200);
+        target.getAttribute(Attributes.ARMOR).setBaseValue(0);
+        target.setHealth(200);
+        target.setCustomName(Component.literal("Readout target"));
+        target.setPos(64.5, y, 67.5);
+        check(level.addFreshEntity(target), "native magic test target is indexed");
+        final long start = clock() + 200;
+        List<String> missing = new ArrayList<>();
+        try {
+            runtime.clear();
+            runtime.tick(server, start);
+            var fireBolt = SpellCatalogue.byId("fire_bolt");
+            spellReadouts.remove(caster.getUUID());
+            runtime.launch(caster, fireBolt);
+            for (long tick = start + 1; tick <= start + 6; tick++) runtime.tick(server, tick);
+            if (200 - target.getHealth() <= fireBolt.damage() + 0.1) missing.add("fire bolt lost its finishing splash");
+            if (target.damageCooldownTime <= 10) missing.add("finishing splash modified native cooldown");
+            var readout = spellReadouts.getOrDefault(caster.getUUID(), List.of());
+            check(readout.size() == 1 && readout.getFirst().contains("−" + MagicHitFeedback.hearts(200 - target.getHealth()) + " ❤")
+                    && readout.getFirst().contains("Readout target"),
+                "caster sees the named target and coalesced damage in hearts: " + readout);
+            runtime.clear();
+            target.removeAllEffects();
+            target.clearFire();
+            target.damageCooldownTime = 0;
+            target.setHealth(200);
+            target.setPos(64.5, y, 64.9);
+            runtime.launch(caster, SpellCatalogue.byId("water_bolt"));
+            runtime.tick(server, start + 7);
+            if (target.getHealth() >= 200) missing.add("water bolt missed a point-blank target");
+
+            runtime.clear();
+            target.removeAllEffects();
+            target.damageCooldownTime = 0;
+            target.setHealth(200);
+            target.setPos(64.5, y, 70.5);
+            caster.setXRot(25);
+            runtime.launch(caster, SpellCatalogue.byId("ice_wave"));
+            for (long tick = start + 8; tick <= start + 34; tick++) runtime.tick(server, tick);
+            if (target.getHealth() >= 200) missing.add("ground wave fired into the floor instead of reaching its target");
+
+            runtime.clear();
+            target.removeAllEffects();
+            target.damageCooldownTime = 0;
+            target.setHealth(200);
+            target.setPos(68.5, y, 80.5);
+            caster.setXRot(30);
+            runtime.launch(caster, SpellCatalogue.byId("fire_mine"));
+            Object mine = ((List<?>) field(TeamMagicRuntime.class, runtime, "effects")).getFirst();
+            Vec3 anchor = (Vec3) field(mine.getClass(), mine, "target");
+            BlockPos wall = BlockPos.containing(anchor).offset(0, 1, 1);
+            change(level, wall, Blocks.STONE.defaultBlockState());
+            change(level, wall.below(), Blocks.STONE.defaultBlockState());
+            target.setPos(anchor.x, y, wall.getZ() + 0.5);
+            for (long tick = start + 35; tick <= start + 51; tick++) runtime.tick(server, tick);
+            if (manager.magic().activeEffectCount() == 0 || target.getHealth() != 200) missing.add("mine triggered through a wall");
+            change(level, wall, Blocks.AIR.defaultBlockState());
+            change(level, wall.below(), Blocks.AIR.defaultBlockState());
+            runtime.tick(server, start + 52);
+            if (target.getHealth() >= 200) missing.add("armed mine did not hit the exposed target");
+
+            runtime.clear();
+            target.removeAllEffects();
+            target.clearFire();
+            target.damageCooldownTime = 0;
+            target.setHealth(200);
+            target.setPos(64.5, y, 67.5);
+            caster.setXRot(0);
+            runtime.launch(caster, SpellCatalogue.byId("lightning_chain"));
+            runtime.tick(server, start + 53);
+            if (!target.hasEffect(MobEffects.WEAKNESS)) missing.add("silence had no effect on a vanilla target");
+            Object status = ((Map<?, ?>) field(TeamMagicRuntime.class, runtime, "statuses")).get(target.getUUID());
+            if (status == null || (int) field(status.getClass(), status, "arcaneStacks") == 0)
+                missing.add("mana burn had no armor or magic vulnerability effect on a vanilla target");
+            check(missing.isEmpty(), String.join("; ", missing));
+            System.out.println("TLB_MAGIC_COMPLETENESS PASS splash, close contact, ground wave, cover, PvE status");
+            spellCatalogueSweep(caster, target, runtime, y, start + 54);
+            ritualChannelInterruption(caster, target, runtime, y);
+            ritualContinuations(caster, target, runtime, y);
+            confirmedDamageAndWarning(caster, target, runtime, y);
+            ritualFinalHit(caster, target, runtime, y);
+            survivalEnchantments(caster, target, y);
+            cometAndEclipse(caster, target, runtime, y);
+            steamAndRicochet(caster, target, runtime, y);
+        } finally {
+            runtime.clear();
+            target.discard();
+        }
+    }
+
+    private void survivalEnchantments(ServerPlayer caster, Mob target, int y) throws Exception {
+        var level = caster.level();
+        var registry = level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
+        var tablePos = new BlockPos(72, y, 72);
+        var access = ContainerLevelAccess.create(level, tablePos);
+        change(level, tablePos, Blocks.ENCHANTING_TABLE.defaultBlockState());
+        for (BlockPos offset : net.minecraft.world.level.block.EnchantingTableBlock.BOOKSHELF_OFFSETS)
+            change(level, tablePos.offset(offset), Blocks.BOOKSHELF.defaultBlockState());
+        int previousLevel = caster.experienceLevel, previousSeed = caster.getEnchantmentSeed();
+        ItemStack held = caster.getMainHandItem();
+        var bookItems = Set.of(Items.SHIELD, Items.ELYTRA, Items.BRUSH, Items.SHEARS, Items.IRON_HORSE_ARMOR,
+                Items.WOLF_ARMOR, Items.GOAT_HORN, Items.IRON_NAUTILUS_ARMOR, Items.HARNESS.white(), Items.SPYGLASS);
+        var samples = new ArrayList<Item>(bookItems);
+        samples.addAll(List.of(Items.IRON_SWORD, Items.BOW, Items.IRON_PICKAXE, Items.IRON_BOOTS, Items.IRON_LEGGINGS,
+                Items.CROSSBOW, Items.IRON_AXE, Items.TRIDENT, Items.MACE, Items.IRON_CHESTPLATE, Items.IRON_HELMET,
+                Items.FISHING_ROD, Items.IRON_HOE, Items.IRON_SPEAR, Items.IRON_SHOVEL));
+        var cases = registry.keySet().stream().filter(id -> id.getNamespace().equals("teamlifebind")).sorted().toList();
+        check(cases.size() == 200, "all 200 survival enchantments loaded");
+        var guide = (net.minecraft.server.dialog.DialogListDialog) level.registryAccess().lookupOrThrow(Registries.DIALOG)
+                .getOrThrow(ResourceKey.create(Registries.DIALOG, Identifier.fromNamespaceAndPath("teamlifebind", "field_guide"))).value();
+        var equipmentPages = guide.dialogs().stream().filter(page ->
+            page.unwrapKey().orElseThrow().identifier().getPath().startsWith("guide/")).toList();
+        check(equipmentPages.size() == samples.size() && equipmentPages.stream()
+                .mapToInt(page -> page.value().common().body().size() - 1).sum() == cases.size(), "all 25 equipment pages still cover the 200 enchantments");
+        var combinations = Map.of("builds/control", 2, "builds/roads", 2, "builds/farming", 3);
+        var firstPages = guide.dialogs().stream().limit(3).toList();
+        check(guide.dialogs().size() == samples.size() + combinations.size()
+            && firstPages.stream().map(page -> page.unwrapKey().orElseThrow().identifier().getPath()).collect(java.util.stream.Collectors.toSet()).equals(combinations.keySet()),
+            "all three playable combinations are reachable first from the field guide");
+        for (var page : firstPages) {
+            var dialog = (net.minecraft.server.dialog.NoticeDialog) page.value();
+            check(dialog.common().body().size() == 2 + combinations.get(page.unwrapKey().orElseThrow().identifier().getPath())
+                && dialog.action().action().isPresent(), "the registry decoded instructions, each field book and a working return action");
+        }
+        Map<String, ItemStack> equipment = new HashMap<>();
+        Map<Item, Map<Integer, Integer>> clueSeeds = new HashMap<>();
+        Map<Item, Integer> lastSeed = new HashMap<>();
+        List<String> bookOnly = new ArrayList<>();
+        try {
+            check(!caster.hasInfiniteMaterials(), "enchanting fixture uses survival experience and lapis");
+            // The synthetic login skips PlayerList's inventory listener registration.
+            caster.initInventoryMenu();
+            caster.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.LAPIS_BLOCK));
+            caster.inventoryMenu.broadcastChanges();
+            caster.setItemSlot(EquipmentSlot.MAINHAND, held);
+            for (var entry : cases) {
+                caster.setExperienceLevels(50);
+                String id = entry.getPath();
+                var enchantment = registry.getOrThrow(ResourceKey.create(Registries.ENCHANTMENT, entry));
+                var matches = samples.stream().filter(i -> enchantment.value().canEnchant(new ItemStack(i))).toList();
+                check(matches.size() == 1, "exactly one equipment category for " + id);
+                var plain = new ItemStack(matches.getFirst());
+                if (plain.is(Items.GOAT_HORN)) {
+                    var instrument = level.registryAccess().lookupOrThrow(Registries.INSTRUMENT)
+                            .getOrThrow(net.minecraft.world.item.Instruments.PONDER_GOAT_HORN);
+                    plain = net.minecraft.world.item.InstrumentItem.create(Items.GOAT_HORN, instrument);
+                }
+                boolean needsBook = !plain.isEnchantable();
+                check(needsBook == bookItems.contains(plain.getItem()), "documented table route for " + id);
+                ItemStack tableInput = needsBook ? new ItemStack(Items.BOOK) : plain;
+                if (needsBook) {
+                    var direct = new EnchantmentMenu(0, caster.getInventory(), access);
+                    direct.getSlot(0).set(plain.copy());
+                    check(java.util.Arrays.stream(direct.costs).allMatch(cost -> cost == 0), "no direct table offer for " + id);
+                    bookOnly.add(id);
+                }
+                ItemStack obtained = ItemStack.EMPTY;
+                // Other offers on the same equipment can be replayed without scanning the whole pool again.
+                Item type = tableInput.getItem();
+                var seen = clueSeeds.computeIfAbsent(type, ignored -> new HashMap<>());
+                int firstSeed = seen.getOrDefault(registry.getId(enchantment.value()), lastSeed.getOrDefault(type, 0) + 1);
+                for (int seed = firstSeed; seed <= 16384 && obtained.isEmpty(); seed++) {
+                    set(net.minecraft.world.entity.player.Player.class, caster, "enchantmentSeed", seed);
+                    var menu = new EnchantmentMenu(0, caster.getInventory(), access);
+                    menu.getSlot(1).set(new ItemStack(Items.LAPIS_LAZULI, 3));
+                    menu.getSlot(0).set(tableInput.copy());
+                    lastSeed.merge(type, seed, Math::max);
+                    for (int clue : menu.enchantClue) seen.putIfAbsent(clue, seed);
+                    for (int slot = 0; slot < 3; slot++) {
+                        if (menu.enchantClue[slot] != registry.getId(enchantment.value())) continue;
+                        int clue = menu.levelClue[slot], xp = caster.experienceLevel;
+                        check(menu.clickMenuButton(caster, slot), "survival table accepts offer for " + id);
+                        obtained = menu.getSlot(0).getItem().copy();
+                        check(EnchantmentHelper.getEnchantmentsForCrafting(obtained).getLevel(enchantment) == clue
+                                && menu.getGoldCount() == 2 - slot && caster.experienceLevel == xp - slot - 1,
+                                "table result matches the clue, lapis and XP cost for " + id);
+                        break;
+                    }
+                }
+                check(!obtained.isEmpty(), "actual survival enchanting table offers " + id);
+                if (needsBook) {
+                    check(obtained.is(Items.ENCHANTED_BOOK), "the survival table produced an enchanted book for " + id);
+                    int naturalLevel = EnchantmentHelper.getEnchantmentsForCrafting(obtained).getLevel(enchantment);
+                    var transfer = new AnvilMenu(0, caster.getInventory(), access);
+                    transfer.getSlot(0).set(new ItemStack(Items.DIRT));
+                    transfer.getSlot(1).set(obtained.copy());
+                    check(transfer.getSlot(2).getItem().isEmpty(), "anvil rejects the book on dirt: " + id);
+                    transfer.getSlot(0).set(plain.copy());
+                    var resultSlot = transfer.getSlot(2);
+                    int xp = caster.experienceLevel, cost = transfer.getCost();
+                    check(resultSlot.mayPickup(caster) && cost > 0
+                                    && EnchantmentHelper.getItemEnchantmentLevel(enchantment, resultSlot.getItem()) == naturalLevel,
+                            "the naturally rolled book transfers to the right equipment: " + id);
+                    resultSlot.onTake(caster, resultSlot.remove(1));
+                    check(caster.experienceLevel == xp - cost && transfer.getSlot(1).getItem().isEmpty(),
+                            "taking the anvil result spends the book and levels: " + id);
+                }
+                int max = enchantment.value().getMaxLevel();
+                var book = craftFieldBook(caster, id, access);
+                check(EnchantmentHelper.getEnchantmentsForCrafting(book).getLevel(enchantment) == 1, "fixed recipe yields tier I: " + id);
+                for (int tier = 2; tier <= max; tier++) {
+                    var upgrade = new AnvilMenu(0, caster.getInventory(), access);
+                    upgrade.getSlot(0).set(book.copy());
+                    upgrade.getSlot(1).set(book.copy());
+                    book = upgrade.getSlot(2).getItem().copy();
+                    check(EnchantmentHelper.getEnchantmentsForCrafting(book).getLevel(enchantment) == tier, "upgrade crafted books: " + id);
+                }
+                var anvil = new AnvilMenu(0, caster.getInventory(), access);
+                anvil.getSlot(0).set(plain.copy());
+                anvil.getSlot(1).set(book);
+                anvil.createResult();
+                ItemStack item = anvil.getSlot(2).getItem().copy();
+                check(EnchantmentHelper.getItemEnchantmentLevel(enchantment, item) == max, "book combines on a real anvil: " + id);
+                equipment.put(id, item);
+                switch (id) {
+                    case "starbrand" -> {
+                        target.removeEffect(MobEffects.GLOWING);
+                        EnchantmentHelper.doPostAttackEffectsWithItemSource(level, target, caster.damageSources().playerAttack(caster), item);
+                        check(target.hasEffect(MobEffects.GLOWING) && target.getEffect(MobEffects.GLOWING).getDuration() == 140,
+                                "Starbrand III reveals for seven seconds");
+                    }
+                    case "lightchaser" -> {
+                        var arrow = new net.minecraft.world.entity.projectile.arrow.Arrow(level, caster, new ItemStack(Items.ARROW), item);
+                        var source = caster.damageSources().arrow(arrow, caster);
+                        target.removeEffect(MobEffects.GLOWING);
+                        float plainHit = EnchantmentHelper.modifyDamage(level, item, target, source, 4);
+                        target.addEffect(new MobEffectInstance(MobEffects.GLOWING, 100, 0));
+                        check(plainHit == 4 && EnchantmentHelper.modifyDamage(level, item, target, source, 4) == 7
+                                && EnchantmentHelper.modifyDamage(level, item, target, caster.damageSources().playerAttack(caster), 4) == 4,
+                                "Lightchaser III boosts only arrows against glowing targets");
+                    }
+                    case "prospectors_reach" -> {
+                        double before = caster.getAttributeValue(Attributes.BLOCK_INTERACTION_RANGE);
+                        caster.setItemSlot(EquipmentSlot.MAINHAND, item);
+                        caster.doTick();
+                        check(Math.abs(caster.getAttributeValue(Attributes.BLOCK_INTERACTION_RANGE) - before - 1.5) < 0.001,
+                                "pickaxe adds 1.5 blocks of reach: " + before + " -> " + caster.getAttributeValue(Attributes.BLOCK_INTERACTION_RANGE));
+                        caster.setItemSlot(EquipmentSlot.MAINHAND, held);
+                        caster.doTick();
+                        check(Math.abs(caster.getAttributeValue(Attributes.BLOCK_INTERACTION_RANGE) - before) < 0.001, "reach ends on unequip");
+                    }
+                }
+            }
+            for (var pair : List.of(List.of("smoke_rider", "wing_buffer"), List.of("river_angler", "raincaller"),
+                    List.of("signal_arrow", "lightchaser"))) {
+                var anvil = new AnvilMenu(0, caster.getInventory(), access);
+                anvil.getSlot(0).set(equipment.get(pair.getFirst()).copy());
+                anvil.getSlot(1).set(equipment.get(pair.getLast()).copy());
+                var combined = anvil.getSlot(2).getItem().copy();
+                for (String id : pair) {
+                    var key = ResourceKey.create(Registries.ENCHANTMENT, Identifier.fromNamespaceAndPath("teamlifebind", id));
+                    var enchantment = registry.getOrThrow(key);
+                    check(EnchantmentHelper.getItemEnchantmentLevel(enchantment, combined) == enchantment.value().getMaxLevel(),
+                            "survival anvil preserves both enchantments in " + pair);
+                }
+                equipment.put(pair.getFirst(), combined);
+            }
+            combatEnchantments(caster, target, equipment);
+            fieldEnchantments(caster, equipment, new BlockPos(75, y, 68));
+            shieldAndSpearEnchantments(caster, target, equipment);
+            expeditionEnchantments(caster, equipment, new BlockPos(80, y, 72));
+            signalArrows(caster, equipment.get("signal_arrow"), new BlockPos(80, y, 76));
+            caravanEnchantments(level, equipment, new BlockPos(84, y, 84));
+            System.out.println("TLB_SURVIVAL_ENCHANTMENTS PASS " + cases.size() + " survival enchantments and crafting recipes, book-only " + bookOnly.size());
+        } finally {
+            caster.setExperienceLevels(previousLevel);
+            set(net.minecraft.world.entity.player.Player.class, caster, "enchantmentSeed", previousSeed);
+            caster.setItemSlot(EquipmentSlot.MAINHAND, held);
+            target.removeEffect(MobEffects.GLOWING);
+        }
+    }
+
+    private ItemStack craftFieldBook(ServerPlayer player, String id, ContainerLevelAccess access) {
+        var key = ResourceKey.create(Registries.RECIPE, Identifier.fromNamespaceAndPath("teamlifebind", "books/" + id));
+        check(player.getRecipeBook().contains(key), "obtaining lapis unlocks " + id);
+        var recipe = (ShapedRecipe) player.level().recipeAccess().byKey(key).orElseThrow().value();
+        var menu = new CraftingMenu(0, player.getInventory(), access);
+        for (int i = 0; i < 9; i++) {
+            var ingredient = recipe.getIngredients().get(i);
+            if (ingredient.isPresent())
+                menu.getSlot(i + 1).set(new ItemStack(ingredient.get().items().findFirst().orElseThrow()));
+        }
+        var result = menu.getSlot(0);
+        ItemStack book = result.getItem().copy();
+        check(book.is(Items.ENCHANTED_BOOK) && book.getCount() == 1, "workbench matches " + id);
+        result.onTake(player, result.remove(1));
+        check(menu.getSlot(4).getItem().isEmpty() && menu.getSlot(5).getItem().isEmpty() && menu.getSlot(6).getItem().isEmpty()
+                && menu.getSlot(0).getItem().isEmpty(), "craft consumes book and lapis exactly once: " + id);
+        return book;
+    }
+
+    private void enchantmentProjectile(ServerPlayer player, Mob target, AbstractArrow projectile) {
+        target.damageCooldownTime = 0;
+        projectile.setPos(target.getX(), target.getEyeY() - 0.2, target.getZ() - 1.6);
+        projectile.setDeltaMovement(0, 0, 2.4);
+        try {
+            check(player.level().addFreshEntity(projectile), "vanilla projectile joins the world");
+            float before = target.getHealth();
+            projectile.tick();
+            check(target.getHealth() < before, "vanilla projectile struck the test mob");
+        } finally {
+            projectile.discard();
+        }
+    }
+
+    private void combatEnchantments(ServerPlayer caster, Mob target, Map<String, ItemStack> items) {
+        ServerLevel level = caster.level();
+        var melee = caster.damageSources().playerAttack(caster);
+        var crossbow = items.get("froststring");
+        var axe = items.get("rimecleaver");
+        var trident = items.get("tidal_surge");
+        var mace = items.get("impact_guard");
+        resetMagicTarget(target);
+        EnchantmentHelper.doPostAttackEffectsWithItemSource(level, target, melee, crossbow);
+        check(!target.hasEffect(MobEffects.SLOWNESS) && EnchantmentHelper.modifyDamage(level, axe, target, melee, 6) == 6,
+                "unmarked axe hits and melee swings with a crossbow give no bonus");
+        enchantmentProjectile(caster, target, new Arrow(level, caster, new ItemStack(Items.ARROW), crossbow));
+        check(target.hasEffect(MobEffects.SLOWNESS) && target.getEffect(MobEffects.SLOWNESS).getDuration() == 120
+                        && EnchantmentHelper.modifyDamage(level, axe, target, melee, 6) == 10,
+                "Froststring III sets up Rimecleaver II with a real crossbow bolt");
+        var registry = level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
+        var edge = registry.getOrThrow(ResourceKey.create(Registries.ENCHANTMENT, Identifier.fromNamespaceAndPath("teamlifebind", "rimecleaver")));
+        var guard = registry.getOrThrow(ResourceKey.create(Registries.ENCHANTMENT, Identifier.fromNamespaceAndPath("teamlifebind", "impact_guard")));
+        check(!net.minecraft.world.item.enchantment.Enchantment.areCompatible(edge, registry.getOrThrow(Enchantments.SHARPNESS))
+                && !net.minecraft.world.item.enchantment.Enchantment.areCompatible(guard, registry.getOrThrow(Enchantments.WIND_BURST)),
+                "the alternative axe and mace builds respect their exclusions");
+        caster.removeEffect(MobEffects.DOLPHINS_GRACE);
+        caster.removeEffect(MobEffects.RESISTANCE);
+        EnchantmentHelper.doPostAttackEffectsWithItemSource(level, target, melee, trident);
+        EnchantmentHelper.doPostAttackEffectsWithItemSource(level, target, melee, mace);
+        check(!caster.hasEffect(MobEffects.DOLPHINS_GRACE) && !caster.hasEffect(MobEffects.RESISTANCE), "ordinary melee cannot claim a throw or smash reward");
+        enchantmentProjectile(caster, target, new ThrownTrident(level, caster, trident));
+        check(caster.hasEffect(MobEffects.DOLPHINS_GRACE) && caster.getEffect(MobEffects.DOLPHINS_GRACE).getDuration() == 100, "a trident hit gives its thrower five seconds of Dolphin's Grace");
+        EnchantmentHelper.doPostAttackEffectsWithItemSource(level, target, caster.damageSources().mace(caster), mace);
+        check(caster.hasEffect(MobEffects.RESISTANCE) && caster.getEffect(MobEffects.RESISTANCE).getDuration() == 80, "smash damage gives the attacker four seconds of Resistance");
+        caster.removeEffect(MobEffects.DOLPHINS_GRACE);
+        caster.removeEffect(MobEffects.RESISTANCE);
+        var previousChest = caster.getItemBySlot(EquipmentSlot.CHEST);
+        var previousPose = caster.getPose();
+        try {
+            caster.setItemSlot(EquipmentSlot.CHEST, items.get("counterguard"));
+            caster.setPose(Pose.STANDING);
+            var incoming = level.damageSources().mobAttack(target);
+            EnchantmentHelper.doPostAttackEffects(level, caster, incoming);
+            check(!target.hasEffect(MobEffects.WEAKNESS), "standing chestplate wearer does not weaken the attacker");
+            caster.setPose(Pose.CROUCHING);
+            var incomingArrow = new Arrow(level, target, new ItemStack(Items.ARROW), new ItemStack(Items.BOW));
+            EnchantmentHelper.doPostAttackEffects(level, caster, level.damageSources().arrow(incomingArrow, target));
+            check(!target.hasEffect(MobEffects.WEAKNESS), "the crouching counter requires direct damage");
+            EnchantmentHelper.doPostAttackEffects(level, caster, incoming);
+            check(target.hasEffect(MobEffects.WEAKNESS) && target.getEffect(MobEffects.WEAKNESS).getDuration() == 100,
+                    "Counterguard II weakens the melee attacker");
+        } finally {
+            caster.setPose(previousPose);
+            caster.setItemSlot(EquipmentSlot.CHEST, previousChest);
+            resetMagicTarget(target);
+        }
+    }
+
+    private void fieldEnchantments(ServerPlayer player, Map<String, ItemStack> items, BlockPos pos) {
+        ServerLevel level = player.level();
+        Vec3 previous = player.position();
+        var priorPose = player.getPose();
+        boolean priorGround = player.onGround();
+        int previousTick = player.tickCount;
+        float previousRain = level.getRainLevel(1);
+        var hand = player.getMainHandItem();
+        var head = player.getItemBySlot(EquipmentSlot.HEAD);
+        var feet = player.getItemBySlot(EquipmentSlot.FEET);
+        var rod = items.get("raincaller");
+        var hoe = items.get("first_bloom");
+        try {
+            change(level, pos.below(), Blocks.STONE.defaultBlockState());
+            change(level, pos, Blocks.AIR.defaultBlockState());
+            change(level, pos.above(), Blocks.AIR.defaultBlockState());
+            player.setPos(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
+            player.setOnGround(true);
+            var pick = items.get("miners_insight");
+            check(EnchantmentHelper.processBlockExperience(level, pick, 4) == 8 && EnchantmentHelper.processBlockExperience(level, pick, 0) == 0,
+                    "Miner's Insight II doubles existing block experience");
+            level.setRainLevel(0);
+            check(EnchantmentHelper.getFishingLuckBonus(level, rod, player) == 0, "no rain bonus under a clear sky");
+            level.setRainLevel(1);
+            check(EnchantmentHelper.getFishingLuckBonus(level, rod, player) == 2, "rain and open sky give two fishing luck");
+            change(level, pos.above(3), Blocks.STONE.defaultBlockState());
+            awaitBlockLight(level, pos);
+            check(!level.canSeeSky(pos) && EnchantmentHelper.getFishingLuckBonus(level, rod, player) == 0, "a roof blocks Raincaller once skylight updates");
+            change(level, pos.above(3), Blocks.AIR.defaultBlockState());
+
+            player.setItemSlot(EquipmentSlot.FEET, items.get("wayfarer"));
+            EnchantmentHelper.runLocationChangedEffects(level, player);
+            double base = player.getAttributeValue(Attributes.MOVEMENT_SPEED);
+            for (var road : List.of(Blocks.STONE_BRICKS, Blocks.BRICKS, Blocks.DIRT_PATH)) {
+                change(level, pos.below(), road.defaultBlockState());
+                player.setPos(pos.getX() + 0.5, pos.getY() - (road == Blocks.DIRT_PATH ? 0.0625 : 0), pos.getZ() + 0.5);
+                player.setOnGround(true);
+                EnchantmentHelper.runLocationChangedEffects(level, player);
+                check(Math.abs(player.getAttributeValue(Attributes.MOVEMENT_SPEED) - base * 1.3) < 0.00001, "Wayfarer activates on " + road);
+            }
+            change(level, pos.below(), Blocks.STONE.defaultBlockState());
+            player.setPos(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
+            EnchantmentHelper.runLocationChangedEffects(level, player);
+            check(Math.abs(player.getAttributeValue(Attributes.MOVEMENT_SPEED) - base) < 0.00001, "road speed ends back on stone");
+
+            player.removeEffect(MobEffects.NIGHT_VISION);
+            player.setItemSlot(EquipmentSlot.HEAD, items.get("divers_lantern"));
+            player.tickCount = 40;
+            EnchantmentHelper.tickEffects(level, player);
+            check(!player.hasEffect(MobEffects.NIGHT_VISION), "the dry helmet gives no night vision");
+            change(level, pos, Blocks.WATER.defaultBlockState());
+            change(level, pos.above(), Blocks.WATER.defaultBlockState());
+            player.doTick();
+            player.tickCount = 40;
+            EnchantmentHelper.tickEffects(level, player);
+            check(player.hasEffect(MobEffects.NIGHT_VISION) && player.getEffect(MobEffects.NIGHT_VISION).getDuration() == 240,
+                    "the helmet refreshes twelve seconds of night vision in real water");
+            player.removeEffect(MobEffects.NIGHT_VISION);
+            change(level, pos.above(), Blocks.AIR.defaultBlockState());
+
+            change(level, pos.below(), Blocks.FARMLAND.defaultBlockState());
+            player.setPos(pos.getX() + 0.5, pos.getY() - 0.0625, pos.getZ() + 0.5);
+            player.setOnGround(true);
+            player.setItemSlot(EquipmentSlot.MAINHAND, hoe);
+            player.setPose(Pose.STANDING);
+            change(level, pos, Blocks.WHEAT.defaultBlockState());
+            EnchantmentHelper.tickEffects(level, player);
+            check(hoe.getDamageValue() == 0, "standing over a new crop spends no durability");
+            player.setPose(Pose.CROUCHING);
+            player.tickCount = 39;
+            EnchantmentHelper.tickEffects(level, player);
+            check(hoe.getDamageValue() == 0, "growth waits for the two-second pulse");
+            player.tickCount = 40;
+            for (var block : List.of(Blocks.WHEAT, Blocks.CARROTS, Blocks.POTATOES, Blocks.BEETROOTS)) {
+                CropBlock crop = (CropBlock) block;
+                change(level, pos, crop.getStateForAge(0));
+                int wear = hoe.getDamageValue();
+                EnchantmentHelper.tickEffects(level, player);
+                check(crop.getAge(level.getBlockState(pos)) == 2 && hoe.getDamageValue() == wear + 1, "First Bloom advances and charges once for " + crop);
+                EnchantmentHelper.tickEffects(level, player);
+                check(crop.getAge(level.getBlockState(pos)) == 2 && hoe.getDamageValue() == wear + 1, "older crops do not spend durability");
+            }
+        } finally {
+            level.setRainLevel(previousRain);
+            player.tickCount = previousTick;
+            player.setPose(priorPose);
+            player.setPos(previous);
+            player.setOnGround(priorGround);
+            player.setItemSlot(EquipmentSlot.MAINHAND, hand);
+            player.setItemSlot(EquipmentSlot.HEAD, head);
+            player.setItemSlot(EquipmentSlot.FEET, feet);
+            EnchantmentHelper.runLocationChangedEffects(level, player);
+        }
+    }
+
+    private void shieldAndSpearEnchantments(ServerPlayer player, Mob target, Map<String, ItemStack> items) {
+        var level = player.level();
+        var hand = player.getMainHandItem();
+        var offhand = player.getOffhandItem();
+        var chest = player.getItemBySlot(EquipmentSlot.CHEST);
+        var pose = player.getPose();
+        var targetPos = target.position();
+        var horse = EntityTypes.HORSE.create(level, EntitySpawnReason.COMMAND);
+        check(horse != null, "a mount exists for the spear encounter");
+        try {
+            var arrow = new Arrow(level, target, new ItemStack(Items.ARROW), new ItemStack(Items.BOW));
+            var shot = level.damageSources().arrow(arrow, target);
+            var melee = level.damageSources().mobAttack(target);
+            player.setItemSlot(EquipmentSlot.OFFHAND, ItemStack.EMPTY);
+            player.setPose(Pose.CROUCHING);
+            player.setItemSlot(EquipmentSlot.MAINHAND, items.get("arrow_ward"));
+            float plain = EnchantmentHelper.getDamageProtection(level, player, shot);
+            player.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
+            player.setItemSlot(EquipmentSlot.OFFHAND, items.get("arrow_ward"));
+            check(EnchantmentHelper.getDamageProtection(level, player, shot) == plain + 6,
+                    "crouching with Arrow Ward II in the offhand adds six projectile protection points");
+            player.setPose(Pose.STANDING);
+            check(EnchantmentHelper.getDamageProtection(level, player, shot) == plain, "standing ends the shield stance");
+            float plainMelee = EnchantmentHelper.getDamageProtection(level, player, melee);
+            player.setPose(Pose.CROUCHING);
+            check(EnchantmentHelper.getDamageProtection(level, player, melee) == plainMelee, "the shield stance excludes melee");
+            player.setPose(Pose.STANDING);
+            player.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.ELYTRA));
+            var wall = level.damageSources().flyIntoWall();
+            float plainWall = EnchantmentHelper.getDamageProtection(level, player, wall);
+            float plainFall = EnchantmentHelper.getDamageProtection(level, player, level.damageSources().fall());
+            player.setItemSlot(EquipmentSlot.CHEST, items.get("wing_buffer"));
+            check(EnchantmentHelper.getDamageProtection(level, player, wall) == plainWall + 8
+                            && EnchantmentHelper.getDamageProtection(level, player, level.damageSources().fall()) == plainFall,
+                    "Wing Buffer II gives eight protection points against gliding collisions only");
+
+            horse.setPos(targetPos);
+            check(level.addFreshEntity(horse) && target.startRiding(horse, true, false), "the test mob mounts a real horse");
+            player.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_SPEAR));
+            target.damageCooldownTime = 0;
+            check(player.stabAttack(EquipmentSlot.MAINHAND, target, 4, true, false, false) && target.getVehicle() == horse,
+                    "an ordinary damaging spear jab leaves the rider mounted");
+            player.setItemSlot(EquipmentSlot.MAINHAND, items.get("unseat"));
+            EnchantmentHelper.doPostAttackEffectsWithItemSource(level, target, shot, player.getMainHandItem());
+            check(target.getVehicle() == horse, "indirect damage leaves the rider mounted");
+            target.damageCooldownTime = 0;
+            check(player.stabAttack(EquipmentSlot.MAINHAND, target, 4, true, false, false) && !target.isPassenger()
+                    && horse.isAlive(), "Unseat dismounts a living rider on an actual spear jab");
+            var marker = EntityTypes.INTERACTION.create(level, EntitySpawnReason.COMMAND);
+            check(marker != null, "the vanilla dismount-exempt interaction entity exists");
+            try {
+                marker.setPos(horse.position());
+                check(level.addFreshEntity(marker) && marker.startRiding(horse, true, false), "a map interaction can ride the mount");
+                EnchantmentHelper.doPostAttackEffectsWithItemSource(level, marker, player.damageSources().playerAttack(player), items.get("unseat"));
+                check(marker.getVehicle() == horse, "the spear respects vanilla dismount exemptions");
+            } finally {
+                marker.discard();
+            }
+        } finally {
+            target.stopRiding();
+            horse.discard();
+            target.setPos(targetPos);
+            resetMagicTarget(target);
+            player.setPose(pose);
+            player.setItemSlot(EquipmentSlot.MAINHAND, hand);
+            player.setItemSlot(EquipmentSlot.OFFHAND, offhand);
+            player.setItemSlot(EquipmentSlot.CHEST, chest);
+        }
+    }
+
+    private void expeditionEnchantments(ServerPlayer player, Map<String, ItemStack> items, BlockPos pos) {
+        var level = player.level();
+        var previous = player.position();
+        var velocity = player.getDeltaMovement();
+        var hand = player.getMainHandItem();
+        var chest = player.getItemBySlot(EquipmentSlot.CHEST);
+        var feet = player.getItemBySlot(EquipmentSlot.FEET);
+        var pose = player.getPose();
+        boolean grounded = player.onGround(), flying = player.isFallFlying();
+        int tick = player.tickCount;
+        float pitch = player.getXRot();
+        try {
+            player.setPos(Vec3.atBottomCenterOf(pos));
+            player.setXRot(0);
+            player.setItemSlot(EquipmentSlot.CHEST, items.get("smoke_rider"));
+            var fire = Blocks.SOUL_CAMPFIRE.defaultBlockState();
+            change(level, pos.below(3), fire);
+            change(level, pos.below(2), Blocks.AIR.defaultBlockState());
+            change(level, pos.below(), Blocks.AIR.defaultBlockState());
+            player.stopFallFlying();
+            player.setDeltaMovement(Vec3.ZERO);
+            EnchantmentHelper.tickEffects(level, player);
+            check(player.getDeltaMovement().equals(Vec3.ZERO), "campfire smoke cannot launch a standing player");
+            player.setOnGround(false);
+            player.startFallFlying();
+            EnchantmentHelper.tickEffects(level, player);
+            var lift = player.getDeltaMovement();
+            check(Math.abs(lift.y - 0.26) < 0.0001 && Math.abs(lift.x) + Math.abs(lift.z) < 0.0001,
+                    "Smoke Rider II gives a gliding player vertical lift above a lit soul campfire");
+            change(level, pos.below(3), fire.setValue(net.minecraft.world.level.block.CampfireBlock.LIT, false));
+            EnchantmentHelper.tickEffects(level, player);
+            check(lift.equals(player.getDeltaMovement()), "an extinguished campfire gives no lift");
+            change(level, pos.below(3), Blocks.CAMPFIRE.defaultBlockState());
+            change(level, pos.below(), Blocks.STONE.defaultBlockState());
+            EnchantmentHelper.tickEffects(level, player);
+            check(lift.equals(player.getDeltaMovement()), "a roof separated from the fire blocks the updraft");
+            player.stopFallFlying();
+            player.setOnGround(true);
+            player.setItemSlot(EquipmentSlot.CHEST, chest);
+            trailAndCanopy(player, items, pos);
+            buriedRelics(player, items.get("relic_echo"), pos);
+            berryHarvest(player, items.get("hedge_harvest"), pos);
+            riverFishing(player, items.get("river_angler"), pos);
+        } finally {
+            player.removeEffect(MobEffects.JUMP_BOOST);
+            player.setItemSlot(EquipmentSlot.MAINHAND, hand);
+            player.setItemSlot(EquipmentSlot.CHEST, chest);
+            player.setItemSlot(EquipmentSlot.FEET, feet);
+            if (flying) player.startFallFlying(); else player.stopFallFlying();
+            player.setPose(pose);
+            player.setXRot(pitch);
+            player.setPos(previous);
+            player.setDeltaMovement(velocity);
+            player.setOnGround(grounded);
+            player.tickCount = tick;
+            EnchantmentHelper.runLocationChangedEffects(level, player);
+        }
+    }
+
+    private void trailAndCanopy(ServerPlayer player, Map<String, ItemStack> items, BlockPos pos) {
+        var level = player.level();
+        var shovel = items.get("trailblazer");
+        var ground = pos.below();
+        for (var cell : BlockPos.betweenClosed(ground.offset(-2, 0, -2), ground.offset(2, 0, 2))) {
+            change(level, cell, Blocks.DIRT.defaultBlockState());
+            change(level, cell.above(), Blocks.AIR.defaultBlockState());
+        }
+        change(level, ground.west(), Blocks.GRASS_BLOCK.defaultBlockState());
+        change(level, ground.south(), Blocks.COARSE_DIRT.defaultBlockState());
+        change(level, ground.east(), Blocks.FARMLAND.defaultBlockState());
+        change(level, pos.north(), Blocks.SHORT_GRASS.defaultBlockState());
+        player.setItemSlot(EquipmentSlot.MAINHAND, shovel);
+        player.tickCount = 40;
+        player.setPose(Pose.STANDING);
+        EnchantmentHelper.tickEffects(level, player);
+        check(level.getBlockState(ground).is(Blocks.DIRT) && shovel.getDamageValue() == 0, "walking normally leaves soil intact");
+        player.setPose(Pose.CROUCHING);
+        var originalMode = player.gameMode.getGameModeForPlayer();
+        try {
+            player.setGameMode(GameType.ADVENTURE);
+            EnchantmentHelper.tickEffects(level, player);
+            check(level.getBlockState(ground).is(Blocks.DIRT) && shovel.getDamageValue() == 0, "adventure maps cannot be paved");
+        } finally {
+            player.setGameMode(originalMode);
+        }
+        EnchantmentHelper.tickEffects(level, player);
+        check(level.getBlockState(ground).is(Blocks.DIRT_PATH) && level.getBlockState(ground.west()).is(Blocks.DIRT_PATH)
+                && level.getBlockState(ground.south()).is(Blocks.DIRT_PATH) && shovel.getDamageValue() == 1,
+                "Trailblazer paves dirt, grass and coarse dirt for one base durability per patch");
+        check(level.getBlockState(ground.east()).is(Blocks.FARMLAND) && level.getBlockState(ground.north()).is(Blocks.DIRT)
+                && level.getBlockState(pos.north()).is(Blocks.SHORT_GRASS) && level.getBlockState(ground.west(2)).is(Blocks.DIRT),
+                "farmland, covered ground and soil outside the radius survive paving");
+        player.setPos(player.getX(), pos.getY() - 0.0625, player.getZ());
+        EnchantmentHelper.tickEffects(level, player);
+        check(shovel.getDamageValue() == 1, "standing on the finished path costs no extra durability");
+        player.setItemSlot(EquipmentSlot.FEET, ItemStack.EMPTY);
+        EnchantmentHelper.runLocationChangedEffects(level, player);
+        double speed = player.getAttributeValue(Attributes.MOVEMENT_SPEED);
+        player.setItemSlot(EquipmentSlot.FEET, items.get("wayfarer"));
+        EnchantmentHelper.runLocationChangedEffects(level, player);
+        check(Math.abs(player.getAttributeValue(Attributes.MOVEMENT_SPEED) - speed * 1.3) < 0.00001,
+                "the new road immediately activates existing Wayfarer II boots");
+
+        player.setPos(Vec3.atBottomCenterOf(pos));
+        player.setPose(Pose.STANDING);
+        player.setItemSlot(EquipmentSlot.MAINHAND, items.get("branchbound"));
+        player.removeEffect(MobEffects.JUMP_BOOST);
+        EnchantmentHelper.tickEffects(level, player);
+        check(!player.hasEffect(MobEffects.JUMP_BOOST), "an open path gives no tree-climbing boost");
+        change(level, pos.west(), Blocks.BIRCH_LOG.defaultBlockState());
+        EnchantmentHelper.tickEffects(level, player);
+        check(player.hasEffect(MobEffects.JUMP_BOOST) && player.getEffect(MobEffects.JUMP_BOOST).getAmplifier() == 1
+                && player.getEffect(MobEffects.JUMP_BOOST).getDuration() == 40, "a nearby trunk gives two seconds of Jump Boost II");
+        player.removeEffect(MobEffects.JUMP_BOOST);
+        change(level, pos.west(), Blocks.AIR.defaultBlockState());
+        change(level, ground, Blocks.OAK_LOG.defaultBlockState());
+        EnchantmentHelper.tickEffects(level, player);
+        check(player.hasEffect(MobEffects.JUMP_BOOST), "standing atop a log also enables canopy travel");
+        player.removeEffect(MobEffects.JUMP_BOOST);
+    }
+
+    private void buriedRelics(ServerPlayer player, ItemStack brush, BlockPos pos) {
+        var level = player.level();
+        player.setItemSlot(EquipmentSlot.MAINHAND, brush);
+        player.setPose(Pose.CROUCHING);
+        String chime = "minecraft:block.amethyst_block.chime";
+        long before = soundCount(player, chime);
+        for (int depth = 1; depth <= 5; depth++) change(level, pos.below(depth), Blocks.SANDSTONE.defaultBlockState());
+        change(level, pos.below(4), Blocks.SUSPICIOUS_SAND.defaultBlockState());
+        EnchantmentHelper.tickEffects(level, player);
+        check(soundCount(player, chime) == before, "a relic four blocks down is beyond brush range");
+        for (var sample : List.of(Map.entry(1, Blocks.SUSPICIOUS_SAND), Map.entry(3, Blocks.SUSPICIOUS_GRAVEL))) {
+            var buried = pos.below(sample.getKey());
+            change(level, buried, sample.getValue().defaultBlockState());
+            player.tickCount = 39;
+            EnchantmentHelper.tickEffects(level, player);
+            player.tickCount = 40;
+            player.setPose(Pose.STANDING);
+            EnchantmentHelper.tickEffects(level, player);
+            check(soundCount(player, chime) == before, "Relic Echo waits for both the search stance and its two-second pulse");
+            player.setPose(Pose.CROUCHING);
+            EnchantmentHelper.tickEffects(level, player);
+            check(soundCount(player, chime) == ++before && brush.getDamageValue() == 0 && level.getBlockState(buried).is(sample.getValue()),
+                    "the brush signals an intact relic at depth " + sample.getKey());
+            change(level, buried, Blocks.SANDSTONE.defaultBlockState());
+        }
+    }
+
+    private void signalArrows(ServerPlayer player, ItemStack bow, BlockPos wall) {
+        var level = player.level();
+        var zombie = EntityTypes.ZOMBIE.create(level, EntitySpawnReason.COMMAND);
+        var raider = EntityTypes.PILLAGER.create(level, EntitySpawnReason.COMMAND);
+        var far = EntityTypes.CREEPER.create(level, EntitySpawnReason.COMMAND);
+        var cow = EntityTypes.COW.create(level, EntitySpawnReason.COMMAND);
+        check(zombie != null && raider != null && far != null && cow != null, "signal arrow encounter mobs exist");
+        var mobs = List.of(zombie, raider, far, cow);
+        try {
+            change(level, wall, Blocks.STONE.defaultBlockState());
+            change(level, wall.north(), Blocks.AIR.defaultBlockState());
+            change(level, wall.north(2), Blocks.AIR.defaultBlockState());
+            var positions = List.of(wall.south(2), wall.east(3), wall.south(7), wall.west(2));
+            for (int i = 0; i < mobs.size(); i++) {
+                var mob = mobs.get(i);
+                mob.setPos(Vec3.atBottomCenterOf(positions.get(i)));
+                check(level.addFreshEntity(mob), "signal target joins the world");
+            }
+            for (ItemStack weapon : List.of(new ItemStack(Items.BOW), bow)) {
+                var arrow = new Arrow(level, player, new ItemStack(Items.ARROW), weapon);
+                try {
+                    arrow.setPos(wall.getX() + 0.5, wall.getY() + 0.5, wall.getZ() - 1.5);
+                    arrow.setDeltaMovement(0, 0, 2.5);
+                    check(level.addFreshEntity(arrow), "a scouting arrow is fired at the wall");
+                    arrow.tick();
+                    if (weapon.getEnchantments().isEmpty()) {
+                        check(!zombie.hasEffect(MobEffects.GLOWING) && !raider.hasEffect(MobEffects.GLOWING),
+                                "an ordinary arrow striking the same wall leaves the encounter unmarked");
+                        continue;
+                    }
+                    check(zombie.hasEffect(MobEffects.GLOWING) && zombie.getEffect(MobEffects.GLOWING).getDuration() == 80
+                            && raider.hasEffect(MobEffects.GLOWING), "wall impact reveals nearby hostiles for four seconds");
+                    check(!cow.hasEffect(MobEffects.GLOWING) && !far.hasEffect(MobEffects.GLOWING),
+                            "the scouting pulse excludes livestock and hostiles beyond five blocks");
+                    var source = level.damageSources().arrow(arrow, player);
+                    check(EnchantmentHelper.modifyDamage(level, bow, zombie, source, 4) == 7,
+                            "the marked target activates Lightchaser III on the same bow");
+                    zombie.removeEffect(MobEffects.GLOWING);
+                    arrow.tick();
+                    check(!zombie.hasEffect(MobEffects.GLOWING), "a lodged arrow cannot repeatedly reveal the room");
+                } finally {
+                    arrow.discard();
+                }
+            }
+        } finally {
+            mobs.forEach(Entity::discard);
+        }
+    }
+
+    private void berryHarvest(ServerPlayer player, ItemStack shears, BlockPos pos) {
+        var level = player.level();
+        var age = net.minecraft.world.level.block.SweetBerryBushBlock.AGE;
+        var bush = Blocks.SWEET_BERRY_BUSH.defaultBlockState();
+        var cropArea = new net.minecraft.world.phys.AABB(pos).inflate(2);
+        var dropType = net.minecraft.world.entity.item.ItemEntity.class;
+        var fruit = Items.SWEET_BERRIES;
+        boolean originalDrops = level.getGameRules().get(GameRules.BLOCK_DROPS);
+        try {
+            level.getGameRules().set(GameRules.BLOCK_DROPS, true, server);
+            for (var at : List.of(pos.east(), pos.west(), pos.north(), pos.south(), pos.north().east())) {
+                change(level, at.below(), Blocks.DIRT.defaultBlockState());
+                change(level, at, bush.setValue(age, 3));
+            }
+            change(level, pos.north(), bush.setValue(age, 2));
+            change(level, pos.south(), bush.setValue(age, 0));
+            change(level, pos.below(), Blocks.DIRT_PATH.defaultBlockState());
+            player.setPos(pos.getX() + 0.5, pos.getY() - 0.0625, pos.getZ() + 0.5);
+            player.setOnGround(true);
+            player.setItemSlot(EquipmentSlot.MAINHAND, shears);
+            player.setPose(Pose.STANDING);
+            player.tickCount = 40;
+            EnchantmentHelper.tickEffects(level, player);
+            player.setPose(Pose.CROUCHING);
+            player.tickCount = 39;
+            EnchantmentHelper.tickEffects(level, player);
+            check(level.getBlockState(pos.east()).getValue(age) == 3, "a hedge waits for crouching and a one-second pulse");
+            player.tickCount = 40;
+            EnchantmentHelper.tickEffects(level, player);
+            check(level.getBlockState(pos.east()).getValue(age) == 1 && level.getBlockState(pos.west()).getValue(age) == 1
+                    && level.getBlockState(pos.north()).getValue(age) == 2 && level.getBlockState(pos.south()).getValue(age) == 0
+                    && level.getBlockState(pos.north().east()).getValue(age) == 3, "only mature adjacent bushes are harvested from the path");
+            int berries = level.getEntitiesOfClass(dropType, cropArea, item -> item.getItem().is(fruit)).stream()
+                    .mapToInt(item -> item.getItem().getCount()).sum();
+            check(berries >= 4 && berries <= 6, "two mature bushes produce their native berry drops: " + berries);
+            EnchantmentHelper.tickEffects(level, player);
+            check(level.getEntitiesOfClass(dropType, cropArea, item -> item.getItem().is(fruit)).stream()
+                    .mapToInt(item -> item.getItem().getCount()).sum() == berries, "a second harvest cannot duplicate berries");
+            change(level, pos.east(), bush.setValue(age, 3));
+            level.getGameRules().set(GameRules.BLOCK_DROPS, false, server);
+            EnchantmentHelper.tickEffects(level, player);
+            check(level.getBlockState(pos.east()).getValue(age) == 1 && shears.getDamageValue() == 0
+                    && level.getEntitiesOfClass(dropType, cropArea, item -> item.getItem().is(fruit)).stream()
+                    .mapToInt(item -> item.getItem().getCount()).sum() == berries, "harvesting respects the vanilla block drops rule");
+        } finally {
+            level.getGameRules().set(GameRules.BLOCK_DROPS, originalDrops, server);
+            level.getEntitiesOfClass(dropType, cropArea, item -> item.getItem().is(fruit)).forEach(Entity::discard);
+        }
+    }
+
+    private void riverFishing(ServerPlayer player, ItemStack rod, BlockPos pos) {
+        var level = player.level();
+        var commandSource = server.createCommandSourceStack().withLevel(level).withSuppressedOutput();
+        var cell = new BlockPos(pos.getX() & ~3, pos.getY() & ~3, pos.getZ() & ~3);
+        String coords = cell.getX() + " " + cell.getY() + " " + cell.getZ();
+        String fill = "fillbiome " + coords + " " + coords + " ";
+        var original = level.getNoiseBiome(cell.getX() >> 2, cell.getY() >> 2, cell.getZ() >> 2);
+        try {
+            server.getCommands().performPrefixedCommand(commandSource, fill + "minecraft:river");
+            // A neighboring cell can already be a river. Select a block that follows both edits.
+            var candidates = BlockPos.betweenClosedStream(cell, cell.offset(3, 3, 3))
+                    .filter(p -> level.getBiome(p).is(net.minecraft.world.level.biome.Biomes.RIVER)).map(BlockPos::immutable).toList();
+            server.getCommands().performPrefixedCommand(commandSource, fill + "minecraft:frozen_river");
+            var riverBlock = candidates.stream().filter(p -> level.getBiome(p).is(net.minecraft.world.level.biome.Biomes.FROZEN_RIVER))
+                    .findFirst().orElseThrow();
+            player.setPos(Vec3.atBottomCenterOf(riverBlock));
+            for (String biome : List.of("river", "frozen_river", "plains")) {
+                server.getCommands().performPrefixedCommand(commandSource, fill + "minecraft:" + biome);
+                check(level.getBiome(player.blockPosition()).getRegisteredName().equals("minecraft:" + biome)
+                        && EnchantmentHelper.getFishingTimeReduction(level, rod, player) == (biome.equals("plains") ? 0 : 4),
+                        "River Angler II chooses the casting player's biome: " + biome);
+            }
+        } finally {
+            server.getCommands().performPrefixedCommand(commandSource, fill + original.getRegisteredName());
+        }
+    }
+
+    private void caravanEnchantments(ServerLevel level, Map<String, ItemStack> items, BlockPos pos) throws Exception {
+        ServerPlayer rider = createPlayer(level, "CaravanRider");
+        ServerPlayer listener = createPlayer(level, "CaravanListener");
+        try {
+            companionArmor(rider, items, pos);
+            tunnelAndAir(rider, items, pos.south(5));
+            hornAndShield(rider, listener, items, pos.east(3));
+            airborneCombat(rider, listener, items, pos.north(4));
+            fieldBookBuilds(rider, listener, items, pos.south(8));
+            plantingCircuit(rider, items, pos.east(8));
+        } finally {
+            removePlayer(listener);
+            removePlayer(rider);
+        }
+    }
+
+    private ItemStack combineGear(ServerPlayer player, ItemStack left, ItemStack right) {
+        var anvil = new AnvilMenu(0, player.getInventory(), ContainerLevelAccess.create(player.level(), player.blockPosition()));
+        anvil.getSlot(0).set(left.copy());
+        anvil.getSlot(1).set(right.copy());
+        return anvil.getSlot(2).getItem().copy();
+    }
+
+    private void fieldBookBuilds(ServerPlayer player, ServerPlayer listener, Map<String, ItemStack> items, BlockPos pos) {
+        var level = player.level();
+        var registry = level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
+        var mob = EntityTypes.PILLAGER.create(level, EntitySpawnReason.COMMAND);
+        var ghast = EntityTypes.HAPPY_GHAST.create(level, EntitySpawnReason.COMMAND);
+        var hook = new net.minecraft.world.entity.projectile.FishingHook(player, level, 0, 0);
+        try {
+            change(level, pos.below(), Blocks.STONE.defaultBlockState());
+            change(level, pos, Blocks.AIR.defaultBlockState());
+            player.setPos(Vec3.atBottomCenterOf(pos));
+            player.setPose(Pose.STANDING);
+            player.setXRot(0);
+            player.setYRot(0);
+            player.removeAllEffects();
+            player.setItemSlot(EquipmentSlot.OFFHAND, ItemStack.EMPTY);
+            mob.setPos(player.position().add(0, 0, 2));
+            check(level.addFreshEntity(mob), "field book target spawns");
+            var sword = combineGear(player, items.get("adder_fang"), items.get("venom_twist"));
+            var melee = level.damageSources().playerAttack(player);
+            check(!sword.isEmpty() && EnchantmentHelper.modifyDamage(level, sword, mob, melee, 6) == 6, "no initial venom bonus");
+            EnchantmentHelper.doPostAttackEffectsWithItemSource(level, mob, melee, sword);
+            check(mob.hasEffect(MobEffects.POISON) && EnchantmentHelper.modifyDamage(level, sword, mob, melee, 6) == 8,
+                    "Adder Fang primes Venom Twist on the same sword");
+            for (var pair : List.of(List.of("adder_fang", "wind_requiem"), List.of("froststring", "hex_bolt"),
+                    List.of("rally_call", "shepherd_song"), List.of("jetstream", "wing_brake"))) {
+                for (int side = 0; side < 2; side++) {
+                    var other = registry.getOrThrow(ResourceKey.create(Registries.ENCHANTMENT,
+                            Identifier.fromNamespaceAndPath("teamlifebind", pair.get(1 - side))));
+                    check(combineGear(player, items.get(pair.get(side)), EnchantmentHelper.createBook(
+                            new EnchantmentInstance(other, 1))).isEmpty(), "book exclusions in both directions: " + pair);
+                }
+            }
+            var bolt = new Arrow(level, player, new ItemStack(Items.ARROW), items.get("suspension_bolt"));
+            enchantmentProjectile(player, mob, bolt);
+            check(EnchantmentHelper.modifyDamage(level, items.get("sky_reaper"), mob, melee, 6) == 10,
+                    "a legacy levitation bolt primes the new sword");
+            var arrowSource = level.damageSources().arrow(bolt, player);
+            var longshot = items.get("longshot");
+            mob.setPos(player.position().add(23, 0, 0));
+            check(EnchantmentHelper.modifyDamage(level, longshot, mob, arrowSource, 2) == 2, "inside Longshot range");
+            mob.setPos(player.position().add(24, 0, 0));
+            check(EnchantmentHelper.modifyDamage(level, longshot, mob, arrowSource, 2) == 4, "Longshot boundary");
+            mob.setPos(player.position().add(0, 0, 2));
+            EnchantmentHelper.doPostAttackEffectsWithItemSource(level, mob, level.damageSources().mace(player), items.get("glacier_ring"));
+            check(mob.hasEffect(MobEffects.SLOWNESS) && !player.hasEffect(MobEffects.SLOWNESS), "ice ring only catches monsters");
+
+            var bow = items.get("forked_string");
+            check(EnchantmentHelper.processProjectileCount(level, bow, player, 1) == 1, "standing shot");
+            player.setPose(Pose.CROUCHING);
+            check(EnchantmentHelper.processProjectileCount(level, bow, player, 1) == 3
+                    && EnchantmentHelper.processProjectileSpread(level, bow, player, 0) == 14, "sneaking fan shot");
+            var piercing = new Arrow(level, player, new ItemStack(Items.ARROW), items.get("needle_string"));
+            check(piercing.getPierceLevel() == 2, "vanilla bow arrow inherits piercing");
+            var rail = items.get("split_rail").copy();
+            rail.enchant(registry.getOrThrow(Enchantments.MULTISHOT), 1);
+            check(EnchantmentHelper.processProjectileSpread(level, rail, player, 0) == 5, "spread composes with Multishot");
+            player.setItemSlot(EquipmentSlot.MAINHAND, items.get("backstep"));
+            player.setOnGround(true);
+            player.setDeltaMovement(Vec3.ZERO);
+            EnchantmentHelper.doPostPiercingAttackEffects(level, player);
+            check(player.getDeltaMovement().z < -.7 && items.get("backstep").getDamageValue() == 1, "spear jab retreats with wear");
+
+            player.setPose(Pose.STANDING);
+            player.setItemSlot(EquipmentSlot.CHEST, items.get("jetstream"));
+            player.setDeltaMovement(Vec3.ZERO);
+            player.setOnGround(false);
+            player.startFallFlying();
+            player.tickCount = 40;
+            player.setLastClientInput(net.minecraft.world.entity.player.Input.EMPTY);
+            EnchantmentHelper.tickEffects(level, player);
+            check(player.getDeltaMovement().equals(Vec3.ZERO), "free glide without thrust");
+            player.setLastClientInput(new net.minecraft.world.entity.player.Input(false, false, false, false, false, true, false));
+            EnchantmentHelper.tickEffects(level, player);
+            check(player.getDeltaMovement().z > .65 && items.get("jetstream").getDamageValue() == 1, "input drives wing thrust");
+            player.stopFallFlying();
+            player.setLastClientInput(net.minecraft.world.entity.player.Input.EMPTY);
+            player.setDeltaMovement(Vec3.ZERO);
+            player.setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY);
+
+            var fishing = net.minecraft.advancements.triggers.CriteriaTriggers.FISHING_ROD_HOOKED;
+            fishing.trigger(player, items.get("puffer_elixir"), hook, List.of(new ItemStack(Items.COD)));
+            check(!player.hasEffect(MobEffects.WATER_BREATHING), "wrong catch cannot give breathing");
+            fishing.trigger(player, items.get("puffer_elixir"), hook, List.of(new ItemStack(Items.PUFFERFISH)));
+            check(player.hasEffect(MobEffects.WATER_BREATHING) && player.getEffect(MobEffects.WATER_BREATHING).getDuration() == 1200,
+                    "pufferfish catch grants one minute");
+
+            player.setItemSlot(EquipmentSlot.MAINHAND, items.get("scout_lens"));
+            mob.setPos(player.position().add(0, 0, 12));
+            player.gameMode.useItem(player, level, player.getMainHandItem(), net.minecraft.world.InteractionHand.MAIN_HAND);
+            tickUsingPlayer(player, 22);
+            player.stopUsingItem();
+            check(mob.hasEffect(MobEffects.GLOWING), "the active spyglass reveals an enemy downrange");
+
+            ghast.setPos(player.position().add(1, 3, 1));
+            check(level.addFreshEntity(ghast), "happy ghast joins");
+            player.setItemSlot(EquipmentSlot.MAINHAND, items.get("cloud_ferry").copy());
+            player.interactOn(ghast, net.minecraft.world.InteractionHand.MAIN_HAND, Vec3.ZERO);
+            check(!ghast.getItemBySlot(EquipmentSlot.BODY).getEnchantments().isEmpty(), "equipping a harness keeps its enchantments");
+            check(player.startRiding(ghast, true, false) && listener.startRiding(ghast, true, false), "two passengers mount");
+            listener.removeEffect(MobEffects.SLOW_FALLING);
+            ghast.tickCount = 20;
+            EnchantmentHelper.tickEffects(level, ghast);
+            check(player.hasEffect(MobEffects.SLOW_FALLING) && listener.hasEffect(MobEffects.SLOW_FALLING), "both passengers get slow falling");
+        } finally {
+            player.stopRiding();
+            listener.stopRiding();
+            hook.discard();
+            ghast.discard();
+            mob.discard();
+        }
+    }
+
+    private void plantingCircuit(ServerPlayer player, Map<String, ItemStack> items, BlockPos pos) {
+        var level = player.level();
+        change(level, pos.below(), Blocks.DIRT.defaultBlockState());
+        change(level, pos, Blocks.AIR.defaultBlockState());
+        change(level, pos.east(), Blocks.GLOWSTONE.defaultBlockState());
+        awaitBlockLight(level, pos);
+        var hoe = combineGear(player, items.get("furrow"), items.get("seed_drill"));
+        player.setPos(Vec3.atBottomCenterOf(pos));
+        player.setOnGround(true);
+        player.setPose(Pose.CROUCHING);
+        player.setItemSlot(EquipmentSlot.MAINHAND, hoe);
+        player.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.WHEAT_SEEDS, 2));
+        player.tickCount = 10;
+        EnchantmentHelper.tickEffects(level, player);
+        check(level.getBlockState(pos.below()).is(Blocks.FARMLAND) && hoe.getDamageValue() == 1, "till one dirt block");
+        player.setPos(Vec3.atBottomCenterOf(pos).add(0, -.0625, 0));
+        player.tickCount = 15;
+        EnchantmentHelper.tickEffects(level, player);
+        check(level.getBlockState(pos).is(Blocks.WHEAT) && player.getOffhandItem().getCount() == 1, "sow exactly one seed");
+        EnchantmentHelper.tickEffects(level, player);
+        check(player.getOffhandItem().getCount() == 1, "an occupied planting site spends nothing");
+        var reaper = items.get("harvest_walk");
+        player.setItemSlot(EquipmentSlot.MAINHAND, reaper);
+        player.tickCount = 20;
+        EnchantmentHelper.tickEffects(level, player);
+        check(level.getBlockState(pos).is(Blocks.WHEAT) && reaper.getDamageValue() == 0, "preserve immature crop");
+        change(level, pos, ((CropBlock) Blocks.WHEAT).getStateForAge(7));
+        EnchantmentHelper.tickEffects(level, player);
+        check(level.getBlockState(pos).isAir() && reaper.getDamageValue() == 1, "harvest mature wheat");
+        player.setItemSlot(EquipmentSlot.MAINHAND, hoe);
+        EnchantmentHelper.tickEffects(level, player);
+        check(level.getBlockState(pos).is(Blocks.WHEAT) && player.getOffhandItem().isEmpty(), "replant with the last seed");
+    }
+
+    private void companionArmor(ServerPlayer rider, Map<String, ItemStack> items, BlockPos pos) {
+        var level = rider.level();
+        var horse = EntityTypes.HORSE.create(level, EntitySpawnReason.COMMAND);
+        var wolf = EntityTypes.WOLF.create(level, EntitySpawnReason.COMMAND);
+        check(horse != null && wolf != null, "caravan companions exist");
+        try {
+            var bank = pos.below();
+            change(level, bank, Blocks.STONE.defaultBlockState());
+            for (var edge : List.of(bank.east(), bank.east(2), bank.east(3), bank.west(), bank.south())) {
+                change(level, edge, Blocks.WATER.defaultBlockState());
+                change(level, edge.above(), Blocks.AIR.defaultBlockState());
+            }
+            change(level, pos.west(), Blocks.STONE.defaultBlockState());
+            change(level, bank.south(), Blocks.WATER.defaultBlockState().setValue(net.minecraft.world.level.block.LiquidBlock.LEVEL, 4));
+            horse.setPos(Vec3.atBottomCenterOf(pos));
+            horse.setOnGround(true);
+            horse.setItemSlot(EquipmentSlot.BODY, items.get("frost_ferry"));
+            check(level.addFreshEntity(horse), "an armored horse stands on the riverbank");
+            EnchantmentHelper.runLocationChangedEffects(level, horse);
+            check(level.getBlockState(bank.east()).is(Blocks.WATER), "a riderless horse leaves the river open");
+            rider.setPos(horse.position());
+            check(rider.startRiding(horse, true, false), "a survival player mounts the horse");
+            EnchantmentHelper.runLocationChangedEffects(level, horse);
+            check(level.getBlockState(bank.east()).is(Blocks.FROSTED_ICE) && level.getBlockState(bank.east(2)).is(Blocks.FROSTED_ICE),
+                    "Frost Ferry II forms temporary ice on exposed source water");
+            check(level.getBlockState(bank.east(3)).is(Blocks.WATER) && level.getBlockState(bank.west()).is(Blocks.WATER)
+                    && level.getBlockState(bank.south()).is(Blocks.WATER) && !level.getFluidState(bank.south()).isSource(),
+                    "range, covers and flowing water limit the ice crossing");
+            rider.stopRiding();
+
+            BlockPos bed = pos.north(3);
+            change(level, bed.below(), Blocks.WOOL.red().defaultBlockState());
+            change(level, bed, Blocks.AIR.defaultBlockState());
+            wolf.tame(rider);
+            wolf.setNoAi(true);
+            wolf.setPos(Vec3.atBottomCenterOf(bed));
+            wolf.setOnGround(true);
+            check(level.addFreshEntity(wolf), "the tamed wolf joins its owner");
+            rider.setItemSlot(EquipmentSlot.MAINHAND, items.get("den_rest").copy());
+            rider.interactOn(wolf, net.minecraft.world.InteractionHand.MAIN_HAND, Vec3.ZERO);
+            check(!wolf.getItemBySlot(EquipmentSlot.BODY).getEnchantments().isEmpty(), "the owner equips the enchanted wolf armor");
+            wolf.setHealth(8);
+            wolf.tickCount = 100;
+            EnchantmentHelper.tickEffects(level, wolf);
+            check(!wolf.hasEffect(MobEffects.INSTANT_HEALTH), "a standing wolf on wool receives no rest pulse");
+            wolf.setOrderedToSit(true);
+            wolf.setInSittingPose(true);
+            change(level, bed.below(), Blocks.STONE.defaultBlockState());
+            EnchantmentHelper.tickEffects(level, wolf);
+            check(!wolf.hasEffect(MobEffects.INSTANT_HEALTH), "a stone floor cannot serve as a wool bed");
+            for (boolean carpet : List.of(false, true)) {
+                change(level, bed.below(), carpet ? Blocks.STONE.defaultBlockState() : Blocks.WOOL.red().defaultBlockState());
+                change(level, bed, carpet ? Blocks.CARPET.blue().defaultBlockState() : Blocks.AIR.defaultBlockState());
+                wolf.setPos(bed.getX() + 0.5, bed.getY() + (carpet ? 0.0625 : 0), bed.getZ() + 0.5);
+                wolf.setOnGround(true);
+                wolf.tickCount = 99;
+                EnchantmentHelper.tickEffects(level, wolf);
+                check(!wolf.hasEffect(MobEffects.INSTANT_HEALTH), "healing waits for the five-second pulse");
+                wolf.tickCount = 100;
+                EnchantmentHelper.tickEffects(level, wolf);
+                float before = wolf.getHealth();
+                wolf.tickCount = 101;
+                wolf.tick();
+                check(wolf.getHealth() == before + 4 && !wolf.hasEffect(MobEffects.INSTANT_HEALTH),
+                        "the resting wolf recovers exactly two hearts on " + (carpet ? "carpet" : "wool"));
+            }
+        } finally {
+            rider.stopRiding();
+            wolf.discard();
+            horse.discard();
+        }
+    }
+
+    private void awaitBlockLight(ServerLevel level, BlockPos pos) {
+        // Fixtures edit the roof and light sources inside a single server tick.
+        var lighting = level.getChunkSource().getLightEngine();
+        var done = lighting.waitForPendingTasks(pos.getX() >> 4, pos.getZ() >> 4)
+                .orTimeout(8, java.util.concurrent.TimeUnit.SECONDS);
+        server.managedBlock(() -> {
+            lighting.tryScheduleUpdate();
+            return done.isDone();
+        });
+        done.join();
+    }
+
+    private void tunnelAndAir(ServerPlayer miner, Map<String, ItemStack> items, BlockPos pos) {
+        var level = miner.level();
+        for (var side : List.of(pos.west(), pos.east(), pos.north(), pos.south())) {
+            for (int y = -1; y <= 1; y++) change(level, side.offset(0, y, 0), Blocks.STONE.defaultBlockState());
+        }
+        change(level, pos.below(2), Blocks.STONE.defaultBlockState());
+        change(level, pos.below(), Blocks.STONE.defaultBlockState());
+        change(level, pos.above(2), Blocks.STONE.defaultBlockState());
+        change(level, pos, Blocks.AIR.defaultBlockState());
+        change(level, pos.above(), Blocks.AIR.defaultBlockState());
+        change(level, pos.north(), Blocks.GLOWSTONE.defaultBlockState());
+        miner.setPos(Vec3.atBottomCenterOf(pos));
+        miner.setOnGround(true);
+        miner.setItemSlot(EquipmentSlot.MAINHAND, items.get("tunnel_light"));
+        var torches = new ItemStack(Items.TORCH, 2);
+        var name = Component.literal("Trail stock");
+        torches.set(DataComponents.CUSTOM_NAME, name);
+        miner.setItemSlot(EquipmentSlot.OFFHAND, torches);
+        miner.setPose(Pose.CROUCHING);
+        miner.tickCount = 40;
+        awaitBlockLight(level, pos);
+        EnchantmentHelper.tickEffects(level, miner);
+        check(level.getMaxLocalRawBrightness(pos) > 5 && level.getBlockState(pos).isAir(), "a lit passage does not need a torch");
+        change(level, pos.north(), Blocks.STONE.defaultBlockState());
+        change(level, pos.below(), Blocks.AIR.defaultBlockState());
+        awaitBlockLight(level, pos);
+        EnchantmentHelper.tickEffects(level, miner);
+        check(level.getMaxLocalRawBrightness(pos) <= 5 && level.getBlockState(pos).isAir() && miner.getOffhandItem().getCount() == 2,
+                "a dark but unsupported torch cannot spend the offhand stack");
+        change(level, pos.below(), Blocks.STONE.defaultBlockState());
+        miner.setGameMode(GameType.ADVENTURE);
+        EnchantmentHelper.tickEffects(level, miner);
+        miner.setGameMode(GameType.SURVIVAL);
+        miner.setPose(Pose.STANDING);
+        EnchantmentHelper.tickEffects(level, miner);
+        check(level.getBlockState(pos).isAir() && miner.getOffhandItem().getCount() == 2, "adventure and standing leave the floor alone");
+        miner.setPose(Pose.CROUCHING);
+        EnchantmentHelper.tickEffects(level, miner);
+        EnchantmentHelper.tickEffects(level, miner);
+        check(level.getBlockState(pos).is(Blocks.TORCH) && miner.getOffhandItem().getCount() == 1
+                        && name.equals(miner.getOffhandItem().get(DataComponents.CUSTOM_NAME)),
+                "a single placed torch spends one from the actual named offhand stack");
+        change(level, pos, Blocks.AIR.defaultBlockState());
+        awaitBlockLight(level, pos);
+        miner.setGameMode(GameType.CREATIVE);
+        EnchantmentHelper.tickEffects(level, miner);
+        check(level.getBlockState(pos).is(Blocks.TORCH) && miner.getOffhandItem().getCount() == 1, "creative builds without consuming the torch");
+        miner.setGameMode(GameType.SURVIVAL);
+        change(level, pos, Blocks.AIR.defaultBlockState());
+        awaitBlockLight(level, pos);
+        EnchantmentHelper.tickEffects(level, miner);
+        check(level.getBlockState(pos).is(Blocks.TORCH) && miner.getOffhandItem().isEmpty(),
+                "placing the last survival torch empties the offhand");
+
+        miner.setItemSlot(EquipmentSlot.HEAD, items.get("air_reserve"));
+        miner.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
+        change(level, pos, Blocks.WATER.defaultBlockState());
+        EnchantmentHelper.tickEffects(level, miner);
+        check(!miner.hasEffect(MobEffects.WATER_BREATHING), "ordinary water alone does not fill the reserve");
+        for (boolean down : List.of(true, false)) {
+            change(level, pos, Blocks.BUBBLE_COLUMN.defaultBlockState().setValue(net.minecraft.world.level.block.BubbleColumnBlock.DRAG_DOWN, down));
+            EnchantmentHelper.tickEffects(level, miner);
+            check(miner.hasEffect(MobEffects.WATER_BREATHING) && miner.getEffect(MobEffects.WATER_BREATHING).getDuration() == 320,
+                    "both kinds of bubble columns fill Air Reserve II for sixteen seconds");
+            miner.removeEffect(MobEffects.WATER_BREATHING);
+        }
+        miner.setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY);
+        miner.setPose(Pose.STANDING);
+    }
+
+    private static void tickUsingPlayer(ServerPlayer user, int ticks) {
+        // The server normally advances tickCount immediately before ticking its player.
+        int start = user.tickCount;
+        for (int i = 1; i <= ticks; i++) {
+            user.tickCount = start + i;
+            user.doTick();
+        }
+    }
+
+    private void hornAndShield(ServerPlayer user, ServerPlayer listener, Map<String, ItemStack> items, BlockPos pos) {
+        var level = user.level();
+        var main = net.minecraft.world.InteractionHand.MAIN_HAND;
+        var off = net.minecraft.world.InteractionHand.OFF_HAND;
+        for (var floor : BlockPos.betweenClosed(pos.offset(-1, -1, -1), pos.offset(1, -1, 3)))
+            change(level, floor, Blocks.STONE.defaultBlockState());
+        user.setPos(Vec3.atBottomCenterOf(pos));
+        listener.setPos(Vec3.atBottomCenterOf(pos.east(7)));
+        var horn = items.get("rally_call");
+        var ordinary = new ItemStack(Items.GOAT_HORN);
+        ordinary.set(DataComponents.INSTRUMENT, horn.get(DataComponents.INSTRUMENT));
+        user.setItemInHand(main, ordinary);
+        user.setItemInHand(off, horn);
+        user.gameMode.useItem(user, level, ordinary, main);
+        check(user.isUsingItem(), "the plain horn plays with the enchanted horn idle in the other hand");
+        tickUsingPlayer(user, 12);
+        check(!listener.hasEffect(MobEffects.SPEED), "the unused horn cannot rally a neighbor");
+        user.stopUsingItem();
+        user.getCooldowns().removeCooldown(user.getCooldowns().getCooldownGroup(ordinary));
+        user.gameMode.useItem(user, level, horn, off);
+        tickUsingPlayer(user, 12);
+        check(user.hasEffect(MobEffects.SPEED) && listener.hasEffect(MobEffects.SPEED) && listener.getEffect(MobEffects.SPEED).getDuration() == 60,
+                "playing the enchanted offhand horn rallies its user and a player seven blocks away");
+        listener.removeEffect(MobEffects.SPEED);
+        listener.setPos(Vec3.atBottomCenterOf(pos.east(10)));
+        tickUsingPlayer(user, 12);
+        check(!listener.hasEffect(MobEffects.SPEED), "the horn aura ends outside its eight-block reach");
+        listener.setPos(Vec3.atBottomCenterOf(pos.east(7)));
+        tickUsingPlayer(user, 12);
+        check(listener.hasEffect(MobEffects.SPEED), "a listener re-entering during the same horn note catches a later pulse");
+        user.stopUsingItem();
+
+        var attacker = EntityTypes.ZOMBIE.create(level, EntitySpawnReason.COMMAND);
+        check(attacker != null, "the shield attacker exists");
+        try {
+            user.setPos(Vec3.atBottomCenterOf(pos));
+            user.setYRot(0);
+            user.setXRot(0);
+            attacker.setPos(Vec3.atBottomCenterOf(pos.south(2)));
+            check(level.addFreshEntity(attacker), "shield attacker stands in front of the defender");
+            var riposte = items.get("shield_riposte");
+            user.setItemInHand(main, new ItemStack(Items.SHIELD));
+            user.setItemInHand(off, riposte);
+            for (var hand : List.of(main, off)) {
+                user.startUsingItem(hand);
+                tickUsingPlayer(user, 8);
+                var used = user.getItemInHand(hand);
+                int wear = used.getDamageValue();
+                float health = user.getHealth();
+                user.damageCooldownTime = 0;
+                check(user.isBlocking(), "the active shield has finished its raise delay");
+                user.hurtServer(level, level.damageSources().mobAttack(attacker), 8);
+                check(user.getHealth() == health && used.getDamageValue() > wear, "a frontal hit is blocked and wears the active shield");
+                check(user.hasEffect(MobEffects.STRENGTH) == (hand == off), "only a block wearing the enchanted shield grants Riposte");
+                user.stopUsingItem();
+            }
+            check(user.getEffect(MobEffects.STRENGTH).getDuration() == 60, "Riposte grants three seconds of Strength I");
+        } finally {
+            user.stopUsingItem();
+            attacker.discard();
+        }
+    }
+
+    private void airborneCombat(ServerPlayer archer, ServerPlayer wearer, Map<String, ItemStack> items, BlockPos pos) {
+        var level = archer.level();
+        var registry = level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
+        var bolt = registry.getOrThrow(ResourceKey.create(Registries.ENCHANTMENT, Identifier.fromNamespaceAndPath("teamlifebind", "suspension_bolt")));
+        var frost = registry.getOrThrow(ResourceKey.create(Registries.ENCHANTMENT, Identifier.fromNamespaceAndPath("teamlifebind", "froststring")));
+        for (var first : List.of(bolt, frost)) {
+            var other = first.equals(bolt) ? frost : bolt;
+            var anvil = new AnvilMenu(0, archer.getInventory(), ContainerLevelAccess.create(level, pos));
+            var weapon = new ItemStack(Items.CROSSBOW);
+            weapon.enchant(first, 1);
+            anvil.getSlot(0).set(weapon);
+            anvil.getSlot(1).set(EnchantmentHelper.createBook(new EnchantmentInstance(other, 1)));
+            check(anvil.getSlot(2).getItem().isEmpty(), "the anvil enforces the crossbow choice in either order");
+        }
+
+        var target = EntityTypes.HUSK.create(level, EntitySpawnReason.COMMAND);
+        var shulker = EntityTypes.SHULKER.create(level, EntitySpawnReason.COMMAND);
+        check(target != null && shulker != null, "the crossbow target and a shulker exist");
+        var boots = items.get("ground_anchor");
+        try {
+            var crossbow = items.get("suspension_bolt");
+            target.setPos(Vec3.atBottomCenterOf(pos));
+            check(level.addFreshEntity(target), "a living bolt target joins the encounter");
+            EnchantmentHelper.doPostAttackEffectsWithItemSource(level, target, level.damageSources().playerAttack(archer), crossbow);
+            var firework = EntityTypes.FIREWORK_ROCKET.create(level, EntitySpawnReason.COMMAND);
+            EnchantmentHelper.doPostAttackEffectsWithItemSource(level, target, level.damageSources().fireworks(firework, archer), crossbow);
+            check(!target.hasEffect(MobEffects.LEVITATION), "melee and fireworks cannot grant bolt levitation");
+            enchantmentProjectile(archer, target, new Arrow(level, archer, new ItemStack(Items.ARROW), crossbow));
+            check(target.hasEffect(MobEffects.LEVITATION) && target.getEffect(MobEffects.LEVITATION).getDuration() == 60,
+                    "a real Suspension Bolt II hit levitates the target for three seconds");
+
+            var victimPos = pos.east(4);
+            change(level, victimPos.below(), Blocks.STONE.defaultBlockState());
+            change(level, victimPos, Blocks.AIR.defaultBlockState());
+            change(level, victimPos.above(), Blocks.AIR.defaultBlockState());
+            wearer.setPos(Vec3.atBottomCenterOf(victimPos));
+            wearer.doTick();
+            wearer.setItemSlot(EquipmentSlot.FEET, boots);
+            wearer.setLastClientInput(net.minecraft.world.entity.player.Input.EMPTY);
+            shulker.setPos(Vec3.atBottomCenterOf(victimPos.south(3)));
+            check(level.addFreshEntity(shulker), "the shulker joins the encounter");
+            var bullet = new net.minecraft.world.entity.projectile.ShulkerBullet(level, shulker, wearer, net.minecraft.core.Direction.Axis.Y);
+            try {
+                wearer.damageCooldownTime = 0;
+                float health = wearer.getHealth();
+                bullet.setPos(wearer.getX(), wearer.getY() + 1, wearer.getZ() - 0.45);
+                bullet.setDeltaMovement(0, 0, 0.65);
+                check(level.addFreshEntity(bullet), "the shulker homing bullet enters the world");
+                for (int i = 0; i < 4 && !bullet.isRemoved(); i++) bullet.tick();
+                check(wearer.hasEffect(MobEffects.LEVITATION),
+                        "the native shulker hit supplies levitation before any boot effect; health=" + health + "->" + wearer.getHealth()
+                                + ", projectile removed=" + bullet.isRemoved() + ", player=" + wearer.position() + ", bullet=" + bullet.position());
+            } finally {
+                bullet.discard();
+            }
+            int wearAfterImpact = boots.getDamageValue();
+            EnchantmentHelper.tickEffects(level, wearer);
+            check(wearer.hasEffect(MobEffects.LEVITATION) && !wearer.hasEffect(MobEffects.SLOW_FALLING)
+                            && boots.getDamageValue() == wearAfterImpact,
+                    "a shulker bullet levitates the wearer until they request a descent");
+            wearer.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 180, 0));
+            wearer.setOnGround(false);
+            var sneak = new net.minecraft.world.entity.player.Input(false, false, false, false, false, true, false);
+            wearer.connection.handlePlayerInput(new net.minecraft.network.protocol.game.ServerboundPlayerInputPacket(sneak));
+            EnchantmentHelper.tickEffects(level, wearer);
+            check(!wearer.hasEffect(MobEffects.LEVITATION) && wearer.hasEffect(MobEffects.NIGHT_VISION)
+                            && wearer.hasEffect(MobEffects.SLOW_FALLING) && wearer.getEffect(MobEffects.SLOW_FALLING).getDuration() == 120
+                            && boots.getDamageValue() == wearAfterImpact + 1, "the airborne sneak input trades only levitation for six seconds of slow falling");
+            wearer.removeEffect(MobEffects.SLOW_FALLING);
+            EnchantmentHelper.tickEffects(level, wearer);
+            check(!wearer.hasEffect(MobEffects.SLOW_FALLING) && boots.getDamageValue() == wearAfterImpact + 1,
+                    "holding sneak during ordinary flight cannot renew slow falling or spend durability");
+        } finally {
+            wearer.setLastClientInput(net.minecraft.world.entity.player.Input.EMPTY);
+            target.discard();
+            shulker.discard();
+        }
+    }
+
+    private void cometAndEclipse(ServerPlayer caster, Mob target, TeamMagicRuntime runtime, int y) throws Exception {
+        runtime.clear();
+        resetMagicTarget(target);
+        caster.setPos(64.5, y, 64.5);
+        caster.setYRot(0);
+        caster.setXRot(0);
+        target.setPos(64.5, y, 67.5);
+        var guns = (TeamGunController) field(manager.getClass(), manager, "guns");
+        var gun = guns.create(com.teamlifebind.common.GunProfile.TACTICAL_SMG);
+        var rune = net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(Identifier.fromNamespaceAndPath("teamlifebind", "comet_rune"));
+        var oldHand = caster.getMainHandItem();
+        var oldOffhand = caster.getOffhandItem();
+        try {
+            caster.setItemSlot(EquipmentSlot.OFFHAND, gun);
+            caster.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(rune));
+            rune.use(caster.level(), caster, net.minecraft.world.InteractionHand.MAIN_HAND);
+            check(com.teamlifebind.gear.GunModule.installed(gun, com.teamlifebind.gear.GunModule.Socket.RUNE) == com.teamlifebind.gear.GunModule.COMET_RUNE,
+                    "Comet Rune fits through its survival use action");
+            caster.setItemSlot(EquipmentSlot.OFFHAND, oldOffhand);
+            caster.setItemSlot(EquipmentSlot.MAINHAND, gun);
+            UUID serial = UUID.fromString(gun.get(DataComponents.CUSTOM_DATA).copyTag().getStringOr("tlb_gun_serial", ""));
+            long now = clock() + 1;
+            spellReadouts.clear();
+            target.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 600, 4));
+            double before = target.getAbsorptionAmount();
+            check(guns.acceptInput(caster, new GunInputPayload(serial, true, true)), "server accepts fire input from an equipped player");
+            guns.tick(server);
+            guns.acceptInput(caster, new GunInputPayload(serial, false, false));
+            for (int t = 0; t < 6; t++) { set(manager.getClass(), manager, "sharedStateTick", ++now); guns.tick(server); }
+            check(target.hasEffect(MobEffects.GLOWING) && target.getEffect(MobEffects.GLOWING).getDuration() == 60, "confirmed direct gun hit applies three seconds of Glowing");
+            var lines = spellReadouts.getOrDefault(caster.getUUID(), List.of());
+            check(lines.size() == 1 && lines.getFirst().contains("−" + MagicHitFeedback.hearts(before - target.getAbsorptionAmount()))
+                    && (lines.getFirst().contains("shield") || lines.getFirst().contains("护盾")), "gun reports measured shield loss once: " + lines);
+            target.removeEffect(MobEffects.ABSORPTION);
+            target.setAbsorptionAmount(0);
+            var spell = SpellCatalogue.byId("shadow_meteor");
+            double[] loss = new double[2];
+            for (int attempt = 0; attempt < 2; attempt++) {
+                runtime.clear();
+                target.setHealth(target.getMaxHealth());
+                target.damageCooldownTime = 0;
+                spellReadouts.clear();
+                tickMagic(runtime, ++now);
+                runtime.launch(caster, spell);
+                for (int age = 0; age < MagicMechanic.METEOR_LANDING_TICK; age++) tickMagic(runtime, ++now);
+                loss[attempt] = target.getMaxHealth() - target.getHealth();
+                for (int age = 0; age < 5; age++) tickMagic(runtime, ++now);
+                var readouts = spellReadouts.getOrDefault(caster.getUUID(), List.of());
+                boolean eclipse = readouts.stream().anyMatch(s -> s.contains("蚀光") || s.contains("Eclipse"));
+                check(eclipse == (attempt == 0) && !target.hasEffect(MobEffects.GLOWING), "Eclipse consumes and reports the mark once: " + readouts);
+            }
+            check(loss[1] > 0 && Math.abs(loss[0] - loss[1] * 1.25) < 0.01, "Eclipse adds exactly 25% to the marked spell strike");
+        } finally {
+            guns.cancel(caster.getUUID());
+            caster.setItemSlot(EquipmentSlot.MAINHAND, oldHand);
+            caster.setItemSlot(EquipmentSlot.OFFHAND, oldOffhand);
+            runtime.clear();
+        }
+    }
+
+    private void steamAndRicochet(ServerPlayer caster, Mob target, TeamMagicRuntime runtime, int y) throws Exception {
+        var level = caster.level();
+        var second = EntityTypes.ZOMBIE.create(level, EntitySpawnReason.COMMAND);
+        second.setNoAi(true);
+        second.setNoGravity(true);
+        second.getAttribute(Attributes.ARMOR).setBaseValue(0);
+        var guns = (TeamGunController) field(manager.getClass(), manager, "guns");
+        ItemStack hand = caster.getMainHandItem(), offhand = caster.getOffhandItem();
+        try {
+            caster.setPos(64.5, y, 64.5);
+            caster.setYRot(0);
+            caster.setXRot(0);
+            target.setPos(64.5, y, 68.5);
+            second.setPos(66.8, y, 68.5);
+            check(level.addFreshEntity(second), "second target indexed for steam and echo");
+            runtime.clear();
+            resetMagicTarget(target);
+            long now = clock() + 1;
+            tickMagic(runtime, now);
+            runtime.launch(caster, SpellCatalogue.byId("water_bolt"));
+            for (int age = 0; age < 7; age++) tickMagic(runtime, ++now);
+            target.damageCooldownTime = 0;
+            spellReadouts.clear();
+            runtime.launch(caster, SpellCatalogue.byId("fire_bolt"));
+            for (int age = 0; age < 7; age++) tickMagic(runtime, ++now);
+            check(!target.isOnFire() && second.hasEffect(MobEffects.BLINDNESS) && second.hasEffect(MobEffects.SLOWNESS)
+                    && !caster.hasEffect(MobEffects.BLINDNESS), "water then fire controls nearby enemies: burning=" + target.isOnFire()
+                    + " nearbyBlind=" + second.hasEffect(MobEffects.BLINDNESS) + " nearbySlow=" + second.hasEffect(MobEffects.SLOWNESS)
+                    + " casterBlind=" + caster.hasEffect(MobEffects.BLINDNESS) + " reports=" + spellReadouts.get(caster.getUUID()));
+            check(spellReadouts.getOrDefault(caster.getUUID(), List.of()).stream().anyMatch(s -> s.contains("蒸幕") || s.contains("Steam")),
+                    "steam reaction appears with the confirmed fire hit");
+            second.removeAllEffects();
+            target.damageCooldownTime = 0;
+            runtime.launch(caster, SpellCatalogue.byId("fire_bolt"));
+            for (int age = 0; age < 7; age++) tickMagic(runtime, ++now);
+            check(target.isOnFire() && !second.hasEffect(MobEffects.BLINDNESS), "spent wetness must be set up again");
+
+            resetMagicTarget(target);
+            second.setHealth(second.getMaxHealth());
+            var gun = guns.create(com.teamlifebind.common.GunProfile.TACTICAL_SMG);
+            var rune = net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(Identifier.fromNamespaceAndPath("teamlifebind", "echo_rune"));
+            caster.setItemSlot(EquipmentSlot.OFFHAND, gun);
+            caster.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(rune));
+            rune.use(level, caster, net.minecraft.world.InteractionHand.MAIN_HAND);
+            caster.setItemSlot(EquipmentSlot.OFFHAND, offhand);
+            caster.setItemSlot(EquipmentSlot.MAINHAND, gun);
+            UUID serial = UUID.fromString(gun.get(DataComponents.CUSTOM_DATA).copyTag().getStringOr("tlb_gun_serial", ""));
+            spellReadouts.clear();
+            check(guns.acceptInput(caster, new GunInputPayload(serial, true, true)), "echo loadout accepts normal fire");
+            for (int i = 0; i < 2; i++) { set(manager.getClass(), manager, "sharedStateTick", ++now); guns.tick(server); }
+            check(second.getHealth() == second.getMaxHealth(), "first two direct shots do not ricochet");
+            double hp = target.getHealth();
+            set(manager.getClass(), manager, "sharedStateTick", ++now);
+            guns.tick(server);
+            double direct = hp - target.getHealth(), ricochet = second.getMaxHealth() - second.getHealth();
+            check(direct > 0 && Math.abs(ricochet - Math.min(6, direct * 0.5)) < 0.01, "third shot ricochets once for half the confirmed damage: " + direct + "/" + ricochet);
+            guns.acceptInput(caster, new GunInputPayload(serial, false, false));
+            for (int i = 0; i < 6; i++) { set(manager.getClass(), manager, "sharedStateTick", ++now); guns.tick(server); }
+            var reports = spellReadouts.getOrDefault(caster.getUUID(), List.of());
+            check(reports.size() == 1 && (reports.getFirst().contains("回声") || reports.getFirst().contains("Echo"))
+                    && (reports.getFirst().contains("2 个目标") || reports.getFirst().contains("2 targets")), "three shots and the ricochet share a private two-target report: " + reports);
+            resetMagicTarget(target);
+            second.setHealth(second.getMaxHealth());
+            var wall = new BlockPos(65, y, 68);
+            change(level, wall, Blocks.STONE.defaultBlockState());
+            change(level, wall.above(), Blocks.STONE.defaultBlockState());
+            try {
+                guns.acceptInput(caster, new GunInputPayload(serial, true, true));
+                for (int i = 0; i < 3; i++) { set(manager.getClass(), manager, "sharedStateTick", ++now); guns.tick(server); }
+                check(target.getHealth() < target.getMaxHealth() && second.getHealth() == second.getMaxHealth(), "echo respects cover between targets");
+            } finally {
+                change(level, wall, Blocks.AIR.defaultBlockState());
+                change(level, wall.above(), Blocks.AIR.defaultBlockState());
+            }
+        } finally {
+            guns.cancel(caster.getUUID());
+            caster.setItemSlot(EquipmentSlot.MAINHAND, hand);
+            caster.setItemSlot(EquipmentSlot.OFFHAND, offhand);
+            second.discard();
+            runtime.clear();
+        }
+    }
+
+    private void confirmedDamageAndWarning(ServerPlayer caster, Mob target, TeamMagicRuntime runtime, int y) throws Exception {
+        runtime.clear();
+        resetMagicTarget(target);
+        target.setPos(64.5, y, 67.5);
+        target.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 200, 4));
+        double absorption = target.getAbsorptionAmount();
+        caster.setXRot(0);
+        caster.setYRot(0);
+        long now = Math.max(clock(), (long) field(TeamMagicRuntime.class, runtime, "tick")) + 1;
+        tickMagic(runtime, now);
+        spellScenes.remove(caster.getUUID());
+        spellReadouts.clear();
+        spellSounds.clear();
+        runtime.launch(caster, SpellCatalogue.byId("water_bolt"));
+        for (int age = 0; age < 6; age++) tickMagic(runtime, ++now);
+        check(target.getHealth() == target.getMaxHealth() && target.getAbsorptionAmount() < absorption,
+            "damage feedback fixture absorbs the entire bolt");
+        var line = spellReadouts.getOrDefault(caster.getUUID(), List.of());
+        check(spellReadouts.size() == 1 && line.size() == 1
+                && line.getFirst().contains("−" + MagicHitFeedback.hearts(absorption - target.getAbsorptionAmount()))
+                && (line.getFirst().contains("shield") || line.getFirst().contains("护盾")),
+            "only the caster sees shield-only damage: " + line);
+        check(spellScenes.getOrDefault(caster.getUUID(), List.of()).stream().anyMatch(packet -> packet.phase() == 2
+                && (packet.sceneId() & 255) == MagicScenePayload.SHIELD_IMPACT_OFFSET), "absorbed hits publish the shield facet accent");
+        check(soundCount(caster, "minecraft:item.shield.block") == 1 && soundCount(caster, "minecraft:entity.shulker_bullet.hit") == 0,
+            "one shield impact reaches the real player sound channel without a health hit cue");
+
+        runtime.clear();
+        resetMagicTarget(target);
+        spellScenes.remove(caster.getUUID());
+        var meteor = SpellCatalogue.byId("fire_meteor");
+        runtime.launch(caster, meteor);
+        tickMagic(runtime, ++now);
+        var warning = spellScenes.getOrDefault(caster.getUUID(), List.of()).stream().filter(packet ->
+                packet.phase() == 1 && (packet.sceneId() & 255) == MagicScenePayload.TELEGRAPH_OFFSET).findFirst();
+        check(warning.isPresent() && Math.abs(warning.orElseThrow().radius() - meteor.radius()) < 0.01
+                && warning.orElseThrow().durationTicks() == 26, "meteor projects its damage radius and time before it lands");
+        for (int age = 2; age <= 25; age++) tickMagic(runtime, ++now);
+        check(target.getHealth() == target.getMaxHealth(), "meteor warning precedes the real impact");
+        tickMagic(runtime, ++now);
+        check(Math.abs(target.getMaxHealth() - target.getHealth() - SpellBookText.strongestStrike(meteor).healthPoints()) < 0.01,
+            "meteor deals its displayed base strike on the warning's final tick against an unprotected target");
+
+        runtime.clear();
+        spellScenes.clear();
+        BlockPos cover = BlockPos.containing(caster.getEyePosition().add(0, 0, 2));
+        change(caster.level(), cover, Blocks.STONE.defaultBlockState());
+        runtime.previewCast(caster, meteor, 3);
+        var aim = spellScenes.getOrDefault(caster.getUUID(), List.of()).stream()
+            .filter(scene -> scene.operation() == MagicScenePayload.UPSERT && (scene.sceneId() & 255) == MagicScenePayload.AIM_OFFSET).findFirst().orElseThrow();
+        check(Math.abs(aim.originZ() - cover.getZ()) < 0.001, "chant marker uses the visible side of cover instead of the enemy behind it");
+        check(spellScenes.entrySet().stream().allMatch(entry -> entry.getKey().equals(caster.getUUID())
+            || entry.getValue().stream().noneMatch(scene -> scene.sceneId() == aim.sceneId())), "the aim marker is caster-only");
+        runtime.cancelPreparing(caster.getUUID());
+        check(spellScenes.get(caster.getUUID()).stream().anyMatch(scene -> scene.sceneId() == aim.sceneId()
+            && scene.operation() == MagicScenePayload.REMOVE), "interrupting the chant immediately removes the aim marker");
+        change(caster.level(), cover, Blocks.AIR.defaultBlockState());
+        System.out.println("TLB_MAGIC_DAMAGE_READOUT PASS caster-only heart and shield totals, named target, private aim and grounded impact");
+    }
+
+    private void ritualFinalHit(ServerPlayer caster, Mob target, TeamMagicRuntime runtime, int y) throws Exception {
+        runtime.clear();
+        resetMagicTarget(target);
+        caster.setPos(64.5, y, 64.5);
+        caster.setYRot(0);
+        caster.setXRot(0);
+        target.setPos(64.5, y, 67.5);
+        var spell = SpellCatalogue.byId("oceanic_judgement");
+        var magic = manager.magic();
+        check(magic.testSpell(caster, spell.id(), 0), "real ritual can be placed in the selected test slot");
+        messages.remove(caster.getUUID());
+        try {
+            spellSounds.clear();
+            spellReadouts.clear();
+            long ready = clock() + spell.castTicks();
+            magic.acceptInput(caster, new MagicInputPayload(0, MagicInputPayload.CAST));
+            for (long tick = clock() + 1; tick < ready; tick++) {
+                set(manager.getClass(), manager, "sharedStateTick", tick);
+                magic.tick(server);
+            }
+            check(soundCount(caster, MagicSound.RITUAL_CHARGE.event()) == 1
+                && soundCount(caster, MagicSound.RITUAL_RELEASE.event()) == 0, "the ritual sends one charge cue before release");
+            set(manager.getClass(), manager, "sharedStateTick", ready);
+            magic.tick(server);
+            check(soundCount(caster, MagicSound.RITUAL_RELEASE.event()) == 1
+                && soundCount(caster, MagicSound.release(spell).event()) == 1, "release sends both the ritual and school layers");
+            target.setPos(64.5, y, 91.5);
+            long lastStageEnd = ready + spell.behaviour().stages().stream().mapToInt(SpellBehaviour.Stage::durationTicks).sum();
+            for (long tick = ready + 1; tick < lastStageEnd; tick++) tickMagic(runtime, tick);
+            check(soundCount(caster, MagicSound.RITUAL_IMPACT.event()) == 0, "a super cast makes no health impact cue while it misses");
+            target.setPos(64.5, y, 67.5);
+            for (long tick = lastStageEnd; tick <= lastStageEnd + 3; tick++) tickMagic(runtime, tick);
+            var readouts = spellReadouts.getOrDefault(caster.getUUID(), List.of());
+            check(readouts.size() == 1 && readouts.getFirst().contains("[3/3]")
+                && readouts.getFirst().contains("−" + MagicHitFeedback.hearts(spell.damage()) + " ❤"),
+                "the final hit keeps its stage and real hearts after the ritual closes: " + readouts);
+            var totals = messages.getOrDefault(caster.getUUID(), List.of()).stream().filter(s -> s.contains("✦")).toList();
+            check(totals.size() == 1 && totals.getFirst().contains("−" + MagicHitFeedback.hearts(spell.damage()) + " ❤")
+                    && totals.getFirst().contains("−0 ❤"), "a completed ritual sends one private cumulative report: " + totals);
+            var sounds = spellSounds.getOrDefault(caster.getUUID(), List.of());
+            check(soundCount(caster, MagicSound.RITUAL_IMPACT.event()) == 1 && sounds.stream().anyMatch(sound ->
+                sound.getSound().value().location().toString().equals(MagicSound.RITUAL_IMPACT.event())
+                    && Math.abs(sound.getZ() - target.getZ()) < 0.2), "a single impact accent comes from the struck mob");
+            System.out.println("TLB_MAGIC_RITUAL_AUDIO PASS charge, layered release, confirmed last-stage hit, spatial cue");
+        } finally {
+            magic.stopDeveloperTest(caster);
+            spellSounds.clear();
+        }
+    }
+
+    private long soundCount(ServerPlayer caster, String event) {
+        return spellSounds.getOrDefault(caster.getUUID(), List.of()).stream()
+            .filter(sound -> sound.getSound().value().location().toString().equals(event)).count();
+    }
+
+    private void ritualContinuations(ServerPlayer caster, Mob target, TeamMagicRuntime runtime, int y) throws Exception {
+        runtime.clear();
+        var level = caster.level();
+        var other = EntityTypes.ZOMBIE.create(level, EntitySpawnReason.COMMAND);
+        check(other != null, "ritual continuation target can be created");
+        other.setNoAi(true);
+        other.setNoGravity(true);
+        other.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1000);
+        other.getAttribute(Attributes.ARMOR).setBaseValue(0);
+        other.setPos(80.5, y, 64.5);
+        check(level.addFreshEntity(other), "ritual continuation target is indexed");
+        long now = Math.max(clock(), (long) field(TeamMagicRuntime.class, runtime, "tick")) + 1;
+        try {
+            target.setPos(66.5, y, 70.5);
+            resetMagicTarget(target);
+            caster.setPos(64.5, y, 64.5);
+            caster.setYRot(0);
+            caster.setXRot(15);
+            spellScenes.remove(caster.getUUID());
+            tickMagic(runtime, now);
+            runtime.launch(caster, SpellCatalogue.byId("absolute_winter"));
+            for (int age = 1; age <= 135; age++) {
+                target.damageCooldownTime = 0;
+                tickMagic(runtime, ++now);
+            }
+            double before = target.getHealth();
+            target.damageCooldownTime = 0;
+            tickMagic(runtime, ++now);
+            check(target.getHealth() < before, "ritual echo damages the recorded area without a fresh ray hit");
+            check(spellScenes.getOrDefault(caster.getUUID(), List.of()).stream().anyMatch(packet ->
+                packet.operation() == MagicScenePayload.UPSERT && packet.phase() == SpellGeometry.Phase.TRAVEL.ordinal()
+                    && packet.mechanic() == MagicMechanic.ECHO.ordinal() && Math.abs(packet.originX() - 66.5) < 0.1),
+                "ritual echo is visible at the prior off-axis hit point");
+
+            runtime.clear();
+            resetMagicTarget(target);
+            resetMagicTarget(other);
+            target.setPos(64.5, y, 67.5);
+            caster.setXRot(0);
+            runtime.launch(caster, SpellCatalogue.byId("heavenly_thundercourt"));
+            for (int age = 1; age <= 110; age++) {
+                if (age == 37) {
+                    target.setPos(66.5, y, 67.5);
+                    other.setPos(64.5, y, 66.5);
+                }
+                target.damageCooldownTime = other.damageCooldownTime = 0;
+                tickMagic(runtime, ++now);
+            }
+            double brandedHealth = target.getHealth();
+            double unbrandedHealth = other.getHealth();
+            target.damageCooldownTime = other.damageCooldownTime = 0;
+            tickMagic(runtime, ++now);
+            check(brandedHealth - target.getHealth() > unbrandedHealth - other.getHealth()
+                && other.getHealth() < unbrandedHealth, "thunder court starts on the prior brand before chaining to the decoy");
+
+            runtime.clear();
+            resetMagicTarget(target);
+            resetMagicTarget(other);
+            target.setPos(64.5, y, 67.5);
+            other.setPos(68.5, y, 64.5);
+            runtime.launch(caster, SpellCatalogue.byId("dawn_resurrection"));
+            for (int age = 1; age <= 110; age++) tickMagic(runtime, ++now);
+            before = target.getHealth();
+            target.damageCooldownTime = 0;
+            tickMagic(runtime, ++now);
+            double firstPulse = before - target.getHealth();
+            check(firstPulse > 0 && firstPulse < SpellCatalogue.byId("dawn_resurrection").damage() * 0.4,
+                "ritual siphon deals a fraction of its damage on the first pulse");
+            caster.setYRot(-90);
+            before = other.getHealth();
+            for (int age = 1; age < 10; age++) tickMagic(runtime, ++now);
+            check(other.getHealth() == before, "ritual siphon waits until the next pulse");
+            other.damageCooldownTime = 0;
+            tickMagic(runtime, ++now);
+            check(other.getHealth() < before, "ritual siphon follows the changed aim on the second pulse");
+            caster.setYRot(0);
+            before = target.getHealth();
+            for (int age = 1; age < 10; age++) tickMagic(runtime, ++now);
+            target.damageCooldownTime = 0;
+            tickMagic(runtime, ++now);
+            check(target.getHealth() < before, "ritual siphon releases its third pulse");
+
+            runtime.clear();
+            resetMagicTarget(target);
+            resetMagicTarget(other);
+            other.setPos(66.5, y, 67.5);
+            caster.setYRot(0);
+            runtime.launch(caster, SpellCatalogue.byId("water_bolt"));
+            for (int age = 1; age <= 4; age++) tickMagic(runtime, ++now);
+            BlockPos cover = new BlockPos(65, y, 67);
+            change(level, cover, Blocks.STONE.defaultBlockState());
+            change(level, cover.above(), Blocks.STONE.defaultBlockState());
+            try {
+                target.damageCooldownTime = other.damageCooldownTime = 0;
+                before = other.getHealth();
+                runtime.launch(caster, SpellCatalogue.byId("lightning_beam"));
+                tickMagic(runtime, ++now);
+                check(other.getHealth() == before, "lightning from a wet target stops at solid cover");
+            } finally {
+                change(level, cover, Blocks.AIR.defaultBlockState());
+                change(level, cover.above(), Blocks.AIR.defaultBlockState());
+            }
+            target.damageCooldownTime = 0;
+            runtime.launch(caster, SpellCatalogue.byId("lightning_beam"));
+            tickMagic(runtime, ++now);
+            check(other.getHealth() < before, "lightning from the same wet target arcs once cover is removed");
+            System.out.println("TLB_MAGIC_RITUAL_CONTINUATIONS PASS echo, branded chain, aimed siphon pulses, lightning cover");
+        } finally {
+            runtime.clear();
+            other.discard();
+        }
+    }
+
+    private static void resetMagicTarget(Mob target) {
+        target.removeAllEffects();
+        target.clearFire();
+        target.setTicksFrozen(0);
+        target.setAbsorptionAmount(0);
+        target.setHealth(target.getMaxHealth());
+        target.damageCooldownTime = 0;
+        target.setDeltaMovement(Vec3.ZERO);
+    }
+
+    private void spellCatalogueSweep(ServerPlayer caster, Mob target, TeamMagicRuntime runtime, int y, long tick)
+            throws Exception {
+        target.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1000);
+        int damageSpells = 0, stageCount = 0, ritualStages = 0, supportedMobRules = 0;
+        List<String> incomplete = new ArrayList<>();
+        for (var spell : SpellCatalogue.all()) {
+            runtime.clear();
+            target.removeAllEffects();
+            target.clearFire();
+            target.damageCooldownTime = 0;
+            target.setTicksFrozen(0);
+            target.setHealth(1000);
+            target.setAbsorptionAmount(0);
+            target.setDeltaMovement(Vec3.ZERO);
+            target.setPos(64.5, y, 67.5);
+
+            caster.removeAllEffects();
+            caster.clearFire();
+            caster.setHealth(caster.getMaxHealth());
+            caster.setAbsorptionAmount(0);
+            caster.damageCooldownTime = 0;
+            caster.setDeltaMovement(Vec3.ZERO);
+            caster.setPos(64.5, y, 64.5);
+            caster.setYRot(0);
+            caster.setXRot(0);
+            var magic = manager.magic();
+            magic.state().restoreMana(caster.getUUID(), 300, tick);
+            spellScenes.remove(caster.getUUID());
+
+            tickMagic(runtime, tick++);
+            runtime.launch(caster, spell);
+            boolean shield = spell.mechanics().contains(MagicMechanic.SHIELD);
+            boolean wardApplied = false;
+            for (int age = 1; age <= 640 && magic.activeEffectCount() > 0; age++) {
+                // Advance native immunity the way Minecraft's entity tick does.
+                if (target.damageCooldownTime > 0) target.damageCooldownTime--;
+                if (caster.damageCooldownTime > 0) caster.damageCooldownTime--;
+                if (shield && age == 3)
+                    caster.hurtServer(caster.level(), caster.damageSources().mobAttack(target), 2);
+                tickMagic(runtime, tick++);
+                wardApplied |= caster.hasEffect(MobEffects.ABSORPTION);
+            }
+            if (magic.activeEffectCount() != 0) incomplete.add(spell.id() + " did not finish");
+            var packets = spellScenes.getOrDefault(caster.getUUID(), List.of()).stream()
+                .filter(packet -> packet.operation() == MagicScenePayload.UPSERT && packet.spellId().equals(spell.id())).toList();
+            for (var mechanic : spell.mechanics()) {
+                if (packets.stream().noneMatch(packet -> packet.mechanic() == mechanic.ordinal()
+                        && packet.phase() == SpellGeometry.Phase.TRAVEL.ordinal()
+                        && (packet.sceneId() & 255) < MagicScenePayload.HEALTH_IMPACT_OFFSET))
+                    incomplete.add(spell.id() + " lacked a released stage for " + mechanic);
+                else stageCount++;
+            }
+            if (spell.superTier()) for (int stage = 0; stage < spell.mechanics().size(); stage++) {
+                final int offset = MagicScenePayload.RITUAL_OFFSET + stage;
+                final int mechanic = spell.mechanics().get(stage).ordinal();
+                if (packets.stream().noneMatch(packet -> packet.phase() == 1 && packet.mechanic() == mechanic && (packet.sceneId() & 255) == offset))
+                    incomplete.add(spell.id() + " lacked ritual presentation for stage " + (stage + 1));
+                else ritualStages++;
+            }
+            if (packets.stream().noneMatch(packet -> packet.phase() == SpellGeometry.Phase.FINISH.ordinal()))
+                incomplete.add(spell.id() + " lacked a finish scene");
+            if (target.getHealth() < 1000) {
+                damageSpells++;
+                if (packets.stream().noneMatch(packet -> packet.phase() == SpellGeometry.Phase.IMPACT.ordinal()))
+                    incomplete.add(spell.id() + " took health without an impact scene");
+            } else if (!wardApplied && caster.getZ() <= 65) {
+                incomplete.add(spell.id() + " produced no observed damage, movement or ward");
+            }
+            var plan = SpellBehaviour.byId(spell.id());
+            if (plan.hasAction(SpellBehaviour.Action.SILENCE) || plan.hasAction(SpellBehaviour.Action.BURN_MANA))
+                supportedMobRules++;
+        }
+        check(incomplete.isEmpty(), String.join("; ", incomplete));
+        System.out.println("TLB_MAGIC_CATALOGUE_RUNTIME PASS spells=" + SpellCatalogue.all().size()
+            + " travelStages=" + stageCount + " ritualPresentations=" + ritualStages + " damageSpells=" + damageSpells + " mobActionPlans=" + supportedMobRules);
+    }
+
+    private void ritualChannelInterruption(ServerPlayer caster, Mob target, TeamMagicRuntime runtime, int y)
+            throws Exception {
+        runtime.clear();
+        caster.removeAllEffects();
+        caster.setHealth(caster.getMaxHealth());
+        caster.setAbsorptionAmount(0);
+        caster.setPos(64.5, y, 64.5);
+        caster.damageCooldownTime = 0;
+        target.setPos(64.5, y, 67.5);
+        long now = clock() + 1;
+        tickMagic(runtime, now);
+        manager.magic().state().restoreMana(caster.getUUID(), 300, now);
+        spellScenes.remove(caster.getUUID());
+        var ritual = SpellCatalogue.byId("black_hole_requiem");
+        runtime.launch(caster, ritual);
+        tickMagic(runtime, ++now);
+        manager.magic().interruptCasting(caster);
+        check(manager.magic().activeEffectCount() >= 3, "incoming damage canceled a channel that had not yet begun");
+        for (int age = 0; age < 50; age++) tickMagic(runtime, ++now);
+        var scenes = spellScenes.getOrDefault(caster.getUUID(), List.of());
+        check(scenes.stream().anyMatch(packet -> packet.operation() == MagicScenePayload.UPSERT
+                && packet.spellId().equals(ritual.id()) && packet.mechanic() == MagicMechanic.CHANNEL.ordinal()),
+            "channel stage begins after the vortex");
+        caster.damageCooldownTime = 0;
+        manager.magic().interruptCasting(caster);
+        check(manager.magic().activeEffectCount() == 0, "damage must still cancel the active channel and its remaining stages");
+        System.out.println("TLB_MAGIC_RITUAL_CHANNEL PASS cancels only once the channel begins");
+    }
+
+    private void tickMagic(TeamMagicRuntime runtime, long tick) throws Exception {
+        set(manager.getClass(), manager, "sharedStateTick", tick);
+        runtime.tick(server, tick);
+    }
+
     private void utilityVisuals() throws Exception {
         if (engine.isRunning()) manager.stop(server);
         ServerPlayer utilityPlayer = createPlayer(lobby(), "VfxUtility");
-        command("tlb mode sur"); ((TeamCampaignController)campaign).change(player, "objectives", "on");
+        command("tlb mode pve"); ((TeamCampaignController)campaign).change(player, "objectives", "on");
         manager.setHealthSyncEnabled(false); manager.start(server);
-        check(engine.isRunning(), "world VFX utility fixture starts real SUR");
+        check(engine.isRunning(), "world VFX utility fixture starts a cooperative arena");
+        ((Map<?, ?>) field(manager.getClass(), manager, "pendingMatchObservations")).clear();
         TeamUtilityController utilities = (TeamUtilityController) field(manager.getClass(), manager, "utilities");
         utilityPlayer.setHealth(utilityPlayer.getMaxHealth() * 0.5F);
         utilityPlayer.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, utilities.item(utilityPlayer, false));
@@ -844,6 +2966,8 @@ public final class PlayModesProbe implements ModInitializer {
             "successful supply claim unlocks loot and emits its opening VFX");
         cooperativeVisuals(utilityPlayer, utilities);
         magicProgressVisuals(utilityPlayer);
+        attackPresentation(utilityPlayer);
+        magicCompletion(utilityPlayer);
         manager.stop(server); removePlayer(utilityPlayer);
     }
     private void magicProgressVisuals(ServerPlayer user) throws Exception {
@@ -934,9 +3058,17 @@ public final class PlayModesProbe implements ModInitializer {
     private int command(String text) throws Exception { return server.getCommands().getDispatcher().execute(text, player.createCommandSourceStack()); }
 
     /** Capture the actual populated lobby, including its legacy decorative border. */
-    @SuppressWarnings("unchecked") private void captureLobbyMenu() throws Exception {
-        Map<UUID, String> locales = (Map<UUID, String>) field(manager.getClass(), manager, "playerLanguageCodes");
-        String previous = locales.put(player.getUUID(), "zh_cn");
+    private void captureLobbyMenu() throws Exception {
+        ClientInformation previous = player.clientInformation();
+        check(manager.effectiveLanguageCode(player).equals("en_us"), "English client UI starts in English");
+        manager.openLobbyMenu(player);
+        var englishMenu = player.containerMenu;
+        changeClientLanguage(player, "zh_cn");
+        check(manager.effectiveLanguageCode(player).equals("zh_cn"), "server menus follow the game language");
+        check(player.containerMenu != englishMenu, "changing game language refreshes an open mod menu");
+        changeClientLanguage(player, "fr_fr");
+        check(manager.effectiveLanguageCode(player).equals("en_us"), "unsupported game language falls back to English");
+        changeClientLanguage(player, "zh_cn");
         try {
             manager.openLobbyMenu(player);
             check(player.containerMenu instanceof net.minecraft.world.inventory.ChestMenu, "actual lobby uses a chest protocol menu");
@@ -963,8 +3095,14 @@ public final class PlayModesProbe implements ModInitializer {
             System.out.println("NATIVE_LOBBY_CAPTURE_PASS slots=" + entries.size() + " source=productionServerMenu");
         } finally {
             player.closeContainer();
-            if (previous == null) locales.remove(player.getUUID()); else locales.put(player.getUUID(), previous);
+            player.updateOptions(previous);
         }
+    }
+
+    private static void changeClientLanguage(ServerPlayer player, String language) {
+        ClientInformation options = player.clientInformation();
+        player.updateOptions(new ClientInformation(language, options.viewDistance(), options.chatVisibility(), options.chatColors(),
+            options.modelCustomisation(), options.mainHand(), options.textFilteringEnabled(), options.allowsListing(), options.particleStatus()));
     }
 
     @SuppressWarnings("unchecked") private ServerPlayer createPlayer(ServerLevel level, String name) throws Exception {
@@ -984,7 +3122,15 @@ public final class PlayModesProbe implements ModInitializer {
         };
         value.connection = new ServerGamePacketListenerImpl(server, connection, value, CommonListenerCookie.createInitial(value.getGameProfile(), false)) {
             @Override public void send(Packet<?> packet) {
+                if (packet instanceof ClientboundSetActionBarTextPacket overlay && overlay.text().getString().contains("−"))
+                    spellReadouts.computeIfAbsent(value.getUUID(), ignored -> new ArrayList<>()).add(overlay.text().getString());
+                if (packet instanceof ClientboundSoundPacket sound && sound.getSource() == net.minecraft.sounds.SoundSource.PLAYERS)
+                    spellSounds.computeIfAbsent(value.getUUID(), ignored -> new ArrayList<>()).add(sound);
+                if (packet instanceof net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket custom
+                        && custom.payload() instanceof MagicScenePayload scene)
+                    spellScenes.computeIfAbsent(value.getUUID(), ignored -> new ArrayList<>()).add(scene);
                 if (packet instanceof net.minecraft.network.protocol.game.ClientboundBossEventPacket) bossPackets.merge(value.getUUID(), 1, Integer::sum);
+                if (packet instanceof net.minecraft.network.protocol.common.ClientboundShowDialogPacket) dialogPackets.merge(value.getUUID(), 1, Integer::sum);
                 if (packet instanceof net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket custom && custom.payload() instanceof WorldVfxPayload visual) {
                     worldVfx.merge(WorldVfxPayload.Kind.values()[visual.kind()], 1, Integer::sum);
                     worldVfxByPlayer.computeIfAbsent(value.getUUID(),ignored->new java.util.EnumMap<>(WorldVfxPayload.Kind.class))
@@ -995,6 +3141,7 @@ public final class PlayModesProbe implements ModInitializer {
         Object addon = net.fabricmc.fabric.impl.networking.server.ServerNetworkingImpl.getAddon(value.connection);
         Set<Identifier> channels = (Set<Identifier>) field(net.fabricmc.fabric.impl.networking.AbstractChanneledNetworkAddon.class, addon, "sendableChannels");
         channels.add(MagicSyncPayload.TYPE.id());
+        channels.add(MagicScenePayload.TYPE.id());
         channels.add(WorldVfxPayload.TYPE.id());
         value.connection.handleAcceptPlayerLoad(new ServerboundPlayerLoadedPacket());
         value.setPos(64.5D, level.getMaxY() - 20D, 64.5D);
@@ -1036,14 +3183,15 @@ public final class PlayModesProbe implements ModInitializer {
             Files.deleteIfExists(server.getWorldPath(LevelResource.ROOT).resolve("data/teamlifebind-survival").resolve(value.getUUID() + ".dead.tmp"));
             if (manager != null) {
                 manager.magic().state().remove(value.getUUID());
-                @SuppressWarnings("unchecked") Map<UUID, ?> saved = (Map<UUID, ?>) field(manager.magic().getClass(), manager.magic(), "exploration");
-                saved.remove(value.getUUID());
             }
         }
-        for (var world : baselineEntities.entrySet()) for (Entity entity : List.copyOf(iterable(world.getKey().getAllEntities())))
+        for (var world : baselineEntities.entrySet()) if (server.getLevel(world.getKey().dimension()) == world.getKey())
+            for (Entity entity : List.copyOf(iterable(world.getKey().getAllEntities())))
             if (!(entity instanceof ServerPlayer) && !world.getValue().contains(entity.getUUID())) entity.discard();
-        for (var world : blocks.entrySet()) for (var entry : world.getValue().entrySet()) world.getKey().setBlock(entry.getKey(), entry.getValue(), 3);
+        for (var world : blocks.entrySet()) if (server.getLevel(world.getKey().dimension()) == world.getKey())
+            for (var entry : world.getValue().entrySet()) world.getKey().setBlock(entry.getKey(), entry.getValue(), 3);
         for (var world : visibility.entrySet()) {
+            if (server.getLevel(world.getKey().dimension()) != world.getKey()) continue;
             @SuppressWarnings("unchecked") PersistentEntitySectionManager<Entity> index = (PersistentEntitySectionManager<Entity>) field(ServerLevel.class, world.getKey(), "entityManager");
             for (var entry : world.getValue().entrySet()) index.updateChunkStatus(entry.getKey(), entry.getValue());
         }

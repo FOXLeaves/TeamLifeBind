@@ -1,0 +1,63 @@
+{
+  "description": {
+    "translate": "enchantment.teamlifebind.ember_bite",
+    "fallback": "燎木"
+  },
+  "supported_items": "#minecraft:axes",
+  "weight": 1,
+  "max_level": 2,
+  "min_cost": {
+    "base": 9,
+    "per_level_above_first": 10
+  },
+  "max_cost": {
+    "base": 35,
+    "per_level_above_first": 10
+  },
+  "anvil_cost": 2,
+  "slots": [
+    "mainhand"
+  ],
+  "effects": {
+    "minecraft:post_attack": [
+      {
+        "enchanted": "attacker",
+        "affected": "victim",
+        "effect": {
+          "type": "minecraft:ignite",
+          "duration": {
+            "type": "minecraft:linear",
+            "base": 2,
+            "per_level_above_first": 2
+          }
+        },
+        "requirements": {
+          "type": "minecraft:all_of",
+          "terms": [
+            {
+              "type": "minecraft:damage_source_properties",
+              "predicate": {
+                "is_direct": true
+              }
+            },
+            {
+              "type": "minecraft:entity_properties",
+              "entity": "attacker",
+              "predicate": {
+                "minecraft:equipment": {
+                  "offhand": {
+                    "items": "minecraft:torch"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "exclusive_set": [
+    "teamlifebind:splinter",
+    "teamlifebind:fell_stride"
+  ]
+}

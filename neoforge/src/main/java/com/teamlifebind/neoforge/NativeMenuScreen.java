@@ -99,7 +99,8 @@ public final class NativeMenuScreen extends AbstractContainerScreen<ChestMenu> {
     private int accent() { return switch (kind) { case "magic" -> 0xFFC0AEF1; case "routes", "expedition", "dev" -> NativeHud.GOLD; default -> NativeHud.CYAN; }; }
     private static String text(String key) { return Component.translatable("ui.teamlifebind." + key).getString(); }
 
-    @Override public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    @Override public void extractRenderState(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX(), mouseY = graphics.mouseY();
         var layout = layout();
         var canvas = new NativeHudCanvas(graphics, font);
         graphics.fillGradient(0, 0, width, height, 0xA00B1119, 0xD0050A11);
@@ -172,7 +173,7 @@ public final class NativeMenuScreen extends AbstractContainerScreen<ChestMenu> {
     private void select(int slot) { if (selected != slot) { selected = slot; scroll = 0; } }
     private void activate(int slot, int button) {
         if (slot >= 0 && slot < count() && visible(menu.getSlot(slot).getItem()))
-            slotClicked(menu.getSlot(slot), slot, button, ContainerInput.PICKUP);
+            slotClicked(null, slot, button, ContainerInput.PICKUP);
     }
     @Override public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         if (layout().close().contains(event.x(), event.y()) && event.button() == InputConstants.MOUSE_BUTTON_LEFT) { onClose(); return true; }

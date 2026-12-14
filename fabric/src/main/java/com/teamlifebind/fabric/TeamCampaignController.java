@@ -118,6 +118,7 @@ final class TeamCampaignController {
         clear();
         state.start(host.campaignAssignments(), configured, host.utilityTick());
         startTick = host.utilityTick();
+        if (configured.playMode() == PlayMode.SUR) return;
         borderStartRadius = host.campaignInitialBorderRadius();
         controlPoint = host.campaignCenter();
         if (rules().controlPointEnabled() && controlPoint != null) {
@@ -174,13 +175,14 @@ final class TeamCampaignController {
         if (target instanceof ServerPlayer victim && host.utilityTeam(attacker).equals(host.utilityTeam(victim))) return;
         state.recordDamage(attacker.getUUID(), host.utilityTick());
     }
-    void wipe(int team, boolean permanent) {
+    RoundCampaignState.WipeResult wipe(int team, boolean permanent) {
         RoundCampaignState.WipeResult result = state.applyWipe(team, permanent, host.utilityTick());
-        if (!result.applied()) return;
+        if (!result.applied()) return result;
         if (result.eliminated()) {
             host.campaignLockTeam(team);
             broadcast("campaign.lives.eliminated", team);
         } else if (rules().limitedRespawns()) teamChat(team, "campaign.lives.remaining", team, result.remainingRespawnCredits());
+        return result;
     }
     void dragonDamage(EnderDragon dragon, DamageSource source, float healthBefore, float actualDamage) {
         if (!state.isActive() || !(source.getEntity() instanceof ServerPlayer player) || !host.utilityParticipant(player)) return;

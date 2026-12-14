@@ -7,7 +7,7 @@ import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.systems.RenderSystem.AutoStorageIndexBuffer;
-import com.mojang.blaze3d.systems.ScissorState;
+import com.mojang.renderpearl.util.ScissorState;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
@@ -18,12 +18,12 @@ import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.renderpearl.api.device.GpuDevice;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.renderpearl.api.textures.FilterMode;
 import com.mojang.renderpearl.api.textures.GpuSampler;
 import com.mojang.renderpearl.api.textures.GpuTexture;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
-import com.mojang.renderpearl.api.vertex.VertexFormat;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import com.sighs.apricityui.render.OutputTargets;
 import com.sighs.apricityui.render.PipelineCache;
 import com.sighs.apricityui.render.RenderBatchStats;
@@ -39,8 +39,9 @@ import net.minecraft.client.renderer.ProjectionMatrixBuffer;
 import net.minecraft.client.renderer.StagedVertexBuffer;
 import net.minecraft.client.renderer.rendertype.PreparedRenderType;
 import net.minecraft.client.renderer.rendertype.RenderType;
-import net.minecraft.client.renderer.texture.AbstractTexture;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.renderer.RenderPassLayouts;
+import net.minecraft.client.renderer.texture.ExternalTextureProvider;
+import com.sighs.apricityui.render.SampledDynamicTexture;
 import net.minecraft.resources.Identifier;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
@@ -49,6 +50,8 @@ import org.lwjgl.opengl.GL11;
 import org.lwjgl.system.MemoryStack;
 
 import java.nio.ByteBuffer;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalDouble;
 
@@ -75,6 +78,12 @@ import java.util.OptionalDouble;
  * temporary GUI/filter orthographic projections inside a world scope.</p>
  */
 public final class RenderService implements AuiRenderService {
+    // External providers borrow their textures even when a resource reload replaces the handle.
+    // Glyph pages release by location alone. The render service owns them until that point.
+    private final Map<Identifier, SampledDynamicTexture> registeredTextures = new HashMap<>();
+
+    // 26.4 scissor rectangles belong to each pass. Only AUI's render thread uses this clip.
+    public static final ScissorState CLIP = new ScissorState();
     public static final RenderService INSTANCE = new RenderService();
 
     private final Matrix4f projection = new Matrix4f();
@@ -333,12 +342,12 @@ public final class RenderService implements AuiRenderService {
 
     @Override
     public void scissorBox(int x, int y, int width, int height) {
-        RenderSystem.enableScissorForRenderTypeDraws(x, y, width, height);
+        RenderService.CLIP.enable(x, y, width, height);
     }
 
     @Override
     public void disableScissorTest() {
-        RenderSystem.disableScissorForRenderTypeDraws();
+        RenderService.CLIP.disable();
     }
 
     // ------------------------------------------------------------------
@@ -549,7 +558,7 @@ public final class RenderService implements AuiRenderService {
         RenderTarget previousTarget = OutputTargets.currentTarget();
         RenderStateScope state = pushFilterRenderState();
         boolean previousStencil = stencilTest;
-        ScissorState scissor = RenderSystem.getScissorStateForRenderTypeDraws();
+        ScissorState scissor = RenderService.CLIP;
         boolean clipped = scissor.enabled();
         int x = scissor.x(), y = scissor.y(), w = scissor.width(), h = scissor.height();
         var modelView = RenderSystem.getModelViewStack();
@@ -562,8 +571,8 @@ public final class RenderService implements AuiRenderService {
             OutputTargets.setCurrent(previousTarget);
             modelView.popMatrix();
             stencilTest = previousStencil;
-            if (clipped) RenderSystem.enableScissorForRenderTypeDraws(x, y, w, h);
-            else RenderSystem.disableScissorForRenderTypeDraws();
+            if (clipped) RenderService.CLIP.enable(x, y, w, h);
+            else RenderService.CLIP.disable();
             state.close();
         };
     }
@@ -631,25 +640,26 @@ public final class RenderService implements AuiRenderService {
                 : PrimitiveTopology.TRIANGLES;
         // Match vanilla GuiRenderer: reuse the native byte-buffer allocator
         // while creating a short-lived format/mode view for each mesh.
-        return MeshBuilder.of(new BufferBuilder(meshByteBuffer, topology, vertexFormat));
+        return MeshBuilder.of(new Mesh(new BufferBuilder(meshByteBuffer, topology, vertexFormat), vertexFormat));
     }
 
     @Override
     public void emitVertex(Object mesh, Matrix4f mat, float x, float y, float z,
                            int r, int g, int b, int a) {
         Vector3f pos = mat.transformPosition(x, y, z, new Vector3f());
-        ((BufferBuilder) mesh).addVertex(pos.x, pos.y, pos.z).setColor(r, g, b, a);
+        ((Mesh) mesh).builder().addVertex(pos.x, pos.y, pos.z).setColor(r, g, b, a);
     }
 
     @Override
     public void emitVertexUV(Object mesh, Matrix4f mat, float x, float y, float z, float u, float v) {
         Vector3f pos = mat.transformPosition(x, y, z, new Vector3f());
-        ((BufferBuilder) mesh).addVertex(pos.x, pos.y, pos.z).setUv(u, v);
+        ((Mesh) mesh).builder().addVertex(pos.x, pos.y, pos.z).setUv(u, v);
     }
 
     @Override
     public void submitMesh(Object mesh) {
-        BufferBuilder buffer = (BufferBuilder) mesh;
+        Mesh batch = (Mesh) mesh;
+        BufferBuilder buffer = batch.builder();
         MeshData meshData;
         try {
             meshData = buffer.build();
@@ -659,19 +669,19 @@ public final class RenderService implements AuiRenderService {
         if (meshData == null) return;
         try {
             if (currentShader != null) {
-                drawWithPass(currentShader, meshData);
+                drawWithPass(currentShader, meshData, batch.format());
             } else {
                 MeshData.DrawState state = meshData.drawState();
                 // Draw through an explicit pass so the mesh follows AUI's logical
                 // target; a RenderType draw would need a caller-supplied pass and
                 // cannot carry the FilterParams uniform.
                 RenderPipeline pipeline = PipelineCache.pipeline(
-                        state.format(), state.primitiveTopology(), depthTest, depthFunc, depthMask, blend,
+                        batch.format(), state.primitiveTopology(), depthTest, depthFunc, depthMask, blend,
                         srcRgb, dstRgb, srcAlpha, dstAlpha, cull, polygonOffset, biasScale, biasUnits,
                         colorWriteMask,
                         stencilTest, stencilFunc, stencilRef, stencilReadMask, stencilWriteMask,
                         stencilSfail, stencilDpfail, stencilDppass);
-                drawWithPass(pipeline, meshData);
+                drawWithPass(pipeline, meshData, batch.format());
             }
         } finally {
             meshData.close();
@@ -687,12 +697,12 @@ public final class RenderService implements AuiRenderService {
      * {@link OutputTargets#currentTarget()} is the destination, so the PIP renderer
      * only has to install its own target there.</p>
      */
-    private void drawWithPass(RenderPipeline pipeline, MeshData meshData) {
+    private void drawWithPass(RenderPipeline pipeline, MeshData meshData, VertexFormat format) {
         boolean backgroundPipeline = currentShader == BackgroundPipelines.shader();
         if (backgroundPipeline) {
             MeshData.DrawState draw = meshData.drawState();
             pipeline = BackgroundPipelines.adapt(PipelineCache.pipeline(
-                    draw.format(), draw.primitiveTopology(), depthTest, depthFunc, depthMask, blend,
+                    format, draw.primitiveTopology(), depthTest, depthFunc, depthMask, blend,
                     srcRgb, dstRgb, srcAlpha, dstAlpha, cull, polygonOffset, biasScale, biasUnits,
                     colorWriteMask, stencilTest, stencilFunc, stencilRef, stencilReadMask, stencilWriteMask,
                     stencilSfail, stencilDpfail, stencilDppass));
@@ -718,7 +728,7 @@ public final class RenderService implements AuiRenderService {
         GpuBufferSlice transforms = RenderSystem.getDynamicUniforms().writeTransform(
                 RenderSystem.getModelViewMatrixCopy(),
                 new Vector4f(1, 1, 1, 1), new Vector3f(), new Matrix4f());
-        ScissorState scissor = RenderSystem.getScissorStateForRenderTypeDraws();
+        ScissorState scissor = RenderService.CLIP;
         // 26.3 validates the scissor against the pass render area and rejects
         // empty or out-of-bounds rectangles instead of clipping them silently
         // (26.1's GL scissor just intersected). Elements scrolled past the
@@ -735,9 +745,10 @@ public final class RenderService implements AuiRenderService {
         }
 
         try (RenderPass pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(
-                () -> "apricityui_mesh", colorView, Optional.empty(),
+                () -> "apricityui_mesh", depthView == null ? RenderPassLayouts.COLOR_ONLY : RenderPassLayouts.COLOR_DEPTH,
+                colorView, Optional.empty(),
                 depthView, OptionalDouble.empty())) {
-            pass.setPipeline(RenderSystem.getCompiledPipeline(adaptPipeline(pipeline, false)));
+            pass.setPipeline(RenderSystem.getCompiledPipeline(adaptPipeline(pipeline, false), pass.activeSubpass()));
             if (uniforms != null) pass.setUniform("FilterParams", uniforms);
             if (backgroundParams != null) pass.setUniform("BackgroundParams", backgroundParams);
             if (scissor.enabled()) {
@@ -752,7 +763,7 @@ public final class RenderService implements AuiRenderService {
             pass.setUniform("DynamicTransforms", transforms);
             // Only textured meshes may sample Sampler0; a leftover view from an
             // earlier image/filter pass would otherwise tint plain colour meshes.
-            boolean textured = state.format() == DefaultVertexFormat.POSITION_TEX;
+            boolean textured = format == DefaultVertexFormat.POSITION_TEX;
             if (textured && samplers[0] != null) {
                 // 26.3 binds sampler state together with the view.
                 pass.setUniform("Sampler0", samplers[0],
@@ -894,7 +905,7 @@ public final class RenderService implements AuiRenderService {
 
         // The prepared type snapshots the scissor and 26.3 rejects rectangles
         // outside the pass area, so clamp it for the duration of this batch.
-        ScissorState scissor = RenderSystem.getScissorStateForRenderTypeDraws();
+        ScissorState scissor = RenderService.CLIP;
         ScissorState saved = null;
         if (scissor.enabled()) {
             int scissorX = Math.max(0, scissor.x());
@@ -909,20 +920,21 @@ public final class RenderService implements AuiRenderService {
             GpuBuffer vertexBuffer = uploadMeshVertices(meshData, "apricityui_image");
             AutoStorageIndexBuffer indices = RenderSystem.getSequentialBuffer(state.primitiveTopology());
             // Grow (and possibly switch SHORT->INT) before snapshotting the type.
-            indices.getBuffer(state.indexCount());
             StagedVertexBuffer.ExecuteInfo info = new StagedVertexBuffer.ExecuteInfo(
-                    vertexBuffer, null, indices.type(), 0, 0, state.indexCount(), state.primitiveTopology());
+                    vertexBuffer, indices.getBuffer(state.indexCount()), indices.type(), 0, 0, state.indexCount(), state.primitiveTopology());
             PreparedRenderType original = renderType.prepare();
             PreparedRenderType prepared = new PreparedRenderType(original.name(),
-                    adaptPipeline(original.pipeline(), false), null, original.dynamicTransforms(),
-                    new ScissorState(original.scissorState()), original.textures());
+                    stage -> adaptPipeline(original.pipelineProvider().apply(stage), false),
+                    original.dynamicTransforms(), original.textures());
             try (RenderPass pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(
-                    () -> "apricityui_image", colorView, Optional.empty(),
+                    () -> "apricityui_image", depthView == null ? RenderPassLayouts.COLOR_ONLY : RenderPassLayouts.COLOR_DEPTH,
+                colorView, Optional.empty(),
                     depthView, OptionalDouble.empty())) {
+                if (scissor.enabled()) pass.enableScissor(scissor.x(), scissor.y(), scissor.width(), scissor.height());
                 prepared.drawFromBuffer(info, pass);
             }
         } finally {
-            if (saved != null) RenderSystem.getScissorStateForRenderTypeDraws().setFrom(saved);
+            if (saved != null) RenderService.CLIP.setFrom(saved);
         }
     }
 
@@ -1101,7 +1113,7 @@ public final class RenderService implements AuiRenderService {
         GpuTextureView previousSampler1 = samplers[1];
         Matrix4f previousProjection = new Matrix4f(projection);
         ScissorState previousScissor = com.sighs.apricityui.render.RenderCompatibility.snapshot(
-                RenderSystem.getScissorStateForRenderTypeDraws());
+                RenderService.CLIP);
         var modelView = RenderSystem.getModelViewStack();
 
         RenderSystem.getDevice().createCommandEncoder()
@@ -1114,7 +1126,7 @@ public final class RenderService implements AuiRenderService {
         boolean previousStencil = stencilTest;
         try {
             stencilTest = false;
-            RenderSystem.disableScissorForRenderTypeDraws();
+            RenderService.CLIP.disable();
             setProjectionMatrix(new Matrix4f().setOrtho(
                     0, destination.width, destination.height, 0, -1000, 1000));
             modelView.pushMatrix();
@@ -1138,11 +1150,11 @@ public final class RenderService implements AuiRenderService {
             stencilTest = previousStencil;
             if (modelViewPushed) modelView.popMatrix();
             if (previousScissor.enabled()) {
-                RenderSystem.enableScissorForRenderTypeDraws(
+                RenderService.CLIP.enable(
                         previousScissor.x(), previousScissor.y(),
                         previousScissor.width(), previousScissor.height());
             } else {
-                RenderSystem.disableScissorForRenderTypeDraws();
+                RenderService.CLIP.disable();
             }
             setProjectionMatrix(previousProjection);
             currentShader = previousShader;
@@ -1163,7 +1175,7 @@ public final class RenderService implements AuiRenderService {
 
     @Override
     public Object createDynamicTexture(String name, Object nativeImage, boolean linear) {
-        return new com.sighs.apricityui.render.SampledDynamicTexture(name, (NativeImage) nativeImage, linear);
+        return new SampledDynamicTexture(name, (NativeImage) nativeImage, linear);
     }
 
     // ------------------------------------------------------------------
@@ -1173,7 +1185,7 @@ public final class RenderService implements AuiRenderService {
     @Override
     public void uploadTextureRegion(Object texture, Object nativeImage, int x, int y,
                                     int width, int height, boolean linear) {
-        DynamicTexture dynamic = (DynamicTexture) texture;
+        SampledDynamicTexture dynamic = (SampledDynamicTexture) texture;
         GpuTexture gpuTexture = dynamic.getTexture();
         if (gpuTexture == null) return;
         NativeImage image = (NativeImage) nativeImage;
@@ -1181,7 +1193,7 @@ public final class RenderService implements AuiRenderService {
                 image.getWidth(), image.getHeight(), x, y, width, height)
                 || !com.sighs.apricityui.render.RenderCompatibility.regionFits(
                 gpuTexture.getWidth(0), gpuTexture.getHeight(0), x, y, width, height)) return;
-        if (dynamic instanceof com.sighs.apricityui.render.SampledDynamicTexture sampled) sampled.setLinear(linear);
+        dynamic.setLinear(linear);
         // The old row loop changed position before resetting the previous row's
         // limit. Independent slices remove that bug; NativeImage's buffer is valid.
         int bytes = Math.toIntExact((long) width * height * 4);
@@ -1199,7 +1211,7 @@ public final class RenderService implements AuiRenderService {
     @Override
     public boolean uploadTexturePixels(Object texture, ByteBuffer pixels, int byteOffset,
                                        int x, int y, int width, int height) {
-        GpuTexture gpuTexture = ((DynamicTexture) texture).getTexture();
+        GpuTexture gpuTexture = ((SampledDynamicTexture) texture).getTexture();
         if (gpuTexture == null || !com.sighs.apricityui.render.RenderCompatibility.regionFits(
                 gpuTexture.getWidth(0), gpuTexture.getHeight(0), x, y, width, height)) return false;
         ByteBuffer upload;
@@ -1215,19 +1227,19 @@ public final class RenderService implements AuiRenderService {
 
     @Override
     public Object createDynamicTexture(String name, int width, int height, boolean linear) {
-        return new com.sighs.apricityui.render.SampledDynamicTexture(name, width, height, linear);
+        return new SampledDynamicTexture(name, width, height, linear);
     }
 
     @Override
     public void drawScreenTexture(Object graphics, Object texture, Object location,
                                   int x, int y, int width, int height, float alpha) {
-        GpuTextureView view = ((DynamicTexture) texture).getTextureView();
-        GpuSampler sampler = ((DynamicTexture) texture).getSampler();
+        GpuTextureView view = ((SampledDynamicTexture) texture).textureView();
+        GpuSampler sampler = ((SampledDynamicTexture) texture).sampler();
         if (view == null || sampler == null) return;
         GuiGraphicsExtractor extractor = (GuiGraphicsExtractor) graphics;
         // CPU uploads have their first row at V=0 (unlike framebuffer textures).
         com.teamlifebind.clientui.AuiGraphics.submitElement(extractor, new net.minecraft.client.renderer.state.gui.BlitRenderState(
-                net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED,
+                net.minecraft.client.gui.GuiPipeline.TEXTURED,
                 net.minecraft.client.gui.render.TextureSetup.singleTexture(view, sampler),
                 new org.joml.Matrix3x2f(extractor.pose()), x, y, x + width, y + height,
                 0, 1, 0, 1, net.minecraft.util.ARGB.white(Math.max(0, Math.min(1, alpha))),
@@ -1236,17 +1248,25 @@ public final class RenderService implements AuiRenderService {
 
     @Override
     public void closeTexture(Object texture) {
-        ((DynamicTexture) texture).close();
+        ((SampledDynamicTexture) texture).close();
     }
 
     @Override
     public void registerTexture(Object texture, Object location) {
-        Minecraft.getInstance().getTextureManager().register((Identifier) location, (AbstractTexture) texture);
+        SampledDynamicTexture dynamic = (SampledDynamicTexture) texture;
+        Identifier id = (Identifier) location;
+        Minecraft.getInstance().getTextureManager().registerProvider(id,
+                new ExternalTextureProvider(dynamic, dynamic::dumpContents));
+        var previous = registeredTextures.put(id, dynamic);
+        if (previous != null && previous != dynamic) previous.close();
     }
 
     @Override
     public void releaseTexture(Object location) {
-        Minecraft.getInstance().getTextureManager().release((Identifier) location);
+        Identifier id = (Identifier) location;
+        Minecraft.getInstance().getTextureManager().release(id);
+        var texture = registeredTextures.remove(id);
+        if (texture != null) texture.close();
     }
 
     @Override
@@ -1270,6 +1290,7 @@ public final class RenderService implements AuiRenderService {
      * sampler at flush time. Only one batch is open at a time: {@code
      * TextureRenderQueue} flushes each batch before opening the next.
      */
+    private record Mesh(BufferBuilder builder, VertexFormat format) {}
     private record TextureBatch(BufferBuilder builder, RenderType renderType) {
     }
 

@@ -1,0 +1,25 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "group": "teamlifebind:books/leggings",
+  "show_notification": false,
+  "pattern": [
+    " A ",
+    "LBL",
+    " C "
+  ],
+  "key": {
+    "A": "minecraft:iron_chain",
+    "L": "minecraft:lapis_block",
+    "B": "minecraft:book",
+    "C": "minecraft:sugar"
+  },
+  "result": {
+    "id": "minecraft:enchanted_book",
+    "components": {
+      "minecraft:stored_enchantments": {
+        "teamlifebind:relay_runner": 1
+      }
+    }
+  }
+}

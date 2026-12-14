@@ -1,0 +1,1 @@
+execute if block ~ ~1 ~ minecraft:beetroots unless entity @s[gamemode=creative] if items entity @s weapon.offhand minecraft:beetroot_seeds run item modify entity @s weapon.offhand teamlifebind:consume_one

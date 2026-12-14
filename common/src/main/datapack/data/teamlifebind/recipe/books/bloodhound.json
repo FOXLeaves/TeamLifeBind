@@ -1,0 +1,25 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "group": "teamlifebind:books/wolf",
+  "show_notification": false,
+  "pattern": [
+    " A ",
+    "LBL",
+    " C "
+  ],
+  "key": {
+    "A": "minecraft:armadillo_scute",
+    "L": "minecraft:lapis_block",
+    "B": "minecraft:book",
+    "C": "minecraft:bone"
+  },
+  "result": {
+    "id": "minecraft:enchanted_book",
+    "components": {
+      "minecraft:stored_enchantments": {
+        "teamlifebind:bloodhound": 1
+      }
+    }
+  }
+}

@@ -1,0 +1,236 @@
+{
+  "type": "minecraft:notice",
+  "title": "附魔图鉴 · 马铠",
+  "external_title": "马铠  (6)",
+  "body": [
+    {
+      "type": "minecraft:plain_message",
+      "contents": {
+        "text": "",
+        "extra": [
+          "上格放 ",
+          {
+            "translate": "item.minecraft.golden_carrot",
+            "fallback": "金胡萝卜",
+            "color": "gold"
+          },
+          "，下格材料见各条。\n书居中，左右各一块青金石块，四角留空。\n同组只能选一种。用铁砧将书转移到装备。"
+        ]
+      },
+      "width": 246
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:ice"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.frost_ferry",
+              "fallback": "霜渡",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " II",
+              "color": "aqua"
+            },
+            "\n下格放 ",
+            {
+              "translate": "block.minecraft.ice",
+              "fallback": "冰",
+              "color": "gold"
+            },
+            "\n骑马从岸上靠近水面时，周围裸露的水源结成霜冰。I、II 级半径分别为 2 和 3 格。可用于皮革、铜、铁、金、钻石和下界合金马铠，霜冰遵循原版融化规则。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:sugar"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.wind_mane",
+              "fallback": "风鬃",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " II",
+              "color": "aqua"
+            },
+            {
+              "text": "  [马步]",
+              "color": "light_purple"
+            },
+            "\n下格放 ",
+            {
+              "translate": "item.minecraft.sugar",
+              "fallback": "糖",
+              "color": "gold"
+            },
+            "\n马的移动速度提高 10%／20%。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:rabbit_foot"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.leaping_mane",
+              "fallback": "越涧",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " II",
+              "color": "aqua"
+            },
+            {
+              "text": "  [马步]",
+              "color": "light_purple"
+            },
+            "\n下格放 ",
+            {
+              "translate": "item.minecraft.rabbit_foot",
+              "fallback": "兔子脚",
+              "color": "gold"
+            },
+            "\n马的跳跃力度提高 10%／20%，安全落差增加 2 格。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:andesite"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.crag_walker",
+              "fallback": "攀崖",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " I",
+              "color": "aqua"
+            },
+            {
+              "text": "  [马步]",
+              "color": "light_purple"
+            },
+            "\n下格放 ",
+            {
+              "translate": "block.minecraft.andesite",
+              "fallback": "安山岩",
+              "color": "gold"
+            },
+            "\n马的跨步高度增加 1 格，可以走上两格高的台地。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:iron_ingot"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.cavalier",
+              "fallback": "骑卫",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " I",
+              "color": "aqua"
+            },
+            {
+              "text": "  [鞍术]",
+              "color": "light_purple"
+            },
+            "\n下格放 ",
+            {
+              "translate": "item.minecraft.iron_ingot",
+              "fallback": "铁锭",
+              "color": "gold"
+            },
+            "\n马有玩家骑乘时，每秒为骑手刷新 2 秒抗性提升 I。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:magma_cream"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.fire_mane",
+              "fallback": "火鬃",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " I",
+              "color": "aqua"
+            },
+            {
+              "text": "  [鞍术]",
+              "color": "light_purple"
+            },
+            "\n下格放 ",
+            {
+              "translate": "item.minecraft.magma_cream",
+              "fallback": "岩浆膏",
+              "color": "gold"
+            },
+            "\n在下界骑马，每秒给马和骑手刷新 3 秒抗火。"
+          ]
+        },
+        "width": 246
+      }
+    }
+  ],
+  "action": {
+    "label": "返回装备目录",
+    "action": {
+      "type": "minecraft:show_dialog",
+      "dialog": "teamlifebind:field_guide"
+    }
+  }
+}

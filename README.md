@@ -2,10 +2,16 @@
 
 # TeamLifeBind
 
+**Minecraft 26.4** · [安装与升级](docs/install-0.7.0.md) · [旧版魔法存档导入与恢复](docs/magic-profiles.md) · [界面预览和操作](docs/archive-ui.md)
+
 TeamLifeBind 提供默认的 SUR 合作生存、PVE 十关挑战、RG 肉鸽远征和保留原玩法的 PVP 团队对抗，核心规则是“队友共享生死，一人死亡，全队连坐”。
 TeamLifeBind offers default SUR cooperative survival, a ten-stage PVE challenge, RG roguelike expeditions and the original PVP competition, built around shared lives.
 
-本批更新三模组 **HTML/CSS 界面与魔法操作**：新增 **F8 HUD 编辑器**，各组件可分别拖动、缩放和保存；九格快捷栏固定位置，魔力与三槽冷却在学习后常驻。施法不再需要手持魔典，选择页加入实时 3D 法球；修复聊天光标、F3＋F4 和配方布局，赛制按所选模式显示设置，通知排队并避让状态栏，开局倒计时使用专用 UI。保留透明底、圆角及原有流体动效。详见[界面操作说明](docs/archive-ui.md)。显示版本 **0.1.2**，使用 **Java 26**。
+PVE 第 5 关的破城巨兽会预告冲撞路线，引它撞上雕纹石柱可获得三秒反击时间。团灭后可在聊天栏查看起因和本次重生结果。RG 管理员可从结算选择「再战本次远征」，也可从大厅输入远征编号。附魔图鉴首页新增双人控场、修路赶路和开荒种田搭配。
+
+The fifth PVE boss telegraphs a charge and is stunned for three seconds on hitting a chiseled stone pillar. Team wipes report the cause and respawn outcome in chat. RG hosts can replay routes by expedition code. The enchantment field guide now includes three playable equipment combinations.
+
+在 Fabric、Forge 和 NeoForge 的 **HTML/CSS 界面**中，按 **F8** 可打开 HUD 编辑器，分别拖动、缩放和保存各组件。九格快捷栏位置固定，学习法术后会常驻显示魔力和三个法术槽的冷却。玩家可空手施法，在选择页预览实时 3D 法球。此前的界面更新也修复了聊天光标、F3＋F4 和配方布局，加入了按模式显示的赛制设置、避让状态栏的通知队列和开局倒计时，并保留透明底、圆角和流体动效。[界面操作说明](docs/archive-ui.md)
 
 此前的[恢复与奖励特效](docs/restoration-vfx.md)、[八类武器／补给／首领效果](docs/combat-vfx.md)、[成长与远征效果](docs/journey-vfx.md)、[20 类魔法攻击结构](docs/magic-delivery-vfx.md)和[14 学派刻纹](docs/vfx-plus.md)继续保留，世界着色器事件共 **24 类**。
 
@@ -19,6 +25,12 @@ This repository ships synchronized implementations for `server (Bukkit/Spigot/Pa
 The displayed plugin/mod version is **0.1.2**. **0.7.0** identifies this content build in filenames and documentation.
 
 ## 特性速览 / Feature Highlights
+
+- 遇到一群敌人时，可先用潮系铺湿，再接雷系打连锁，或接炎系释放三格蒸幕，让可见敌人失明、减速两秒。枪械也能用回声符芯对同一目标连中三发，将第三发的一部分伤害弹向附近敌人。
+
+- 影系命中发光目标会触发「蚀光」并消耗发光，本击增伤 25%。辉系、灵系、光灵箭、星印剑或模组枪械的彗尾符芯都能起手。完成超位仪式后，施法者可在聊天栏查看整次施法击中的目标数、实际扣血和破盾量。
+- 原版 Java 26.4 生存可取得 200 种自定义附魔，覆盖 25 类装备。打开「快捷操作 → 附魔图鉴」查看组合、互斥和指定附魔书的工作台配方。可用悬矢弩接斩空剑，用条播锄播种，用云渡挽具载队友空降。三模组已内置，纯原版和 Paper 可安装独立数据包。[全部附魔、配方与安装方法](docs/survival-enchantments.md)
+- Shadow spells consume Glowing for a 25% Eclipse bonus. Completed super-tier rituals report total health and absorption lost. The vanilla Java 26.4 data pack adds 200 survival enchantments across 25 equipment categories. Obtain a lapis block to unlock the level I book recipes. The Chinese field guide is available under Quick Actions. The three mods and the companion resource pack include English enchantment names.
 
 - 三模组的大厅、赛制、开发物品、魔法目录、RG 路线及远征面板使用 **AUI HTML/CSS**，保留分类分页、键盘选择、完整详情与响应式布局。搜索已移除。见[AUI 菜单指南](docs/aui-web-ui.md)及[界面说明](docs/archive-ui.md)。
   Six menu types share embedded **AUI HTML/CSS** across Fabric, Forge and NeoForge, with categories, pagination, keyboard navigation, item details and responsive layouts. Search has been removed. See the [interface guide](docs/archive-ui.md).
@@ -40,7 +52,7 @@ The displayed plugin/mod version is **0.1.2**. **0.7.0** identifies this content
 - 2026-10-18 修复三端魔法不可见，补入 14 学派主体几何、领域脉冲和多目标附加效果修复；各端生产渲染器已检查 300/300 法术像素输出。显示编号仍为 0.1.2，详情见[本轮修复](docs/magic-fixes-2026-10-18.md)。
 - 2026-10-20 修复随身魔法移动拖尾：吟唱、环绕和护盾按玩家渲染位置逐帧跟随，引导仅起点跟随眼位，固定落点效果保持世界坐标。见[跟随修复](docs/magic-follow-fix.md)。
 - 2026-10-20 补齐三模组开发测试前的正常魔力保存、重新登录时的残留测试恢复，以及 `/tlb magic teststop` 指令。四端魔力苹果成长仅本局有效，同局重连保留，结束／重开对局或重载记录后上限回到 100；旧探索成长同步清除。单人／本地开房替换自己客户端的模组即可应用本地服务端修复，见[恢复说明](docs/mana-test-reset-fix.md)。
-- 四端新增自然生成的**边境要塞、星辉高塔、远行补给仓**，每座分散放置六个物资点，包含基础、军需、奥术与宝藏物资。使用普通自然箱魔法书概率，建筑物资不含枪械；仅主世界类世界的新区块生成，避开大厅、水域、陡坡及已有建筑。见[建筑预览与更新说明](docs/landmarks-and-paper-update.md)。
+- 四端新增自然生成的**边境要塞、星辉高塔、远行补给仓**，每座分散放置六个物资点，包含基础、军需、奥术与宝藏物资。使用普通自然箱魔法书概率，建筑物资不含枪械；模组仅在比赛主世界的新区块生成，Paper 在大厅之外的主世界类世界生成。水域、陡坡及已有建筑会被避开。见[建筑预览与更新说明](docs/landmarks-and-paper-update.md)。
   All four platforms add naturally generated fortresses, towers and supply depots, each with six loot points. New overworld chunks use natural-chest spell rarity and gun-free supplies; lobby worlds and unsuitable terrain are excluded.
 
 - `/tlb dev` 主目录在 Paper 提供 **12 类**基础测试物品，三个模组提供 **19 类**（额外七把枪）。四端魔法入口均先选 16 分类，再选具体物品和详情；可单件领取，背包满时拒绝魔法发放且不掉落。法术可装入临时测试槽 1–3，给予 300 魔力并清临时冷却；结束、退出、撤权或开局恢复原记录。领取持续检查权限。见[开发者物品目录](docs/dev-item-menu.md)。
@@ -72,18 +84,12 @@ The displayed plugin/mod version is **0.1.2**. **0.7.0** identifies this content
 
 ## 对局流程 / Match Flow
 
-1. 玩家进入大厅并使用大厅菜单或 `/tlb ready` 准备。  
-   Players enter the lobby and ready up through the lobby menu or `/tlb ready`.
-2. 所有人准备完成后，系统开始开局倒计时。  
-   Once everyone is ready, the start countdown begins.
-3. 倒计时结束后，SUR 恢复持久生存进度，PVE／PVP 进入比赛区域。
-   SUR restores persistent survival progress; PVE/PVP enter the match area when the countdown finishes.
-4. PVE／PVP 先进入 `10` 秒观察阶段，方便确认地形和周边环境；SUR 直接开放探索。
-   PVE/PVP begin with a `10` second observation phase; SUR opens directly for exploration.
-5. 观察阶段结束后，PVE／PVP 正式开放移动与战斗。
-   PVE/PVP enable movement and combat after observation ends.
-6. SUR 持续探索并保存生存进度；PVE 完成十关挑战；PVP 按屠龙、贡献或限命规则结算。
-   SUR preserves survival progress, PVE requires ten cleared stages, and PVP uses dragon, contribution or limited-lives victory.
+- **SUR 合作生存**默认在首位玩家登录时自动开始。后来加入的玩家直接加入合作队，世界和生存进度持续保存。  
+  Default SUR starts when the first player joins. Later arrivals join the cooperative team in the persistent survival world.
+- **切换玩法**时，管理员先用 `/tlb stop` 结束当前会话，再用 `/tlb mode pve|rg|pvp` 选模式。大厅可用 `/tlb ready` 准备，或由管理员用 `/tlb start` 开局。  
+  To switch, stop the current session, select PVE, RG or PVP, then ready up in the lobby or have the host start the round.
+- **PVE** 要完成十关。**RG** 在每层战斗前由队伍投票选路线和遗物，完成十层通关。**PVP** 按选定的屠龙、贡献或限命规则结算。  
+  Clear ten waves in PVE, vote on a route and relic before each of ten RG floors, or compete under the chosen PVP victory rules.
 
 ## 平台与目录 / Platforms and Layout
 
@@ -109,8 +115,8 @@ The displayed plugin/mod version is **0.1.2**. **0.7.0** identifies this content
   Paper creates a fresh match world for each round and cleans it up after the game ends.
 - Paper 目前还额外提供服务端资源包分发、每玩家语言覆盖、`/tlb zd` 组队模式、以及特殊对局投票流程。  
   Paper currently also provides server-side resource-pack delivery, per-player language overrides, `/tlb zd` team-mode grouping, and special-match voting flow.
-- Fabric / Forge / NeoForge 使用固定维度组来承载大厅和战斗。  
-  Fabric / Forge / NeoForge use fixed dimensions for lobby and battle flow.
+- Fabric / Forge / NeoForge 为每局 PVE、RG 和 PVP 创建新的比赛场地，SUR 使用存档的持久生存维度。  
+  Fabric, Forge and NeoForge create fresh arenas for each PVE, RG and PVP round. SUR uses the save's persistent survival dimensions.
 - 模组端当前使用的关键维度为：  
   The main mod-side dimensions currently used are:
   - `teamlifebind:lobby_overworld`
@@ -129,6 +135,8 @@ The server module is primarily configured through [`server/src/main/resources/co
 - `/tlb help`
 - `/tlb rules`
 - `/tlb menu`
+- `/tlb rg` — 远征中投票或查看遗物 / Vote or inspect the current RG expedition
+- `/tlb rg replay <编号|random>` — 管理员为下一局选择远征路线 / Set or reset the next RG route code
 - `/tlb dev` — 管理员完整测试物品目录 / Admin test item catalog
 - `/tlb dev magic` — 按分类选择魔法物品，再单件领取或临时测试 / Choose a magic item, then claim one or test a spell
 - `/tlb dev magic <1–7>` — 兼容七页平铺浏览，点击进入详情 / Optional flat pages opening item details
@@ -258,14 +266,15 @@ The mod loaders save their common settings to `settings.properties`, including:
 
 ## 构建 / Build
 
-当前四端统一使用 Minecraft **26.3**，显示版本 **0.1.2**、内部构建编号 **0.7.0**。构建与游戏运行使用 **Java 26**；平台类生成 Java 26 字节码，`common` 使用 JDK 26 编译并保留 Java 21 目标字节码。Gradle Wrapper 为 **9.8.1**，Java 版本和平台依赖集中在 [`gradle.properties`](gradle.properties)。NeoForge 固定为 **26.3.0.71-beta**，Paper 运行验证目标为 26.3 稳定通道 **build 175**；游戏与加载器依赖沿用原组合。Java 26 本轮检查见 [迁移验证](docs/java26-validation.md)，此前依赖选择见 [升级依据](docs/upgrade-research.md)。
-All four platforms target Minecraft **26.3**, displayed version **0.1.2**, content build **0.7.0**, using **Java 26** for builds and runtime. Platform classes target Java 26; `common` is compiled with JDK 26 and keeps Java 21 bytecode. Java settings and platform dependencies are centralized in [`gradle.properties`](gradle.properties). Gradle **9.8.1**, NeoForge **26.3.0.71-beta**, and Paper 26.3 stable **build 175** remain unchanged. See [Java 26 validation](docs/java26-validation.md).
+四端当前面向 Minecraft **26.4**。构建和运行请用 **Java 26**。显示版本 **0.1.2**，内部构建编号 **0.7.0**。平台模块使用 Java 26 字节码，`common` 保持 Java 21 字节码。Gradle Wrapper 为 9.8.1。具体依赖见 [gradle.properties](gradle.properties)，安装和升级步骤见 [安装指南](docs/install-0.7.0.md)。
+
+All four platforms target Minecraft **26.4** and require **Java 26**. The displayed version remains **0.1.2** and the build number is **0.7.0**. See [installation](docs/install-0.7.0.md) for loader versions.
 
 服务端 API 由官方 Maven 下载，编译不再依赖 `.tools` 内的本机 JAR；请将 `JAVA_HOME` 和 IDE 的 Gradle JVM 指向 JDK 26，客户端启动器也选择 Java 26。Gradle 开发运行任务使用工具链启动器；三种模组元数据都声明最低 Java 26。
 The server API is resolved from official Maven; building no longer requires a local API JAR. Set `JAVA_HOME` and the IDE Gradle JVM to JDK 26, and select Java 26 in client launchers. Development tasks use the toolchain launcher, and all three mod loaders receive a Java 26 minimum requirement.
 
-Forge 26.3-66.0.10 的 Java 26 服务端与客户端还需 JVM 参数 `--add-exports=jdk.naming.dns/com.sun.jndi.dns=java.naming`；项目内 Forge 开发启动已包含，玩家启动器及正式服务端按 [安装说明](docs/install-0.7.0.md) 添加。
-Forge 26.3-66.0.10 on Java 26 also needs `--add-exports=jdk.naming.dns/com.sun.jndi.dns=java.naming`. Forge development tasks include it; add it to production servers and client launchers as described in [installation](docs/install-0.7.0.md).
+Forge 26.4-67.0.4 的 Java 26 服务端与客户端还需 JVM 参数 `--add-exports=jdk.naming.dns/com.sun.jndi.dns=java.naming`；项目内 Forge 开发启动已包含，玩家启动器及正式服务端按 [安装说明](docs/install-0.7.0.md) 添加。
+Forge 26.4-67.0.4 on Java 26 also needs `--add-exports=jdk.naming.dns/com.sun.jndi.dns=java.naming`. Forge development tasks include it; add it to production servers and client launchers as described in [installation](docs/install-0.7.0.md).
 
 构建全部模块 / Build all modules:
 
@@ -273,7 +282,7 @@ Forge 26.3-66.0.10 on Java 26 also needs `--add-exports=jdk.naming.dns/com.sun.j
 ./gradlew build
 ```
 
-构建完整分发包（四端 JAR、服务端资源包、更新说明）：`./gradlew bundleRelease`，输出位于 `build/distributions/`。
+运行 `./gradlew bundleRelease` 可在 `build/distributions/` 生成四端 JAR、原版附魔数据包、服务端资源包及更新说明。
 Build the complete release bundle with `./gradlew bundleRelease`; output is in `build/distributions/`.
 
 `0.7.0` 安装步骤见 [安装说明](docs/install-0.7.0.md)，玩法配置见 [玩法说明](docs/gameplay-update-0.7.0.md)。当前 Java 26 构建与运行记录见 [迁移验证](docs/java26-validation.md)；迁移前的 Java 25 玩法测试保留在 [玩法验证](docs/gameplay-validation-0.7.0.md)，0.2.0、0.3.0、0.4.0 验证作为历史保留。
@@ -301,11 +310,11 @@ python scripts/verify-resources.py
 根项目已经提供了便捷任务。  
 The root project already provides convenience tasks.
 
-启动本地测试服：默认查找 `.tools/spigot-26.3.jar`，也可指定对应版本的 Bukkit/Spigot/Paper JAR。
+启动本地测试服：默认查找 `.tools/spigot-26.4.jar`，也可指定对应版本的 Bukkit/Spigot/Paper JAR。
 Start a local test server with a matching Bukkit/Spigot/Paper JAR:
 
 ```bash
-./gradlew runServer -Pserver_jar=/absolute/path/to/server-26.3.jar
+./gradlew runServer -Pserver_jar=/absolute/path/to/server-26.4.jar
 ```
 
 启动各平台客户端 / Start platform clients:
@@ -332,8 +341,8 @@ Start a local test server with a matching Bukkit/Spigot/Paper JAR:
   `run*Client` now starts the client normally and no longer auto-connects to a local server.
 - 各平台开发运行目录分别位于 `run/server`、`run/fabric-client`、`run/fabric-server`、`run/forge-client`、`run/forge-server`、`run/neoforge-client`、`run/neoforge-server`。
 Development run directories live under `run/server`, `run/fabric-client`, `run/fabric-server`, `run/forge-client`, `run/forge-server`, `run/neoforge-client`, and `run/neoforge-server`.
-- 可用 `-Pdev_run_root=.tools/smoke-26.3` 另建测试运行目录。`chunk-preloading` 配置限制同步加载、每 tick 异步提交和未完成请求数。
-  Use `-Pdev_run_root=.tools/smoke-26.3` for a separate test environment. `chunk-preloading` bounds synchronous loads, asynchronous submissions and unfinished requests.
+- 可用 `-Pdev_run_root=.tools/smoke-26.4` 另建测试运行目录。`chunk-preloading` 配置限制同步加载、每 tick 异步提交和未完成请求数。
+  Use `-Pdev_run_root=.tools/smoke-26.4` for a separate test environment. `chunk-preloading` bounds synchronous loads, asynchronous submissions and unfinished requests.
 
 ## 开发说明 / Development Notes
 

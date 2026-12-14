@@ -10,8 +10,8 @@ import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import com.mojang.renderpearl.api.pipeline.BindGroupLayout;
 import com.mojang.renderpearl.api.pipeline.ColorTargetState;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
-import com.mojang.renderpearl.api.pipeline.ShaderSource;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.blaze3d.pipeline.ShaderSource;
 import com.mojang.renderpearl.api.pipeline.ShaderType;
 import com.mojang.renderpearl.api.pipeline.UniformType;
 import com.mojang.renderpearl.api.textures.FilterMode;
@@ -20,6 +20,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.Optional;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.RenderPassLayouts;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.ResourceManager;
 import org.lwjgl.system.MemoryStack;
@@ -101,8 +102,8 @@ public final class AuiInkEffect implements AutoCloseable {
             values.putFloat(rect.left()).putFloat(rect.top()).putFloat(rect.right()).putFloat(rect.bottom());
             values.putFloat(frame.axis()).putFloat(frame.direction()).putFloat(frame.mode().ordinal()).putFloat(historyValid ? 1 : 0).flip();
             var uniform = encoder.transientMemory().uploadGpu(values, 256, GpuBuffer.USAGE_UNIFORM);
-            try (var pass = encoder.createRenderPass(() -> "TLB transparent liquid UI transition", output.getColorTextureView(), Optional.empty())) {
-                pass.setPipeline(cache.get(pipeline));
+            try (var pass = encoder.createRenderPass(() -> "TLB transparent liquid UI transition", RenderPassLayouts.COLOR_ONLY, output.getColorTextureView(), Optional.empty())) {
+                pass.setPipeline(cache.get(pipeline, pass.activeSubpass()));
                 pass.setUniform("InkFrame", uniform);
                 var sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
                 pass.setUniform("PresentUi", source.getColorTextureView(), sampler);
@@ -126,15 +127,15 @@ public final class AuiInkEffect implements AutoCloseable {
             history.resize(width, height); output.resize(width, height); historyValid = outputWasVisible = false;
         }
         if (cache != null) return;
-        cache = new PipelineCache(RenderSystem.getDevice(), new ResourceShaders(Minecraft.getInstance().getResourceManager()));
+        cache = new PipelineCache(RenderSystem.getPipelineBuilder(), new ResourceShaders(Minecraft.getInstance().getResourceManager()));
         pipeline = RenderPipeline.builder().withLocation(id("pipeline/menu_ink"))
             .withVertexShader(id("core/menu_ink")).withFragmentShader(id("core/menu_ink"))
             .withBindGroupLayout(BindGroupLayout.builder().withUniform("InkFrame", UniformType.UNIFORM_BUFFER)
                 .withUniform("PresentUi", UniformType.COMBINED_IMAGE_SAMPLER)
                 .withUniform("PreviousUi", UniformType.COMBINED_IMAGE_SAMPLER).build())
             .withVertexBinding(0, DefaultVertexFormat.POSITION).withPrimitiveTopology(PrimitiveTopology.TRIANGLES).withCull(false)
-            .withColorTargetState(new ColorTargetState(Optional.empty(), GpuFormat.RGBA8_UNORM, ColorTargetState.WRITE_ALL)).build();
-        if (cache.get(pipeline) == null) throw new IllegalStateException("TLB liquid UI shader did not compile");
+            .withColorTargetState(new ColorTargetState(Optional.empty(), ColorTargetState.WRITE_ALL)).build();
+        if (cache.get(pipeline, RenderPassLayouts.COLOR_ONLY.subpass(0)) == null) throw new IllegalStateException("TLB liquid UI shader did not compile");
         try (var stack = MemoryStack.stackPush()) {
             var vertices = stack.malloc(36);
             vertices.putFloat(-1).putFloat(-1).putFloat(0).putFloat(3).putFloat(-1).putFloat(0)
@@ -158,7 +159,7 @@ public final class AuiInkEffect implements AutoCloseable {
     }
     private record ResourceShaders(ResourceManager resources) implements ShaderSource {
         @Override public String getShader(Identifier location, ShaderType type) {
-            try (var reader = resources.openAsReader(type.idConverter().idToFile(location))) {
+            try (var reader = resources.openAsReader(new net.minecraft.resources.FileToIdConverter("shaders", type.getExtension()).idToFile(location))) {
                 StringBuilder text = new StringBuilder(); char[] data = new char[4096];
                 for (int n; (n = reader.read(data)) >= 0;) text.append(data, 0, n);
                 return text.toString();

@@ -19,7 +19,7 @@ public abstract class ArchiveProgressMixin {
     @Shadow private boolean stop;
     @Shadow @Final private boolean clearScreenAfterStop;
     @Inject(method="extractRenderState",at=@At("HEAD"),cancellable=true)
-    private void tlb$progress(GuiGraphicsExtractor g,int x,int y,float dt,CallbackInfo ci) {
+    private void tlb$progress(GuiGraphicsExtractor g, CallbackInfo ci) {
         if(!ArchiveTheme.enabled())return;
         if(stop && clearScreenAfterStop)Minecraft.getInstance().gui.setScreen(null);
         else ArchiveLoading.draw(g,progress/100F,0,header==null?"TEAM LIFE BIND":header.getString(),stage==null?"":stage.getString(),Minecraft.getInstance().level==null);

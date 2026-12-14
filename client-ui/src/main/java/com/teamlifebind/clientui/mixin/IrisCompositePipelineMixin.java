@@ -1,7 +1,7 @@
 package com.teamlifebind.clientui.mixin;
 
 import com.mojang.renderpearl.api.pipeline.BindGroupLayout;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.renderpearl.api.pipeline.DepthStencilState;
 import net.minecraft.client.renderer.BindGroupLayouts;
 import net.minecraft.resources.Identifier;
@@ -19,7 +19,7 @@ abstract class IrisCompositePipelineMixin {
         try{return String.valueOf(Class.forName("net.irisshaders.iris.Iris").getMethod("getVersion").invoke(null)).matches("1\\.11\\.7(?:\\+.*)?");}
         catch(ReflectiveOperationException|LinkageError ignored){return false;}
     }
-    @Redirect(method="<clinit>",at=@At(value="INVOKE",target="Lcom/mojang/renderpearl/api/pipeline/RenderPipeline$Builder;withFragmentShader(Ljava/lang/String;)Lcom/mojang/renderpearl/api/pipeline/RenderPipeline$Builder;"),require=0)
+    @Redirect(method="<clinit>",at=@At(value="INVOKE",target="Lcom/mojang/blaze3d/pipeline/RenderPipeline$Builder;withFragmentShader(Ljava/lang/String;)Lcom/mojang/blaze3d/pipeline/RenderPipeline$Builder;"),require=0)
     private static RenderPipeline.Builder tlb$uniformlessShell(RenderPipeline.Builder builder,String shader){
         if(tlb$legacyIris()&&shader.equals("core/blit_screen")){
             org.slf4j.LoggerFactory.getLogger("TeamLifeBind/RenderCompat").info("Iris 1.11.7 composite pipeline compatibility enabled");
@@ -27,11 +27,11 @@ abstract class IrisCompositePipelineMixin {
         }
         return builder.withFragmentShader(shader);
     }
-    @Redirect(method="<clinit>",at=@At(value="INVOKE",target="Lcom/mojang/renderpearl/api/pipeline/RenderPipeline$Builder;withBindGroupLayout(Lcom/mojang/renderpearl/api/pipeline/BindGroupLayout;)Lcom/mojang/renderpearl/api/pipeline/RenderPipeline$Builder;"),require=0)
+    @Redirect(method="<clinit>",at=@At(value="INVOKE",target="Lcom/mojang/blaze3d/pipeline/RenderPipeline$Builder;withBindGroupLayout(Lcom/mojang/renderpearl/api/pipeline/BindGroupLayout;)Lcom/mojang/blaze3d/pipeline/RenderPipeline$Builder;"),require=0)
     private static RenderPipeline.Builder tlb$actualCompositeBindings(RenderPipeline.Builder builder,BindGroupLayout layout){
         return tlb$legacyIris()&&layout==BindGroupLayouts.IN_SAMPLER?builder:builder.withBindGroupLayout(layout);
     }
-    @Redirect(method="<clinit>",at=@At(value="INVOKE",target="Lcom/mojang/renderpearl/api/pipeline/RenderPipeline$Builder;withDepthStencilState(Lcom/mojang/renderpearl/api/pipeline/DepthStencilState;)Lcom/mojang/renderpearl/api/pipeline/RenderPipeline$Builder;"),require=0)
+    @Redirect(method="<clinit>",at=@At(value="INVOKE",target="Lcom/mojang/blaze3d/pipeline/RenderPipeline$Builder;withDepthStencilState(Lcom/mojang/renderpearl/api/pipeline/DepthStencilState;)Lcom/mojang/blaze3d/pipeline/RenderPipeline$Builder;"),require=0)
     private static RenderPipeline.Builder tlb$colorOnlyComposite(RenderPipeline.Builder builder,DepthStencilState state){
         return tlb$legacyIris()?builder:builder.withDepthStencilState(state);
     }

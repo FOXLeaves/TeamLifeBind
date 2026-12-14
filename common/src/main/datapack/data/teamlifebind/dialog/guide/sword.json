@@ -1,0 +1,477 @@
+{
+  "type": "minecraft:notice",
+  "title": "附魔图鉴 · 剑",
+  "external_title": "剑  (13)",
+  "body": [
+    {
+      "type": "minecraft:plain_message",
+      "contents": {
+        "text": "",
+        "extra": [
+          "上格放 ",
+          {
+            "translate": "item.minecraft.iron_ingot",
+            "fallback": "铁锭",
+            "color": "gold"
+          },
+          "，下格材料见各条。\n书居中，左右各一块青金石块，四角留空。\n同组只能选一种。装备也可直接上附魔台。"
+        ]
+      },
+      "width": 246
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:glowstone_dust"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.starbrand",
+              "fallback": "星印",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " III",
+              "color": "aqua"
+            },
+            "\n下格放 ",
+            {
+              "translate": "item.minecraft.glowstone_dust",
+              "fallback": "荧石粉",
+              "color": "gold"
+            },
+            "\n直接击中目标后使其发光，三个等级依次持续 3、5、7 秒。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:spider_eye"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.adder_fang",
+              "fallback": "蛇牙",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " II",
+              "color": "aqua"
+            },
+            {
+              "text": "  [剑印]",
+              "color": "light_purple"
+            },
+            "\n下格放 ",
+            {
+              "translate": "item.minecraft.spider_eye",
+              "fallback": "蜘蛛眼",
+              "color": "gold"
+            },
+            "\n近战命中施加 2／4 秒中毒 I。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:wither_rose"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.ashen_scar",
+              "fallback": "烬痕",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " II",
+              "color": "aqua"
+            },
+            {
+              "text": "  [剑印]",
+              "color": "light_purple"
+            },
+            "\n下格放 ",
+            {
+              "translate": "block.minecraft.wither_rose",
+              "fallback": "凋灵玫瑰",
+              "color": "gold"
+            },
+            "\n近战命中燃烧的目标，施加 2／4 秒凋零 I。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:fermented_spider_eye"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.hushed_blade",
+              "fallback": "伏刃",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " II",
+              "color": "aqua"
+            },
+            {
+              "text": "  [剑印]",
+              "color": "light_purple"
+            },
+            "\n下格放 ",
+            {
+              "translate": "item.minecraft.fermented_spider_eye",
+              "fallback": "发酵蛛眼",
+              "color": "gold"
+            },
+            "\n潜行近战命中，让目标虚弱 I 持续 3／6 秒。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:wind_charge"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.wind_requiem",
+              "fallback": "风葬",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " I",
+              "color": "aqua"
+            },
+            {
+              "text": "  [剑印]",
+              "color": "light_purple"
+            },
+            "\n下格放 ",
+            {
+              "translate": "item.minecraft.wind_charge",
+              "fallback": "风弹",
+              "color": "gold"
+            },
+            "\n近战为目标施加 10 秒蓄风。效果期间目标死亡会迸发一阵风。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:poisonous_potato"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.venom_twist",
+              "fallback": "绞毒",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " II",
+              "color": "aqua"
+            },
+            {
+              "text": "  [剑势]",
+              "color": "light_purple"
+            },
+            "\n下格放 ",
+            {
+              "translate": "item.minecraft.poisonous_potato",
+              "fallback": "毒马铃薯",
+              "color": "gold"
+            },
+            "\n近战击中已中毒的目标，基础伤害增加 1／2 点。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:iron_nugget"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.seam_cut",
+              "fallback": "拆甲",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " II",
+              "color": "aqua"
+            },
+            {
+              "text": "  [剑势]",
+              "color": "light_purple"
+            },
+            "\n下格放 ",
+            {
+              "translate": "item.minecraft.iron_nugget",
+              "fallback": "铁粒",
+              "color": "gold"
+            },
+            "\n近战击中虚弱的目标，削减其护甲减伤率 10／20 个百分点。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:shulker_shell"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.sky_reaper",
+              "fallback": "斩空",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " II",
+              "color": "aqua"
+            },
+            {
+              "text": "  [剑势]",
+              "color": "light_purple"
+            },
+            "\n下格放 ",
+            {
+              "translate": "item.minecraft.shulker_shell",
+              "fallback": "潜影壳",
+              "color": "gold"
+            },
+            "\n近战击中正在飘浮的目标，基础伤害增加 2／4 点。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:glistering_melon_slice"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.star_feast",
+              "fallback": "饮星",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " II",
+              "color": "aqua"
+            },
+            {
+              "text": "  [剑势]",
+              "color": "light_purple"
+            },
+            "\n下格放 ",
+            {
+              "translate": "item.minecraft.glistering_melon_slice",
+              "fallback": "闪烁的西瓜片",
+              "color": "gold"
+            },
+            "\n近战命中发光的目标，自己获得 3／5 秒生命恢复 I。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:rabbit_foot"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.duelist",
+              "fallback": "游刃",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " II",
+              "color": "aqua"
+            },
+            {
+              "text": "  [剑格]",
+              "color": "light_purple"
+            },
+            "\n下格放 ",
+            {
+              "translate": "item.minecraft.rabbit_foot",
+              "fallback": "兔子脚",
+              "color": "gold"
+            },
+            "\n主手持剑时攻击速度提高 8%／16%。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:bamboo"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.long_guard",
+              "fallback": "长锋",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " II",
+              "color": "aqua"
+            },
+            {
+              "text": "  [剑格]",
+              "color": "light_purple"
+            },
+            "\n下格放 ",
+            {
+              "translate": "block.minecraft.bamboo",
+              "fallback": "竹子",
+              "color": "gold"
+            },
+            "\n主手持剑时实体交互距离增加 0.25／0.5 格，攻击速度降低 10%。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:oak_planks"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.paired_guard",
+              "fallback": "盾剑",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " II",
+              "color": "aqua"
+            },
+            {
+              "text": "  [剑格]",
+              "color": "light_purple"
+            },
+            "\n下格放 ",
+            {
+              "translate": "block.minecraft.oak_planks",
+              "fallback": "橡木木板",
+              "color": "gold"
+            },
+            "\n主手持剑且副手持盾时，受到直接攻击获得 2／4 点保护。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:bone"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.grave_lore",
+              "fallback": "渡魂",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " II",
+              "color": "aqua"
+            },
+            "\n下格放 ",
+            {
+              "translate": "item.minecraft.bone",
+              "fallback": "骨头",
+              "color": "gold"
+            },
+            "\n主手持剑击杀亡灵，掉落经验乘以 1.5／2。"
+          ]
+        },
+        "width": 246
+      }
+    }
+  ],
+  "action": {
+    "label": "返回装备目录",
+    "action": {
+      "type": "minecraft:show_dialog",
+      "dialog": "teamlifebind:field_guide"
+    }
+  }
+}

@@ -1,0 +1,360 @@
+{
+  "type": "minecraft:notice",
+  "title": "附魔图鉴 · 镐",
+  "external_title": "镐  (10)",
+  "body": [
+    {
+      "type": "minecraft:plain_message",
+      "contents": {
+        "text": "",
+        "extra": [
+          "上格放 ",
+          {
+            "translate": "item.minecraft.raw_iron",
+            "fallback": "粗铁",
+            "color": "gold"
+          },
+          "，下格材料见各条。\n书居中，左右各一块青金石块，四角留空。\n同组只能选一种。装备也可直接上附魔台。"
+        ]
+      },
+      "width": 246
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:copper_ingot"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.prospectors_reach",
+              "fallback": "探脉",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " III",
+              "color": "aqua"
+            },
+            "\n下格放 ",
+            {
+              "translate": "item.minecraft.copper_ingot",
+              "fallback": "铜锭",
+              "color": "gold"
+            },
+            "\n主手持镐时，每级增加 0.5 格方块交互距离，最高增加 1.5 格。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:lapis_lazuli"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.miners_insight",
+              "fallback": "矿悟",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " II",
+              "color": "aqua"
+            },
+            "\n下格放 ",
+            {
+              "translate": "item.minecraft.lapis_lazuli",
+              "fallback": "青金石",
+              "color": "gold"
+            },
+            "\n挖掘原本产出经验的方块时，经验乘以 1.5 或 2，按原版整数结算。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:torch"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.tunnel_light",
+              "fallback": "引炬",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " I",
+              "color": "aqua"
+            },
+            "\n下格放 ",
+            {
+              "translate": "block.minecraft.torch",
+              "fallback": "火把",
+              "color": "gold"
+            },
+            "\n主手持镐、副手拿普通火把，在脚下亮度不高于 5 的地方潜行。每秒尝试将一支火把插在脚下，须有空位和有效支撑。生存模式每次成功放置消耗副手一支火把。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:amethyst_shard"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.ore_sight",
+              "fallback": "辨矿",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " I",
+              "color": "aqua"
+            },
+            {
+              "text": "  [探针]",
+              "color": "light_purple"
+            },
+            "\n下格放 ",
+            {
+              "translate": "item.minecraft.amethyst_shard",
+              "fallback": "紫水晶碎片",
+              "color": "gold"
+            },
+            "\n主手持镐潜行，每秒沿视线逐格探测 4 格，显示最近的矿石距离。可透过岩壁。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:magma_cream"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.magma_sense",
+              "fallback": "探熔",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " I",
+              "color": "aqua"
+            },
+            {
+              "text": "  [探针]",
+              "color": "light_purple"
+            },
+            "\n下格放 ",
+            {
+              "translate": "item.minecraft.magma_cream",
+              "fallback": "岩浆膏",
+              "color": "gold"
+            },
+            "\n主手持镐潜行，每秒沿视线逐格探测 6 格，提示最近的熔岩距离。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:deepslate"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.deep_drill",
+              "fallback": "深钻",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " II",
+              "color": "aqua"
+            },
+            {
+              "text": "  [钻头]",
+              "color": "light_purple"
+            },
+            "\n下格放 ",
+            {
+              "translate": "block.minecraft.deepslate",
+              "fallback": "深板岩",
+              "color": "gold"
+            },
+            "\n持镐深入 Y≤0 的区域，每秒刷新 3 秒急迫 I／II。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:prismarine"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.wet_drill",
+              "fallback": "潜凿",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " II",
+              "color": "aqua"
+            },
+            {
+              "text": "  [钻头]",
+              "color": "light_purple"
+            },
+            "\n下格放 ",
+            {
+              "translate": "block.minecraft.prismarine",
+              "fallback": "海晶石",
+              "color": "gold"
+            },
+            "\n主手持镐时，水下挖掘速度乘以 2／3。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:milk_bucket"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.clear_stroke",
+              "fallback": "破瘴",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " I",
+              "color": "aqua"
+            },
+            {
+              "text": "  [钻头]",
+              "color": "light_purple"
+            },
+            "\n下格放 ",
+            {
+              "translate": "item.minecraft.milk_bucket",
+              "fallback": "奶桶",
+              "color": "gold"
+            },
+            "\n挖掘疲劳时持镐按潜行，消耗 1 点耐久解除疲劳，并获得 3 秒急迫 I。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:lapis_block"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.orb_magnet",
+              "fallback": "聚灵",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " I",
+              "color": "aqua"
+            },
+            "\n下格放 ",
+            {
+              "translate": "block.minecraft.lapis_block",
+              "fallback": "青金石块",
+              "color": "gold"
+            },
+            "\n主手持镐潜行，每秒把 6 格内最多 16 个经验球引到脚边。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:gunpowder"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.pit_canary",
+              "fallback": "矿哨",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " I",
+              "color": "aqua"
+            },
+            "\n下格放 ",
+            {
+              "translate": "item.minecraft.gunpowder",
+              "fallback": "火药",
+              "color": "gold"
+            },
+            "\n主手持镐在亮度≤5 处，每 2 秒标记 8 格内的苦力怕，使其发光 3 秒。"
+          ]
+        },
+        "width": 246
+      }
+    }
+  ],
+  "action": {
+    "label": "返回装备目录",
+    "action": {
+      "type": "minecraft:show_dialog",
+      "dialog": "teamlifebind:field_guide"
+    }
+  }
+}

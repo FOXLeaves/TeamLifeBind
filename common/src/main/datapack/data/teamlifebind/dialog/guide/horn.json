@@ -1,0 +1,205 @@
+{
+  "type": "minecraft:notice",
+  "title": "附魔图鉴 · 山羊角",
+  "external_title": "山羊角  (5)",
+  "body": [
+    {
+      "type": "minecraft:plain_message",
+      "contents": {
+        "text": "",
+        "extra": [
+          "上格放 ",
+          {
+            "translate": "block.minecraft.note_block",
+            "fallback": "音符盒",
+            "color": "gold"
+          },
+          "，下格材料见各条。\n书居中，左右各一块青金石块，四角留空。\n同组只能选一种。用铁砧将书转移到装备。"
+        ]
+      },
+      "width": 246
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:sugar"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.rally_call",
+              "fallback": "合鸣",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " I",
+              "color": "aqua"
+            },
+            {
+              "text": "  [号令]",
+              "color": "light_purple"
+            },
+            "\n下格放 ",
+            {
+              "translate": "item.minecraft.sugar",
+              "fallback": "糖",
+              "color": "gold"
+            },
+            "\n持续吹号时，每半秒为吹号者及其 8 格内的所有非旁观玩家刷新 3 秒速度 I。途中走进号手身边的人也能赶上下一次加速。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:emerald"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.siege_call",
+              "fallback": "破阵",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " I",
+              "color": "aqua"
+            },
+            {
+              "text": "  [号令]",
+              "color": "light_purple"
+            },
+            "\n下格放 ",
+            {
+              "translate": "item.minecraft.emerald",
+              "fallback": "绿宝石",
+              "color": "gold"
+            },
+            "\n吹号期间，每半秒使 8 格内的袭击成员虚弱 II、发光，持续 5 秒。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:sunflower"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.clear_call",
+              "fallback": "破晓",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " I",
+              "color": "aqua"
+            },
+            {
+              "text": "  [号令]",
+              "color": "light_purple"
+            },
+            "\n下格放 ",
+            {
+              "translate": "block.minecraft.sunflower",
+              "fallback": "向日葵",
+              "color": "gold"
+            },
+            "\n吹号期间，每半秒解除 8 格内非旁观玩家的黑暗和失明。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:raw_iron"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.work_song",
+              "fallback": "号子",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " I",
+              "color": "aqua"
+            },
+            {
+              "text": "  [号令]",
+              "color": "light_purple"
+            },
+            "\n下格放 ",
+            {
+              "translate": "item.minecraft.raw_iron",
+              "fallback": "粗铁",
+              "color": "gold"
+            },
+            "\n吹号期间，每半秒给 8 格内非旁观玩家刷新 6 秒急迫 I。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:hay_block"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.shepherd_song",
+              "fallback": "牧歌",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " I",
+              "color": "aqua"
+            },
+            {
+              "text": "  [号令]",
+              "color": "light_purple"
+            },
+            "\n下格放 ",
+            {
+              "translate": "block.minecraft.hay_block",
+              "fallback": "干草捆",
+              "color": "gold"
+            },
+            "\n吹号期间，每半秒给 8 格内的狼和马刷新 5 秒生命恢复 I。"
+          ]
+        },
+        "width": 246
+      }
+    }
+  ],
+  "action": {
+    "label": "返回装备目录",
+    "action": {
+      "type": "minecraft:show_dialog",
+      "dialog": "teamlifebind:field_guide"
+    }
+  }
+}

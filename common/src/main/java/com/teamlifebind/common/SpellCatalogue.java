@@ -106,8 +106,8 @@ public final class SpellCatalogue {
                 result.add(new SpellDefinition(id, ZH_NAMES[school.ordinal()][index], school.enName() + " " + EN_DELIVERY[index],
                     school, tier, 12 + tier * 8, 16 + tier * 12 + index * 2, 3 + tier * 3,
                     15 + tier * 4, 1.5 + tier * 0.55, 5 + tier * 6,
-                    List.of(mechanic), ZH_DELIVERY_DESCRIPTION[index] + " " + zhEffect + "。 " + SpellBehaviour.byId(id).zhDescription(),
-                    EN_DELIVERY_DESCRIPTION[index] + " " + enEffect + ". " + SpellBehaviour.byId(id).enDescription()));
+                    List.of(mechanic), ZH_DELIVERY_DESCRIPTION[index] + " " + zhEffect + "。",
+                    EN_DELIVERY_DESCRIPTION[index] + " " + enEffect + "."));
             }
         }
         addSuper(result, "apocalypse_lotus", "末日红莲", "Apocalypse Lotus", MagicSchool.FIRE,
@@ -201,8 +201,8 @@ public final class SpellCatalogue {
         spells.add(new SpellDefinition(id, zhName, enName, school, 8,
             160 + index * 3, 600 + index * 20, 80 + index * 2,
             56 + index * 0.5, 8 + index * 0.2, 78 + index * 2,
-            List.of(mechanics), zhDescription + " " + school.zhEffect() + "。 " + SpellBehaviour.byId(id).zhDescription(),
-            enDescription + " " + school.enEffect() + ". " + SpellBehaviour.byId(id).enDescription()));
+            List.of(mechanics), zhDescription + " " + school.zhEffect() + "。",
+            enDescription + " " + school.enEffect() + "."));
     }
 
     private static Map<String, SpellDefinition> index() {

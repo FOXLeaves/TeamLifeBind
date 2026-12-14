@@ -1,0 +1,22 @@
+{
+  "description": {
+    "translate": "enchantment.teamlifebind.range_marks",
+    "fallback": "测距"
+  },
+  "supported_items": "minecraft:spyglass",
+  "weight": 1,
+  "max_level": 1,
+  "min_cost": {
+    "base": 9,
+    "per_level_above_first": 0
+  },
+  "max_cost": {
+    "base": 35,
+    "per_level_above_first": 0
+  },
+  "anvil_cost": 2,
+  "slots": [
+    "hand"
+  ],
+  "effects": {}
+}

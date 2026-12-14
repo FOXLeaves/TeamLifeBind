@@ -1,0 +1,60 @@
+{
+  "description": {
+    "translate": "enchantment.teamlifebind.venom_twist",
+    "fallback": "绞毒"
+  },
+  "supported_items": "#minecraft:swords",
+  "weight": 1,
+  "max_level": 2,
+  "min_cost": {
+    "base": 9,
+    "per_level_above_first": 10
+  },
+  "max_cost": {
+    "base": 35,
+    "per_level_above_first": 10
+  },
+  "anvil_cost": 2,
+  "slots": [
+    "mainhand"
+  ],
+  "effects": {
+    "minecraft:damage": [
+      {
+        "effect": {
+          "type": "minecraft:add",
+          "value": {
+            "type": "minecraft:linear",
+            "base": 1,
+            "per_level_above_first": 1
+          }
+        },
+        "requirements": {
+          "type": "minecraft:all_of",
+          "terms": [
+            {
+              "type": "minecraft:damage_source_properties",
+              "predicate": {
+                "is_direct": true
+              }
+            },
+            {
+              "type": "minecraft:entity_properties",
+              "entity": "this",
+              "predicate": {
+                "minecraft:effects": {
+                  "minecraft:poison": {}
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "exclusive_set": [
+    "teamlifebind:seam_cut",
+    "teamlifebind:sky_reaper",
+    "teamlifebind:star_feast"
+  ]
+}

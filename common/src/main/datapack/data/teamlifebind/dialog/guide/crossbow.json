@@ -1,0 +1,415 @@
+{
+  "type": "minecraft:notice",
+  "title": "附魔图鉴 · 弩",
+  "external_title": "弩  (11)",
+  "body": [
+    {
+      "type": "minecraft:plain_message",
+      "contents": {
+        "text": "",
+        "extra": [
+          "上格放 ",
+          {
+            "translate": "block.minecraft.tripwire_hook",
+            "fallback": "绊线钩",
+            "color": "gold"
+          },
+          "，下格材料见各条。\n书居中，左右各一块青金石块，四角留空。\n同组只能选一种。装备也可直接上附魔台。"
+        ]
+      },
+      "width": 246
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:snowball"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.froststring",
+              "fallback": "霜弦",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " III",
+              "color": "aqua"
+            },
+            {
+              "text": "  [弩药]",
+              "color": "light_purple"
+            },
+            "\n下格放 ",
+            {
+              "translate": "item.minecraft.snowball",
+              "fallback": "雪球",
+              "color": "gold"
+            },
+            "\n弩箭命中后施加缓慢 I，持续 2、4、6 秒。使用烟花火箭时不触发。与悬矢互斥。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:shulker_shell"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.suspension_bolt",
+              "fallback": "悬矢",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " II",
+              "color": "aqua"
+            },
+            {
+              "text": "  [弩药]",
+              "color": "light_purple"
+            },
+            "\n下格放 ",
+            {
+              "translate": "item.minecraft.shulker_shell",
+              "fallback": "潜影壳",
+              "color": "gold"
+            },
+            "\n弩射出的箭命中后施加飘浮 I，I、II 级分别持续 2、3 秒。可把正在逼近的近战怪物抬离地面。与霜弦互斥。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:ink_sac"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.dimming_bolt",
+              "fallback": "遮目",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " II",
+              "color": "aqua"
+            },
+            {
+              "text": "  [弩药]",
+              "color": "light_purple"
+            },
+            "\n下格放 ",
+            {
+              "translate": "item.minecraft.ink_sac",
+              "fallback": "墨囊",
+              "color": "gold"
+            },
+            "\n弩箭命中后施加 2／3 秒失明。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:fermented_spider_eye"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.hex_bolt",
+              "fallback": "咒矢",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " II",
+              "color": "aqua"
+            },
+            {
+              "text": "  [弩药]",
+              "color": "light_purple"
+            },
+            "\n下格放 ",
+            {
+              "translate": "item.minecraft.fermented_spider_eye",
+              "fallback": "发酵蛛眼",
+              "color": "gold"
+            },
+            "\n弩箭命中后施加 3／6 秒虚弱 I。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:fire_charge"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.blazing_quarrel",
+              "fallback": "燃簇",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " II",
+              "color": "aqua"
+            },
+            {
+              "text": "  [弩药]",
+              "color": "light_purple"
+            },
+            "\n下格放 ",
+            {
+              "translate": "item.minecraft.fire_charge",
+              "fallback": "火焰弹",
+              "color": "gold"
+            },
+            "\n弩箭命中后点燃目标 3／6 秒，可换劈火斧追击。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:cobweb"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.web_bolt",
+              "fallback": "织网",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " I",
+              "color": "aqua"
+            },
+            {
+              "text": "  [弩药]",
+              "color": "light_purple"
+            },
+            "\n下格放 ",
+            {
+              "translate": "block.minecraft.cobweb",
+              "fallback": "蜘蛛网",
+              "color": "gold"
+            },
+            "\n弩箭命中施加 10 秒盘丝。目标在效果期间死亡会留下蜘蛛网。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:flint"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.close_quarters",
+              "fallback": "贴射",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " II",
+              "color": "aqua"
+            },
+            {
+              "text": "  [弩机]",
+              "color": "light_purple"
+            },
+            "\n下格放 ",
+            {
+              "translate": "item.minecraft.flint",
+              "fallback": "燧石",
+              "color": "gold"
+            },
+            "\n命中时距目标不超过 5 格，弩箭基础伤害增加 0.5／1 点。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:gold_nugget"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.gilded_bolt",
+              "fallback": "破卫",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " II",
+              "color": "aqua"
+            },
+            {
+              "text": "  [弩机]",
+              "color": "light_purple"
+            },
+            "\n下格放 ",
+            {
+              "translate": "item.minecraft.gold_nugget",
+              "fallback": "金粒",
+              "color": "gold"
+            },
+            "\n弩箭射中主手或副手持盾的目标，基础伤害增加 1／2 点。格挡规则照常生效。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:iron_nugget"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.split_rail",
+              "fallback": "密集",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " I",
+              "color": "aqua"
+            },
+            {
+              "text": "  [弩机]",
+              "color": "light_purple"
+            },
+            "\n下格放 ",
+            {
+              "translate": "item.minecraft.iron_nugget",
+              "fallback": "铁粒",
+              "color": "gold"
+            },
+            "\n多重射击的扇面半角从 10° 减至 5°，三箭在远处更集中。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:blue_ice"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.chill_zone",
+              "fallback": "冻域",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " I",
+              "color": "aqua"
+            },
+            {
+              "text": "  [落矢]",
+              "color": "light_purple"
+            },
+            "\n下格放 ",
+            {
+              "translate": "block.minecraft.blue_ice",
+              "fallback": "蓝冰",
+              "color": "gold"
+            },
+            "\n弩箭击中方块，落点 5 格内的常见怪物缓慢 I 持续 4 秒。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:rabbit_foot"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.bridge_flare",
+              "fallback": "接应",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " I",
+              "color": "aqua"
+            },
+            {
+              "text": "  [落矢]",
+              "color": "light_purple"
+            },
+            "\n下格放 ",
+            {
+              "translate": "item.minecraft.rabbit_foot",
+              "fallback": "兔子脚",
+              "color": "gold"
+            },
+            "\n弩箭击中方块，落点 4 格内的非旁观玩家获得 6 秒跳跃提升 II。"
+          ]
+        },
+        "width": 246
+      }
+    }
+  ],
+  "action": {
+    "label": "返回装备目录",
+    "action": {
+      "type": "minecraft:show_dialog",
+      "dialog": "teamlifebind:field_guide"
+    }
+  }
+}

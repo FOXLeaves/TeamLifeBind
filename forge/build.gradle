@@ -107,3 +107,4 @@ jar {
 }
 
 apply from: rootProject.file("gradle/aui.gradle")
+sourceSets.main.java.srcDir(rootProject.file("native-world/src/main/java"))

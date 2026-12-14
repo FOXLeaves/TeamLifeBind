@@ -18,6 +18,8 @@ public enum GunModule {
     COMET_RUNE(Socket.RUNE, 1, 1, 1, 1, .85, 1.45),
     ECHO_RUNE(Socket.RUNE, 1, .92, .92, 1, 1, 1);
 
+    public static final int COMET_GLOW_TICKS = 60;
+
     public enum Socket {
         OPTIC, GRIP, RUNE;
         String key() { return "tlb_socket_" + name().toLowerCase(Locale.ROOT); }

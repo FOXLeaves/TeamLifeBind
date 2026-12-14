@@ -98,7 +98,7 @@ public final class NativeSidebarHud {
             PlayerScoreEntry entry = sorted.get(index);
             previous.add(entry);
             Component label = entry.display() == null ? entry.ownerName() : entry.display();
-            int color = label.visit(FIRST_COLOR, Style.EMPTY).orElse(DEFAULT_COLOR);
+            int color = label.visit(FIRST_COLOR, DEFAULT_COLOR, Style.EMPTY).orElse(DEFAULT_COLOR);
             lines.add(new NativeHud.Line(label.getString(), color));
         }
     }

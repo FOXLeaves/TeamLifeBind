@@ -15,9 +15,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class ArchiveConnectMixin {
     @Shadow private Component status;
     @Inject(method="extractRenderState",at=@At("HEAD"),cancellable=true)
-    private void tlb$connecting(GuiGraphicsExtractor g,int x,int y,float dt,CallbackInfo ci) {
+    private void tlb$connecting(GuiGraphicsExtractor g, CallbackInfo ci) {
         if(!ArchiveTheme.enabled())return;
         ArchiveLoading.draw(g,-1,0,ArchiveTheme.tr("family.social"),status.getString(),Minecraft.getInstance().level==null);
-        ArchiveTheme.title((Screen)(Object)this,g,x,y,dt);ci.cancel();
+        ArchiveTheme.title((Screen)(Object)this,g,g.mouseX(),g.mouseY(),g.partialTicks());ci.cancel();
     }
 }

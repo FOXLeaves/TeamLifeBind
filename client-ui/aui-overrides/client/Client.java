@@ -62,9 +62,7 @@ public class Client {
         MouseHandler mouseHandler = mc.mouseHandler;
         Window window = mc.getWindow();
 
-        return MouseCoordinates.toGui(mouseHandler.xpos(), mouseHandler.ypos(),
-                window.getScreenWidth(), window.getScreenHeight(),
-                window.getGuiScaledWidth(), window.getGuiScaledHeight());
+        return new Position(mouseHandler.getScaledXPos(window), mouseHandler.getScaledYPos(window));
     }
 
     /**

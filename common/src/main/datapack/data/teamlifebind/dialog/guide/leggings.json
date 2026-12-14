@@ -1,0 +1,333 @@
+{
+  "type": "minecraft:notice",
+  "title": "附魔图鉴 · 护腿",
+  "external_title": "护腿  (9)",
+  "body": [
+    {
+      "type": "minecraft:plain_message",
+      "contents": {
+        "text": "",
+        "extra": [
+          "上格放 ",
+          {
+            "translate": "block.minecraft.iron_chain",
+            "fallback": "铁链",
+            "color": "gold"
+          },
+          "，下格材料见各条。\n书居中，左右各一块青金石块，四角留空。\n同组只能选一种。装备也可直接上附魔台。"
+        ]
+      },
+      "width": 246
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:obsidian"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.surefooted",
+              "fallback": "定势",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " III",
+              "color": "aqua"
+            },
+            "\n下格放 ",
+            {
+              "translate": "block.minecraft.obsidian",
+              "fallback": "黑曜石",
+              "color": "gold"
+            },
+            "\n穿戴时每级增加 0.1 击退抗性，最高增加 0.3。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:seagrass"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.ford_runner",
+              "fallback": "涉水",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " II",
+              "color": "aqua"
+            },
+            {
+              "text": "  [身法]",
+              "color": "light_purple"
+            },
+            "\n下格放 ",
+            {
+              "translate": "block.minecraft.seagrass",
+              "fallback": "海草",
+              "color": "gold"
+            },
+            "\n水中移动效率增加 0.15／0.3，最高为 1。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:mud"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.marsh_runner",
+              "fallback": "脱困",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " II",
+              "color": "aqua"
+            },
+            {
+              "text": "  [身法]",
+              "color": "light_purple"
+            },
+            "\n下格放 ",
+            {
+              "translate": "block.minecraft.mud",
+              "fallback": "泥巴",
+              "color": "gold"
+            },
+            "\n地面移动效率增加 0.25／0.5，减轻灵魂沙等地面的减速。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:sugar"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.relay_runner",
+              "fallback": "接力",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " I",
+              "color": "aqua"
+            },
+            {
+              "text": "  [身法]",
+              "color": "light_purple"
+            },
+            "\n下格放 ",
+            {
+              "translate": "item.minecraft.sugar",
+              "fallback": "糖",
+              "color": "gold"
+            },
+            "\n疾跑时每秒给 4 格内其他非旁观玩家刷新 2 秒速度 I。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:saddle"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.balanced_load",
+              "fallback": "稳骑",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " II",
+              "color": "aqua"
+            },
+            {
+              "text": "  [腿甲]",
+              "color": "light_purple"
+            },
+            "\n下格放 ",
+            {
+              "translate": "item.minecraft.saddle",
+              "fallback": "鞍",
+              "color": "gold"
+            },
+            "\n骑乘时获得 2／4 点保护。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:arrow"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.flank_guard",
+              "fallback": "游卫",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " II",
+              "color": "aqua"
+            },
+            {
+              "text": "  [腿甲]",
+              "color": "light_purple"
+            },
+            "\n下格放 ",
+            {
+              "translate": "item.minecraft.arrow",
+              "fallback": "箭",
+              "color": "gold"
+            },
+            "\n疾跑中受到弹射物伤害时获得 3／6 点保护。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:sweet_berries"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.briar_patch",
+              "fallback": "荆衣",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " II",
+              "color": "aqua"
+            },
+            {
+              "text": "  [腿甲]",
+              "color": "light_purple"
+            },
+            "\n下格放 ",
+            {
+              "translate": "item.minecraft.sweet_berries",
+              "fallback": "甜浆果",
+              "color": "gold"
+            },
+            "\n仙人掌、甜浆果丛和荆棘反伤获得 5／10 点保护。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:rabbit_foot"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.second_wind",
+              "fallback": "疾醒",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " I",
+              "color": "aqua"
+            },
+            "\n下格放 ",
+            {
+              "translate": "item.minecraft.rabbit_foot",
+              "fallback": "兔子脚",
+              "color": "gold"
+            },
+            "\n受缓慢影响时按潜行，消耗 1 点耐久解除缓慢，获得 3 秒跳跃提升 I。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:campfire"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.camp_rest",
+              "fallback": "围炉",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " I",
+              "color": "aqua"
+            },
+            "\n下格放 ",
+            {
+              "translate": "block.minecraft.campfire",
+              "fallback": "营火",
+              "color": "gold"
+            },
+            "\n在营火烟柱中站稳潜行，每 5 秒获得 4 秒生命恢复 I。"
+          ]
+        },
+        "width": 246
+      }
+    }
+  ],
+  "action": {
+    "label": "返回装备目录",
+    "action": {
+      "type": "minecraft:show_dialog",
+      "dialog": "teamlifebind:field_guide"
+    }
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "description": {
+    "translate": "enchantment.teamlifebind.river_angler",
+    "fallback": "溪钓"
+  },
+  "supported_items": "#minecraft:enchantable/fishing",
+  "weight": 4,
+  "max_level": 2,
+  "min_cost": {
+    "base": 7,
+    "per_level_above_first": 10
+  },
+  "max_cost": {
+    "base": 27,
+    "per_level_above_first": 10
+  },
+  "anvil_cost": 2,
+  "slots": [
+    "mainhand"
+  ],
+  "effects": {
+    "minecraft:fishing_time_reduction": [
+      {
+        "requirements": {
+          "type": "minecraft:entity_properties",
+          "entity": "this",
+          "predicate": {
+            "minecraft:location": {
+              "biomes": "#minecraft:is_river"
+            }
+          }
+        },
+        "effect": {
+          "type": "minecraft:add",
+          "value": {
+            "type": "minecraft:linear",
+            "base": 2,
+            "per_level_above_first": 2
+          }
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "description": {
+    "translate": "enchantment.teamlifebind.divers_lantern",
+    "fallback": "潜灯"
+  },
+  "supported_items": "#minecraft:enchantable/head_armor",
+  "weight": 3,
+  "max_level": 1,
+  "min_cost": {
+    "base": 14,
+    "per_level_above_first": 0
+  },
+  "max_cost": {
+    "base": 34,
+    "per_level_above_first": 0
+  },
+  "anvil_cost": 2,
+  "slots": [
+    "head"
+  ],
+  "effects": {
+    "minecraft:tick": [
+      {
+        "requirements": {
+          "type": "minecraft:entity_properties",
+          "entity": "this",
+          "predicate": {
+            "minecraft:flags": {
+              "is_in_water": true
+            },
+            "minecraft:periodic_tick": 20
+          }
+        },
+        "effect": {
+          "type": "minecraft:apply_mob_effect",
+          "to_apply": "minecraft:night_vision",
+          "min_duration": 12,
+          "max_duration": 12,
+          "min_amplifier": 0,
+          "max_amplifier": 0
+        }
+      }
+    ]
+  }
+}

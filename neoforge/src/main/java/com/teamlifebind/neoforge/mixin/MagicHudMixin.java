@@ -1,7 +1,6 @@
 package com.teamlifebind.neoforge.mixin;
 
 import com.teamlifebind.neoforge.NativeHudRenderer;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.Hud;
 import org.spongepowered.asm.mixin.Mixin;
@@ -12,5 +11,5 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(Hud.class)
 abstract class MagicHudMixin {
     @Inject(method = "extractRenderState", at = @At("RETURN"))
-    private void tlb$magicHud(GuiGraphicsExtractor graphics, DeltaTracker tracker, CallbackInfo ci) { NativeHudRenderer.render(graphics); }
+    private void tlb$magicHud(GuiGraphicsExtractor graphics, CallbackInfo ci) { NativeHudRenderer.render(graphics); }
 }

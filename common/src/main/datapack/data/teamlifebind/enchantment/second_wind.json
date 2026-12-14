@@ -1,0 +1,86 @@
+{
+  "description": {
+    "translate": "enchantment.teamlifebind.second_wind",
+    "fallback": "疾醒"
+  },
+  "supported_items": "#minecraft:enchantable/leg_armor",
+  "weight": 1,
+  "max_level": 1,
+  "min_cost": {
+    "base": 9,
+    "per_level_above_first": 0
+  },
+  "max_cost": {
+    "base": 35,
+    "per_level_above_first": 0
+  },
+  "anvil_cost": 2,
+  "slots": [
+    "legs"
+  ],
+  "effects": {
+    "minecraft:tick": [
+      {
+        "effect": {
+          "type": "minecraft:all_of",
+          "effects": [
+            {
+              "type": "minecraft:run_function",
+              "function": "teamlifebind:second_wind"
+            },
+            {
+              "type": "minecraft:apply_mob_effect",
+              "to_apply": "minecraft:jump_boost",
+              "min_duration": 3,
+              "max_duration": 3,
+              "min_amplifier": 0,
+              "max_amplifier": 0
+            },
+            {
+              "type": "minecraft:change_item_damage",
+              "amount": 1
+            },
+            {
+              "type": "minecraft:play_sound",
+              "sound": "minecraft:block.amethyst_block.chime",
+              "volume": 0.55,
+              "pitch": 1.2
+            }
+          ]
+        },
+        "requirements": {
+          "type": "minecraft:all_of",
+          "terms": [
+            {
+              "type": "minecraft:entity_properties",
+              "entity": "this",
+              "predicate": {
+                "minecraft:periodic_tick": 5
+              }
+            },
+            {
+              "type": "minecraft:entity_properties",
+              "entity": "this",
+              "predicate": {
+                "minecraft:type_specific/player": {
+                  "input": {
+                    "sneak": true
+                  }
+                }
+              }
+            },
+            {
+              "type": "minecraft:entity_properties",
+              "entity": "this",
+              "predicate": {
+                "minecraft:effects": {
+                  "minecraft:slowness": {}
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

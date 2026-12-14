@@ -1,5 +1,14 @@
 # TeamLifeBind 升级依据
 
+## 2026-12-12 · Minecraft 26.4
+
+- 游戏使用 [Minecraft Java 版 26.4 正式版](https://www.minecraft.net/en-us/article/minecraft-java-edition-26-4)。客户端内置 version.json 的资源格式为 104.0，数据格式为 129.0。模组和插件的运行环境保持 Java 26。
+- Fabric Loader 0.20.1、Fabric API 0.169.3+26.4、Loom 1.19.7。命令参数、权限、建议补全和渲染管线随 [Fabric 的 26.4 迁移说明](https://fabricmc.net/2026/12/08/264.html) 更新。
+- [Forge](https://files.minecraftforge.net/net/minecraftforge/forge/index_26.4.html) 使用 26.4-67.0.4，[NeoForge](https://maven.neoforged.net/releases/net/neoforged/neoforge/26.4.0.21-beta/) 使用 26.4.0.21-beta。可选渲染依赖见[兼容说明](render-compatibility.md)。
+- 服务端插件编译依赖为 Spigot API 26.4-R0.1-SNAPSHOT。构建用的精确版本由项目根目录的 gradle.properties 定义。发行包以文件名中的 mc26.4 区分。
+
+## 此前版本
+
 首次核对日期：2026-10-11（Asia/Hong_Kong）；0.4.0 最后复核：2026-10-12 00:13。下文保留 0.2.0 / 0.3.0 的选型依据，末节记录 0.4.0 的上游变化与当时采用组合。随后按要求切换到 Java 26，见 [Java 26 迁移验证](java26-validation.md)；Minecraft 26.3 官方元数据中的 Java 25 要求作为历史与上游最低要求保留。实际构建和运行结果以各版本验证记录为准；版本号来自官方发布页或实时元数据。
 
 ## 0.2.0 / 0.3.0 采用的版本组合

@@ -1,0 +1,61 @@
+{
+  "description": {
+    "translate": "enchantment.teamlifebind.banner_breaker",
+    "fallback": "破旗"
+  },
+  "supported_items": "#minecraft:axes",
+  "weight": 1,
+  "max_level": 2,
+  "min_cost": {
+    "base": 9,
+    "per_level_above_first": 10
+  },
+  "max_cost": {
+    "base": 35,
+    "per_level_above_first": 10
+  },
+  "anvil_cost": 2,
+  "slots": [
+    "mainhand"
+  ],
+  "effects": {
+    "minecraft:damage": [
+      {
+        "effect": {
+          "type": "minecraft:add",
+          "value": {
+            "type": "minecraft:linear",
+            "base": 2,
+            "per_level_above_first": 2
+          }
+        },
+        "requirements": {
+          "type": "minecraft:all_of",
+          "terms": [
+            {
+              "type": "minecraft:damage_source_properties",
+              "predicate": {
+                "is_direct": true
+              }
+            },
+            {
+              "type": "minecraft:entity_properties",
+              "entity": "this",
+              "predicate": {
+                "minecraft:entity_type": "#minecraft:raiders"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "exclusive_set": [
+    "teamlifebind:rimecleaver",
+    "teamlifebind:coal_splitter",
+    "teamlifebind:cleft_root",
+    "minecraft:sharpness",
+    "minecraft:smite",
+    "minecraft:bane_of_arthropods"
+  ]
+}

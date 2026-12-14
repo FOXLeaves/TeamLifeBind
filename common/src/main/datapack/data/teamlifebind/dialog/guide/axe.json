@@ -1,0 +1,399 @@
+{
+  "type": "minecraft:notice",
+  "title": "附魔图鉴 · 斧",
+  "external_title": "斧  (11)",
+  "body": [
+    {
+      "type": "minecraft:plain_message",
+      "contents": {
+        "text": "",
+        "extra": [
+          "上格放 ",
+          {
+            "translate": "item.minecraft.flint",
+            "fallback": "燧石",
+            "color": "gold"
+          },
+          "，下格材料见各条。\n书居中，左右各一块青金石块，四角留空。\n同组只能选一种。装备也可直接上附魔台。"
+        ]
+      },
+      "width": 246
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:packed_ice"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.rimecleaver",
+              "fallback": "碎霜",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " II",
+              "color": "aqua"
+            },
+            {
+              "text": "  [斧刃]",
+              "color": "light_purple"
+            },
+            "\n下格放 ",
+            {
+              "translate": "block.minecraft.packed_ice",
+              "fallback": "浮冰",
+              "color": "gold"
+            },
+            "\n直接击中带有缓慢的敌人，每级增加 2 点基础伤害。与锋利、亡灵杀手等原版伤害附魔互斥。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:oak_log"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.branchbound",
+              "fallback": "攀枝",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " II",
+              "color": "aqua"
+            },
+            "\n下格放 ",
+            {
+              "translate": "block.minecraft.oak_log",
+              "fallback": "橡木原木",
+              "color": "gold"
+            },
+            "\n主手持斧，在原木顶面落脚或贴着树干站稳，每半秒刷新 2 秒跳跃提升 I 或 II，方便跳上另一根树枝。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:blaze_powder"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.coal_splitter",
+              "fallback": "劈火",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " II",
+              "color": "aqua"
+            },
+            {
+              "text": "  [斧刃]",
+              "color": "light_purple"
+            },
+            "\n下格放 ",
+            {
+              "translate": "item.minecraft.blaze_powder",
+              "fallback": "烈焰粉",
+              "color": "gold"
+            },
+            "\n近战击中燃烧的目标，基础伤害增加 2／4 点。与锋利、亡灵杀手、节肢杀手互斥。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:emerald"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.banner_breaker",
+              "fallback": "破旗",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " II",
+              "color": "aqua"
+            },
+            {
+              "text": "  [斧刃]",
+              "color": "light_purple"
+            },
+            "\n下格放 ",
+            {
+              "translate": "item.minecraft.emerald",
+              "fallback": "绿宝石",
+              "color": "gold"
+            },
+            "\n近战攻击袭击成员，基础伤害增加 2／4 点。与锋利、亡灵杀手、节肢杀手互斥。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:hanging_roots"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.cleft_root",
+              "fallback": "断根",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " II",
+              "color": "aqua"
+            },
+            {
+              "text": "  [斧刃]",
+              "color": "light_purple"
+            },
+            "\n下格放 ",
+            {
+              "translate": "block.minecraft.hanging_roots",
+              "fallback": "垂根",
+              "color": "gold"
+            },
+            "\n近战攻击脚踩泥巴或灵魂沙的目标，基础伤害增加 3／6 点。与锋利、亡灵杀手、节肢杀手互斥。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:pointed_dripstone"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.splinter",
+              "fallback": "裂隙",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " II",
+              "color": "aqua"
+            },
+            {
+              "text": "  [斧势]",
+              "color": "light_purple"
+            },
+            "\n下格放 ",
+            {
+              "translate": "block.minecraft.pointed_dripstone",
+              "fallback": "滴水石锥",
+              "color": "gold"
+            },
+            "\n近战命中时给目标 3／6 秒挖掘疲劳 I。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:sugar"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.fell_stride",
+              "fallback": "伐步",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " II",
+              "color": "aqua"
+            },
+            {
+              "text": "  [斧势]",
+              "color": "light_purple"
+            },
+            "\n下格放 ",
+            {
+              "translate": "item.minecraft.sugar",
+              "fallback": "糖",
+              "color": "gold"
+            },
+            "\n近战命中站在地面的敌人，自己获得 2／4 秒速度 I。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:charcoal"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.ember_bite",
+              "fallback": "燎木",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " II",
+              "color": "aqua"
+            },
+            {
+              "text": "  [斧势]",
+              "color": "light_purple"
+            },
+            "\n下格放 ",
+            {
+              "translate": "item.minecraft.charcoal",
+              "fallback": "木炭",
+              "color": "gold"
+            },
+            "\n副手持普通火把时，斧的近战命中点燃目标 2／4 秒。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:oak_leaves"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.canopy_saw",
+              "fallback": "冠伐",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " II",
+              "color": "aqua"
+            },
+            "\n下格放 ",
+            {
+              "translate": "block.minecraft.oak_leaves",
+              "fallback": "橡树树叶",
+              "color": "gold"
+            },
+            "\n主手持斧站在树叶上，每秒刷新 3 秒急迫 I／II。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:stick"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.timber_hook",
+              "fallback": "取材",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " I",
+              "color": "aqua"
+            },
+            "\n下格放 ",
+            {
+              "translate": "item.minecraft.stick",
+              "fallback": "木棍",
+              "color": "gold"
+            },
+            "\n主手持斧时方块交互距离增加 1 格，实体交互距离减少 0.25 格。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:vine"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.springwood",
+              "fallback": "树降",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " I",
+              "color": "aqua"
+            },
+            "\n下格放 ",
+            {
+              "translate": "block.minecraft.vine",
+              "fallback": "藤蔓",
+              "color": "gold"
+            },
+            "\n主手持斧从树叶或原木上潜行起步，获得 4 秒缓降。"
+          ]
+        },
+        "width": 246
+      }
+    }
+  ],
+  "action": {
+    "label": "返回装备目录",
+    "action": {
+      "type": "minecraft:show_dialog",
+      "dialog": "teamlifebind:field_guide"
+    }
+  }
+}

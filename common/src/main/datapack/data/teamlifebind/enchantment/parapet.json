@@ -1,0 +1,39 @@
+{
+  "description": {
+    "translate": "enchantment.teamlifebind.parapet",
+    "fallback": "垛口"
+  },
+  "supported_items": "minecraft:shield",
+  "weight": 1,
+  "max_level": 2,
+  "min_cost": {
+    "base": 9,
+    "per_level_above_first": 10
+  },
+  "max_cost": {
+    "base": 35,
+    "per_level_above_first": 10
+  },
+  "anvil_cost": 2,
+  "slots": [
+    "offhand"
+  ],
+  "effects": {
+    "minecraft:attributes": [
+      {
+        "attribute": "minecraft:explosion_knockback_resistance",
+        "amount": {
+          "type": "minecraft:linear",
+          "base": 0.25,
+          "per_level_above_first": 0.25
+        },
+        "operation": "add_value",
+        "id": "teamlifebind:enchantment.parapet.explosion_knockback_resistance"
+      }
+    ]
+  },
+  "exclusive_set": [
+    "teamlifebind:blast_screen",
+    "teamlifebind:tower_shield"
+  ]
+}

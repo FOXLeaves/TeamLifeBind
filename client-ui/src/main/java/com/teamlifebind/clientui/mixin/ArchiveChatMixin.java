@@ -8,6 +8,6 @@ import org.spongepowered.asm.mixin.injection.*;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(ChatComponent.class)
 public abstract class ArchiveChatMixin {
-    @Inject(method="extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/gui/Font;IIILnet/minecraft/client/gui/components/ChatComponent$DisplayMode;Z)V",at=@At("HEAD"),cancellable=true)
-    private void tlb$chat(GuiGraphicsExtractor g,Font font,int x,int y,int width,ChatComponent.DisplayMode mode,boolean focused,CallbackInfo ci){if(ArchiveOverlays.chat(g))ci.cancel();}
+    @Inject(method="extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/gui/Font;ILnet/minecraft/client/gui/components/ChatComponent$DisplayMode;Z)V",at=@At("HEAD"),cancellable=true)
+    private void tlb$chat(GuiGraphicsExtractor g,Font font,int ticks,ChatComponent.DisplayMode mode,boolean focused,CallbackInfo ci){if(ArchiveOverlays.chat(g))ci.cancel();}
 }

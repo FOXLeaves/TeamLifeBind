@@ -59,6 +59,12 @@ subprojects {
     tasks.withType(JavaExec).configureEach {
         javaLauncher = javaToolchains.launcherFor(java.toolchain)
     }
+
+    if (name in ["fabric", "forge", "neoforge"]) {
+        tasks.named("processResources") {
+            from(rootProject.file("common/src/main/datapack")) { include "data/**" }
+        }
+    }
 }
 
 tasks.register("runServer") {
@@ -127,6 +133,15 @@ tasks.register("setupPaperServer") {
     dependsOn("setupServer")
 }
 
+tasks.register("buildEnchantmentDataPack", Zip) {
+    group = "distribution"
+    description = "Build the survival enchantments as a standalone vanilla data pack."
+    archiveBaseName = "TeamLifeBind-enchantments"
+    archiveClassifier = "mc${rootProject.ext.modMinecraftVersion}"
+    destinationDirectory = layout.buildDirectory.dir("datapacks")
+    from("common/src/main/datapack")
+}
+
 tasks.register("auiSourceBundle", Zip) {
     group = "distribution"
     description = "Corresponding source and build scripts for the embedded LGPL AUI engine and host."
@@ -134,7 +149,7 @@ tasks.register("auiSourceBundle", Zip) {
     archiveClassifier = "aui-sources"
     destinationDirectory = layout.buildDirectory.dir("distributions")
     from("LICENSE", "README.md", "settings.gradle", "build.gradle", "gradle.properties", "gradlew", "gradlew.bat")
-    ["gradle", "vendor/apricityui", "client-ui", "common", "fabric", "forge", "neoforge", "server", "scripts", "docs"].each { directory ->
+    ["gradle", "vendor/apricityui", "client-ui", "native-world", "common", "fabric", "forge", "neoforge", "server", "scripts", "docs"].each { directory ->
         from(directory) {
             into(directory)
             exclude "build/**", ".gradle/**", "run/**", "__pycache__/**", "**/__pycache__/**", "**/*.pyc"
@@ -152,6 +167,7 @@ if (["server", "fabric", "forge", "neoforge"].every { findProject(":${it}") != n
         dependsOn(":common:check", ":server:buildServerResourcePack")
         dependsOn("auiSourceBundle")
         from(tasks.named("auiSourceBundle").flatMap { it.archiveFile }) { into("source") }
+        from(tasks.named("buildEnchantmentDataPack").flatMap { it.archiveFile }) { into("datapacks") }
         ["server", "fabric", "forge", "neoforge"].each { platform ->
             def module = project(":${platform}")
             dependsOn(":${platform}:build")

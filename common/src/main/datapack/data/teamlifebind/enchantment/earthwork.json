@@ -1,0 +1,41 @@
+{
+  "description": {
+    "translate": "enchantment.teamlifebind.earthwork",
+    "fallback": "筑堤"
+  },
+  "supported_items": "#minecraft:shovels",
+  "weight": 1,
+  "max_level": 2,
+  "min_cost": {
+    "base": 9,
+    "per_level_above_first": 10
+  },
+  "max_cost": {
+    "base": 35,
+    "per_level_above_first": 10
+  },
+  "anvil_cost": 2,
+  "slots": [
+    "mainhand"
+  ],
+  "effects": {
+    "minecraft:attributes": [
+      {
+        "attribute": "minecraft:block_interaction_range",
+        "amount": {
+          "type": "minecraft:linear",
+          "base": 0.5,
+          "per_level_above_first": 0.5
+        },
+        "operation": "add_value",
+        "id": "teamlifebind:enchantment.earthwork.block_interaction_range"
+      },
+      {
+        "attribute": "minecraft:sneaking_speed",
+        "amount": 0.1,
+        "operation": "add_value",
+        "id": "teamlifebind:enchantment.earthwork.sneaking_speed"
+      }
+    ]
+  }
+}

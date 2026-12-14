@@ -60,8 +60,8 @@ public final class ArchiveTheme {
     }
     public static void button(GuiGraphicsExtractor g, AbstractWidget b) {
         int color = b.active ? GOLD : MUTED;
-        panel(g, b.getX(), b.getY(), b.getWidth(), b.getHeight(), color, b.isHoveredOrFocused());
-        if (b.active && b.isHoveredOrFocused() && b.getWidth() > 44)
+        panel(g, b.getX(), b.getY(), b.getWidth(), b.getHeight(), color, b.isHighlighted());
+        if (b.active && b.isHighlighted() && b.getWidth() > 44)
             diamond(g, b.getRight() - 7, b.getY() + b.getHeight() / 2, 2, GOLD, true);
     }
 
@@ -140,7 +140,7 @@ public final class ArchiveTheme {
     /** Bespoke asymmetric main/pause menus, retaining each loader's installed actions. */
     public static void layoutActions(Screen screen) {
         if (!enabled() || !(family(screen).equals("title") || family(screen).equals("pause"))) return;
-        var all = screen.children().stream().filter(AbstractWidget.class::isInstance).map(AbstractWidget.class::cast).filter(b -> b.visible).toList();
+        var all = screen.children().stream().filter(AbstractWidget.class::isInstance).map(AbstractWidget.class::cast).filter(b -> b.isVisible()).toList();
         var buttons = all.stream().filter(b -> !utility(b) && !b.getMessage().getString().contains("Mojang")).toList();
         if (buttons.isEmpty()) return;
         int x=Math.max(16,screen.width/10),columns=buttons.size()>6?2:1,rows=(buttons.size()+columns-1)/columns;
@@ -162,7 +162,7 @@ public final class ArchiveTheme {
         layoutActions(screen);
         for (var child : screen.children()) if (child instanceof net.minecraft.client.gui.components.Renderable renderable) {
             if (child instanceof AbstractWidget widget) widget.setAlpha(1);
-            renderable.extractRenderState(g, mx, my, dt);
+            renderable.extractRenderState(g);
             if (child instanceof AbstractWidget b && utility(b) && b.getWidth()>50 && !b.getMessage().getString().isBlank()) {
                 g.centeredText(Minecraft.getInstance().font,b.getMessage(),b.getX()+b.getWidth()/2,b.getBottom()-10,SILVER);
             }

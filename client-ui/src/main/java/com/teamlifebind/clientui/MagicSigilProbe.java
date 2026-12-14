@@ -36,10 +36,11 @@ final class MagicSigilProbe {
             else configure();
         }catch(Throwable failure){finish(failure);}
     }
-    private static void configure(){
+    private static void configure()throws ReflectiveOperationException{
         var mc=Minecraft.getInstance();int[] size=SIZES[Math.min(stage/4,1)];
         org.lwjgl.sdl.SDLVideo.SDL_RestoreWindow(mc.getWindow().handle());mc.getWindow().setWindowed(size[0],size[1]);mc.options.guiScale().set(size[2]);mc.resizeGui();
         screen.background=COLORS[stage>=8?0:stage%2];screen.tier=stage>=8?8:(stage/2)%2==0?1:8;
+        screen.model=spellModel(screen.tier);
         if(stage==8&&!AuiMenuSettings.motion())AuiMenuSettings.toggleMotion();
         if(mc.gui.screen()!=screen)mc.gui.setScreen(screen);AuiScreenTransitions.finish();entered=ticks;
     }
@@ -61,6 +62,13 @@ final class MagicSigilProbe {
         evidence.add("SIGIL_COMPOSITE "+detail);
         if(count>0)throw new AssertionError("Black/opaque preview rectangle in final GUI: "+detail);
         if(Arrays.stream(raw).filter(p->(p>>>24)>20).count()<100)throw new AssertionError("Transparent preview lost the 3D model");
+        var document=screen.getLinkedDocument();
+        var summary=document.getElementById("magic-intro");
+        String expected=screen.tier==8?"陨星 · 最强基础单击 58.5❤":"飞矢 · 基础单击 5.5❤";
+        if(!summary.getTextContent().equals(screen.model.slots().getFirst().detail())
+                || !summary.getTextContent().contains(expected)
+                || summary.getBoundingClientRect().bottom>document.querySelector(".memories").getBoundingClientRect().top)
+            throw new AssertionError("The selected spell summary must appear above the spell slots: "+detail);
         if(stage==8){animationBefore=raw;animationClock=state.clock();}
         if(stage==9){
             if(state.clock()<=animationClock||Arrays.equals(animationBefore,raw))throw new AssertionError("Transparent 3D preview stopped animating");
@@ -88,17 +96,28 @@ final class MagicSigilProbe {
         try{Files.createDirectories(OUT);Files.writeString(OUT.resolve("result.txt"),String.join("\n",evidence)+"\n");}catch(Exception error){error.printStackTrace();}
         Minecraft.getInstance().stop();
     }
+    private static NativeHud.Magic spellModel(int tier)throws ReflectiveOperationException{
+        String prefix="com.teamlifebind."+System.getProperty("teamlifebind.archive.platform","fabric")+".";
+        var payload=Class.forName(prefix+"MagicSyncPayload");
+        var create=payload.getConstructor(float.class,int.class,int.class,int.class,List.class,List.class);
+        var presentation=Class.forName(prefix+"MagicClientPresentation");
+        var receive=presentation.getMethod("receive",payload);
+        var model=presentation.getDeclaredMethod("hudModel");model.setAccessible(true);
+        receive.invoke(null,create.newInstance(230F,230,0,0,List.of(tier==8?"apocalypse_lotus":"fire_bolt"),List.of(0)));
+        try{return (NativeHud.Magic)model.invoke(null);}
+        finally{receive.invoke(null,create.newInstance(100F,100,0,0,List.of(),List.of()));}
+    }
     private static final class Fixture extends Screen implements AuiLinkedScreen {
         private AuiMagicPage page;
+        private NativeHud.Magic model;
         int background,tier;
         Fixture(){super(Component.literal("Sigil alpha regression"));}
         @Override protected void init(){if(page==null)page=new AuiMagicPage();else page.resize();}
         @Override public Document getLinkedDocument(){return page==null?null:page.document();}
         @Override public void removed(){if(page!=null){page.close();page=null;}}
-        @Override public void extractRenderState(GuiGraphicsExtractor g,int x,int y,float dt){
+        @Override public void extractRenderState(GuiGraphicsExtractor g){
             g.fill(0,0,width,height,background);g.nextStratum();
-            var slots=List.of(new NativeHud.Slot(tier==8?"末日红莲":"火矢","就绪",0xffff923f,tier,tier==8?160:20,0,0,true,true),new NativeHud.Slot("未学习","",0xff989898,0,0,0,0,false,false),new NativeHud.Slot("未学习","",0xff989898,0,0,0,0,false,false));
-            page.render(g,x,y,new NativeHud.Magic("奥术编织","魔力","","",230,230,0,slots,0,0),0,"");
+            page.render(g,g.mouseX(),g.mouseY(),model,0,"");
         }
     }
 }

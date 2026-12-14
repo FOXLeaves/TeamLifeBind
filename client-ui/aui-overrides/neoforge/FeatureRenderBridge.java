@@ -3,14 +3,16 @@ package com.sighs.apricityui.neoforge;
 import com.mojang.blaze3d.pipeline.PipelineCache;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.systems.ScissorState;
+import com.mojang.renderpearl.util.ScissorState;
+import com.mojang.renderpearl.api.pipeline.RenderPassLayout;
+import net.minecraft.client.renderer.RenderPassLayouts;
 import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.renderpearl.api.commands.GpuQueryPool;
 import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.renderpearl.api.pipeline.CompiledRenderPipeline;
 import com.mojang.renderpearl.api.pipeline.IndexType;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.renderpearl.api.textures.GpuSampler;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 import net.minecraft.client.Minecraft;
@@ -53,7 +55,7 @@ public final class FeatureRenderBridge {
     }
 
     static void render(SubmitNodeStorage storage, RenderTarget target) {
-        ScissorState scissor = RenderSystem.getScissorStateForRenderTypeDraws();
+        ScissorState scissor = RenderService.CLIP;
         ScissorState saved = new ScissorState(scissor);
         RenderTarget previousTarget = com.sighs.apricityui.render.OutputTargets.explicitTarget();
         Rect clip = intersect(saved.enabled() ? saved.x() : 0, saved.enabled() ? saved.y() : 0,
@@ -62,12 +64,12 @@ public final class FeatureRenderBridge {
         try {
             if (target.getColorTextureView() == null || clip.empty()) return;
             com.sighs.apricityui.render.OutputTargets.setCurrent(target);
-            // PreparedRenderType snapshots this state during prepareFrame.
             scissor.enable(clip.x(), clip.y(), clip.width(), clip.height());
             FeatureRenderDispatcher dispatcher = Minecraft.getInstance().gameRenderer.featureRenderDispatcher();
             try (FeatureRenderDispatcher.PreparedFrame frame = dispatcher.prepareFrame(storage);
                  RenderPass pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(
-                         () -> "AUI immediate features", target.getColorTextureView(), Optional.empty(),
+                         () -> "AUI immediate features", target.hasDepth() ? RenderPassLayouts.COLOR_DEPTH : RenderPassLayouts.COLOR_ONLY,
+                         target.getColorTextureView(), Optional.empty(),
                          target.getDepthTextureView(), OptionalDouble.empty())) {
                 RenderSystem.bindDefaultUniforms(pass);
                 // CompiledRenderPipeline exposes only isClosed/close (even FrontendRenderPipeline
@@ -96,22 +98,22 @@ public final class FeatureRenderBridge {
         private PipelineCache previous;
 
         private AdaptingCache() {
-            super(RenderSystem.getDevice(), null);
+            super(RenderSystem.getPipelineBuilder(), null);
         }
 
         @Override
-        public CompiledRenderPipeline get(RenderPipeline source) {
+        public CompiledRenderPipeline get(RenderPipeline source, RenderPassLayout.Subpass subpass) {
             RenderPipeline adapted = RenderService.INSTANCE.adaptPipeline(source, true);
             if (previous != null) {
                 // Returning null here would let RenderSystem fall back to the UNADAPTED source.
-                return java.util.Objects.requireNonNull(previous.get(adapted),
+                return java.util.Objects.requireNonNull(previous.get(adapted, subpass),
                         "Failed to compile adapted AUI feature pipeline " + source.getLocation());
             }
             // Resolve through the fallback cache without recursing into this adapter.
             // NeoForge pipeline modifiers are required to be idempotent.
             RenderSystem.setCurrentPipelineCache(null);
             try {
-                return RenderSystem.getCompiledPipeline(adapted);
+                return RenderSystem.getCompiledPipeline(adapted, subpass);
             } finally {
                 RenderSystem.setCurrentPipelineCache(this);
             }
@@ -153,6 +155,10 @@ public final class FeatureRenderBridge {
             disableScissor();
         }
 
+        @Override public RenderPassLayout layout() { return delegate.layout(); }
+        @Override public RenderPassLayout.Subpass activeSubpass() { return delegate.activeSubpass(); }
+        @Override public void nextSubpass() { delegate.nextSubpass(); disableScissor(); }
+        @Override public void setUniform(String name, GpuTextureView texture) { delegate.setUniform(name, texture); }
         @Override public void enableScissor(int x, int y, int width, int height) {
             Rect clip = intersect(x, y, width, height, bounds);
             empty = clip.empty();
@@ -167,9 +173,8 @@ public final class FeatureRenderBridge {
         @Override public void setUniform(String name, GpuBuffer buffer) { delegate.setUniform(name, buffer); }
         @Override public void setUniform(String name, GpuBufferSlice buffer) { delegate.setUniform(name, buffer); }
         @Override public void pushConstants(ByteBuffer value) { delegate.pushConstants(value); }
-        // NeoForge extends RenderPass with this method; vanilla never calls it.
-        public void setViewport(int x, int y, int width, int height) {
-            com.teamlifebind.clientui.AuiViewport.set(delegate, x, y, width, height);
+        @Override public void setViewport(int x, int y, int width, int height) {
+            delegate.setViewport(x, y, width, height);
         }
         @Override public void setVertexBuffer(int slot, GpuBufferSlice buffer) { delegate.setVertexBuffer(slot, buffer); }
         @Override public void setIndexBuffer(GpuBuffer buffer, IndexType type) { delegate.setIndexBuffer(buffer, type); }
@@ -183,9 +188,8 @@ public final class FeatureRenderBridge {
             if (!empty) delegate.multiDrawIndexed(offsets, counts, vertices, count);
         }
         @Override public void drawIndexedIndirect(GpuBufferSlice commands, int count) { if (!empty) delegate.drawIndexedIndirect(commands, count); }
-        @Override public <T> void drawMultipleIndexed(Collection<RenderPass.Draw<T>> draws, GpuBuffer indexBuffer,
-                                                      IndexType type, Collection<String> uniforms, T argument) {
-            if (!empty) delegate.drawMultipleIndexed(draws, indexBuffer, type, uniforms, argument);
+        @Override public <T> void drawMultipleIndexed(Collection<RenderPass.Draw<T>> draws, Collection<String> uniforms, T argument) {
+            if (!empty) delegate.drawMultipleIndexed(draws, uniforms, argument);
         }
         @Override public void draw(int count, int instances, int first, int firstInstance) {
             if (!empty) delegate.draw(count, instances, first, firstInstance);

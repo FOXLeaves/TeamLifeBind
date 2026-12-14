@@ -1,0 +1,40 @@
+{
+  "description": {
+    "translate": "enchantment.teamlifebind.cinder_mail",
+    "fallback": "余焰"
+  },
+  "supported_items": "#minecraft:enchantable/chest_armor",
+  "weight": 1,
+  "max_level": 2,
+  "min_cost": {
+    "base": 9,
+    "per_level_above_first": 10
+  },
+  "max_cost": {
+    "base": 35,
+    "per_level_above_first": 10
+  },
+  "anvil_cost": 2,
+  "slots": [
+    "chest"
+  ],
+  "effects": {
+    "minecraft:attributes": [
+      {
+        "attribute": "minecraft:burning_time",
+        "amount": {
+          "type": "minecraft:linear",
+          "base": -0.2,
+          "per_level_above_first": -0.2
+        },
+        "operation": "add_multiplied_total",
+        "id": "teamlifebind:enchantment.cinder_mail.burning_time"
+      }
+    ]
+  },
+  "exclusive_set": [
+    "teamlifebind:iron_heart",
+    "teamlifebind:laminate",
+    "teamlifebind:river_mail"
+  ]
+}

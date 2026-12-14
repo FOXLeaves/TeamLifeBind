@@ -97,7 +97,7 @@ final class AuiInkSelfTest {
         try (var buffer = device.createBuffer(() -> "TLB transparent UI regression readback",
                 GpuBuffer.USAGE_COPY_DST | GpuBuffer.USAGE_MAP_READ, (long)width * height * 4)) {
             var encoder = device.createCommandEncoder();
-            encoder.copyTextureToBuffer(target.getColorTexture(), buffer, 0, () -> {}, 0);
+            encoder.copyTextureToBuffer(target.getColorTexture(), buffer, 0, 0);
             try (var fence = encoder.createFence()) {
                 encoder.submit(); require(fence.awaitCompletion(5_000_000_000L), "UI GPU readback timeout");
             }

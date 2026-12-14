@@ -1,0 +1,106 @@
+{
+  "description": {
+    "translate": "enchantment.teamlifebind.pole_vault",
+    "fallback": "撑跃"
+  },
+  "supported_items": "#minecraft:spears",
+  "weight": 1,
+  "max_level": 2,
+  "min_cost": {
+    "base": 9,
+    "per_level_above_first": 10
+  },
+  "max_cost": {
+    "base": 35,
+    "per_level_above_first": 10
+  },
+  "anvil_cost": 2,
+  "slots": [
+    "hand"
+  ],
+  "effects": {
+    "minecraft:post_piercing_attack": [
+      {
+        "effect": {
+          "type": "minecraft:all_of",
+          "effects": [
+            {
+              "type": "minecraft:change_item_damage",
+              "amount": 1
+            },
+            {
+              "type": "minecraft:apply_impulse",
+              "direction": [
+                0,
+                1,
+                0
+              ],
+              "coordinate_scale": [
+                0,
+                1,
+                0
+              ],
+              "magnitude": {
+                "type": "minecraft:linear",
+                "base": 0.55,
+                "per_level_above_first": 0.14
+              }
+            },
+            {
+              "type": "minecraft:play_sound",
+              "sound": "minecraft:block.amethyst_block.chime",
+              "volume": 0.55,
+              "pitch": 1.2
+            }
+          ]
+        },
+        "requirements": {
+          "type": "minecraft:all_of",
+          "terms": [
+            {
+              "type": "minecraft:entity_properties",
+              "entity": "this",
+              "predicate": {
+                "minecraft:flags": {
+                  "is_on_ground": true
+                }
+              }
+            },
+            {
+              "type": "minecraft:entity_properties",
+              "entity": "this",
+              "predicate": {
+                "minecraft:flags": {
+                  "is_sneaking": true
+                }
+              }
+            },
+            {
+              "type": "minecraft:inverted",
+              "term": {
+                "type": "minecraft:entity_properties",
+                "entity": "this",
+                "predicate": {
+                  "minecraft:vehicle": {}
+                }
+              }
+            },
+            {
+              "type": "minecraft:entity_properties",
+              "entity": "this",
+              "predicate": {
+                "minecraft:flags": {
+                  "is_in_water": false
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "exclusive_set": [
+    "teamlifebind:backstep",
+    "minecraft:lunge"
+  ]
+}

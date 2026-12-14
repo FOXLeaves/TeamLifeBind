@@ -1,0 +1,25 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "group": "teamlifebind:books/spyglass",
+  "show_notification": false,
+  "pattern": [
+    " A ",
+    "LBL",
+    " C "
+  ],
+  "key": {
+    "A": "minecraft:amethyst_shard",
+    "L": "minecraft:lapis_block",
+    "B": "minecraft:book",
+    "C": "minecraft:glow_ink_sac"
+  },
+  "result": {
+    "id": "minecraft:enchanted_book",
+    "components": {
+      "minecraft:stored_enchantments": {
+        "teamlifebind:star_lens": 1
+      }
+    }
+  }
+}

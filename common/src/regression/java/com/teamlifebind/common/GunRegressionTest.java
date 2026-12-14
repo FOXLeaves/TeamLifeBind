@@ -24,6 +24,7 @@ final class GunRegressionTest {
     static int run() throws Exception {
         assertions = 0;
         profilesAndRegistration();
+        echoStreak();
         semiChargeAndRelease();
         releasesBetweenTicks();
         automaticAndTickGuards();
@@ -90,6 +91,19 @@ final class GunRegressionTest {
         eq(128, state.registeredWeaponCount());
         eq(Reason.INVALID_WEAPON, state.advance(null, smg, true, false, false, 0).reason());
         eq(Reason.INVALID_WEAPON, input(state, A, smg, true, false, -1).reason());
+    }
+
+    private static void echoStreak() {
+        var echo = new GunEchoStreak();
+        UUID serial = UUID.randomUUID(), replacement = UUID.randomUUID();
+        yes(!echo.hit(A, serial, B, 0) && !echo.hit(A, serial, B, 40) && echo.hit(A, serial, B, 80),
+                "three confirmed shots at the interval limit trigger once");
+        yes(!echo.hit(A, serial, B, 81) && !echo.hit(A, serial, B, 122) && !echo.hit(A, serial, B, 123),
+                "completed and expired combos restart at one");
+        yes(!echo.hit(A, replacement, B, 124) && !echo.hit(A, replacement, A, 125)
+                && !echo.hit(A, replacement, A, 126), "a new weapon or target starts its own sequence");
+        echo.cancel(A);
+        yes(!echo.hit(A, replacement, A, 127), "a miss breaks the sequence");
     }
 
     private static void semiChargeAndRelease() {

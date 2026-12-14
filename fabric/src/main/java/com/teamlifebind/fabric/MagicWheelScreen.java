@@ -17,9 +17,13 @@ public final class MagicWheelScreen extends Screen implements com.teamlifebind.a
     @Override public com.teamlifebind.aui.init.Document getLinkedDocument() { return page == null ? null : page.document(); }
     @Override public void removed() { if (page != null) { page.close(); page = null; } super.removed(); }
     @Override public boolean isPauseScreen() { return false; }
-    @Override public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        hover = page.render(graphics, mouseX, mouseY, MagicClientPresentation.hudModel(), hover,
-            NativeHudRenderer.text("wheel_hint", TeamMagicClient.WHEEL.getTranslatedKeyMessage(), TeamMagicClient.CAST.getTranslatedKeyMessage()));
+    @Override public void extractRenderState(GuiGraphicsExtractor graphics) {
+        NativeHud.Magic model = MagicClientPresentation.hudModel();
+        var key = TeamMagicClient.WHEEL.getTranslatedKeyMessage();
+        String hint = model.chantingSlot() >= 0 ? NativeHudRenderer.text("wheel_chant", key)
+            : model.channelSlot() >= 0 ? NativeHudRenderer.text("wheel_channel", key)
+            : NativeHudRenderer.text("wheel_hint", key, TeamMagicClient.CAST.getTranslatedKeyMessage());
+        hover = page.render(graphics, graphics.mouseX(), graphics.mouseY(), model, hover, hint);
     }
     @Override public boolean keyPressed(KeyEvent key) {
         if (key.key() >= com.mojang.blaze3d.platform.InputConstants.KEY_1 && key.key() <= com.mojang.blaze3d.platform.InputConstants.KEY_3) { int next = key.key() - com.mojang.blaze3d.platform.InputConstants.KEY_1; if (MagicClientPresentation.hudModel().slots().get(next).learned()) hover = next; page.keyboardSelection(); return true; }
@@ -28,9 +32,16 @@ public final class MagicWheelScreen extends Screen implements com.teamlifebind.a
         return super.keyPressed(key);
     }
     @Override public boolean mouseClicked(MouseButtonEvent key, boolean twice) { if (key.button() == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT) { int next = page.selectionAt(key.x(), key.y()); if (next >= 0) { hover = next; commit(); } return true; } return super.mouseClicked(key, twice); }
-    private void commit() { if (!committed) { committed = true; MagicClientPresentation.select(hover); } minecraft.gui.setScreen(null); }
+    private void commit() {
+        if (committed || minecraft.gui.screen() != this) return;
+        committed = true;
+        if (MagicClientPresentation.viewingWheel(minecraft)) MagicClientPresentation.select(hover);
+        minecraft.gui.setScreen(null);
+    }
     @Override public boolean keyReleased(KeyEvent key) { if (TeamMagicClient.WHEEL.matches(key)) { commit(); return true; } return super.keyReleased(key); }
     @Override public boolean mouseReleased(MouseButtonEvent key) { if (TeamMagicClient.WHEEL.matchesMouse(key)) { commit(); return true; } return super.mouseReleased(key); }
-    @Override public void tick() { if (!minecraft.isWindowActive() || !MagicClientPresentation.focus(minecraft) || minecraft.player == null || !minecraft.player.isAlive()) minecraft.gui.setScreen(null); }
+    @Override public void tick() {
+        if (minecraft.gui.screen() == this && !MagicClientPresentation.viewingWheel(minecraft)) onClose();
+    }
     @Override public void onClose() { minecraft.gui.setScreen(null); }
 }

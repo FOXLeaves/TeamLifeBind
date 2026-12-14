@@ -1,0 +1,425 @@
+{
+  "description": {
+    "translate": "enchantment.teamlifebind.seed_drill",
+    "fallback": "条播"
+  },
+  "supported_items": "#minecraft:hoes",
+  "weight": 1,
+  "max_level": 1,
+  "min_cost": {
+    "base": 9,
+    "per_level_above_first": 0
+  },
+  "max_cost": {
+    "base": 35,
+    "per_level_above_first": 0
+  },
+  "anvil_cost": 2,
+  "slots": [
+    "mainhand"
+  ],
+  "effects": {
+    "minecraft:tick": [
+      {
+        "effect": {
+          "type": "minecraft:all_of",
+          "effects": [
+            {
+              "type": "minecraft:replace_block",
+              "offset": [
+                0,
+                1,
+                0
+              ],
+              "block_state": {
+                "id": "minecraft:wheat"
+              },
+              "predicate": {
+                "type": "minecraft:would_survive",
+                "state": "minecraft:wheat"
+              },
+              "trigger_game_event": "minecraft:block_place"
+            },
+            {
+              "type": "minecraft:run_function",
+              "function": "teamlifebind:plant/wheat"
+            }
+          ]
+        },
+        "requirements": {
+          "type": "minecraft:all_of",
+          "terms": [
+            {
+              "type": "minecraft:entity_properties",
+              "entity": "this",
+              "predicate": {
+                "minecraft:periodic_tick": 5
+              }
+            },
+            {
+              "type": "minecraft:entity_properties",
+              "entity": "this",
+              "predicate": {
+                "minecraft:flags": {
+                  "is_sneaking": true
+                }
+              }
+            },
+            {
+              "type": "minecraft:entity_properties",
+              "entity": "this",
+              "predicate": {
+                "minecraft:flags": {
+                  "is_on_ground": true
+                }
+              }
+            },
+            {
+              "type": "minecraft:entity_properties",
+              "entity": "this",
+              "predicate": {
+                "minecraft:type_specific/player": {
+                  "gamemode": [
+                    "survival",
+                    "creative"
+                  ]
+                }
+              }
+            },
+            {
+              "type": "minecraft:entity_properties",
+              "entity": "this",
+              "predicate": {
+                "minecraft:equipment": {
+                  "offhand": {
+                    "items": "minecraft:wheat_seeds"
+                  }
+                }
+              }
+            },
+            {
+              "type": "minecraft:location_check",
+              "offsetY": 0,
+              "predicate": {
+                "block": {
+                  "blocks": "minecraft:farmland",
+                  "state": {}
+                }
+              }
+            },
+            {
+              "type": "minecraft:location_check",
+              "offsetY": 1,
+              "predicate": {
+                "block": {
+                  "blocks": "#minecraft:air",
+                  "state": {}
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "effect": {
+          "type": "minecraft:all_of",
+          "effects": [
+            {
+              "type": "minecraft:replace_block",
+              "offset": [
+                0,
+                1,
+                0
+              ],
+              "block_state": {
+                "id": "minecraft:beetroots"
+              },
+              "predicate": {
+                "type": "minecraft:would_survive",
+                "state": "minecraft:beetroots"
+              },
+              "trigger_game_event": "minecraft:block_place"
+            },
+            {
+              "type": "minecraft:run_function",
+              "function": "teamlifebind:plant/beetroots"
+            }
+          ]
+        },
+        "requirements": {
+          "type": "minecraft:all_of",
+          "terms": [
+            {
+              "type": "minecraft:entity_properties",
+              "entity": "this",
+              "predicate": {
+                "minecraft:periodic_tick": 5
+              }
+            },
+            {
+              "type": "minecraft:entity_properties",
+              "entity": "this",
+              "predicate": {
+                "minecraft:flags": {
+                  "is_sneaking": true
+                }
+              }
+            },
+            {
+              "type": "minecraft:entity_properties",
+              "entity": "this",
+              "predicate": {
+                "minecraft:flags": {
+                  "is_on_ground": true
+                }
+              }
+            },
+            {
+              "type": "minecraft:entity_properties",
+              "entity": "this",
+              "predicate": {
+                "minecraft:type_specific/player": {
+                  "gamemode": [
+                    "survival",
+                    "creative"
+                  ]
+                }
+              }
+            },
+            {
+              "type": "minecraft:entity_properties",
+              "entity": "this",
+              "predicate": {
+                "minecraft:equipment": {
+                  "offhand": {
+                    "items": "minecraft:beetroot_seeds"
+                  }
+                }
+              }
+            },
+            {
+              "type": "minecraft:location_check",
+              "offsetY": 0,
+              "predicate": {
+                "block": {
+                  "blocks": "minecraft:farmland",
+                  "state": {}
+                }
+              }
+            },
+            {
+              "type": "minecraft:location_check",
+              "offsetY": 1,
+              "predicate": {
+                "block": {
+                  "blocks": "#minecraft:air",
+                  "state": {}
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "effect": {
+          "type": "minecraft:all_of",
+          "effects": [
+            {
+              "type": "minecraft:replace_block",
+              "offset": [
+                0,
+                1,
+                0
+              ],
+              "block_state": {
+                "id": "minecraft:carrots"
+              },
+              "predicate": {
+                "type": "minecraft:would_survive",
+                "state": "minecraft:carrots"
+              },
+              "trigger_game_event": "minecraft:block_place"
+            },
+            {
+              "type": "minecraft:run_function",
+              "function": "teamlifebind:plant/carrots"
+            }
+          ]
+        },
+        "requirements": {
+          "type": "minecraft:all_of",
+          "terms": [
+            {
+              "type": "minecraft:entity_properties",
+              "entity": "this",
+              "predicate": {
+                "minecraft:periodic_tick": 5
+              }
+            },
+            {
+              "type": "minecraft:entity_properties",
+              "entity": "this",
+              "predicate": {
+                "minecraft:flags": {
+                  "is_sneaking": true
+                }
+              }
+            },
+            {
+              "type": "minecraft:entity_properties",
+              "entity": "this",
+              "predicate": {
+                "minecraft:flags": {
+                  "is_on_ground": true
+                }
+              }
+            },
+            {
+              "type": "minecraft:entity_properties",
+              "entity": "this",
+              "predicate": {
+                "minecraft:type_specific/player": {
+                  "gamemode": [
+                    "survival",
+                    "creative"
+                  ]
+                }
+              }
+            },
+            {
+              "type": "minecraft:entity_properties",
+              "entity": "this",
+              "predicate": {
+                "minecraft:equipment": {
+                  "offhand": {
+                    "items": "minecraft:carrot"
+                  }
+                }
+              }
+            },
+            {
+              "type": "minecraft:location_check",
+              "offsetY": 0,
+              "predicate": {
+                "block": {
+                  "blocks": "minecraft:farmland",
+                  "state": {}
+                }
+              }
+            },
+            {
+              "type": "minecraft:location_check",
+              "offsetY": 1,
+              "predicate": {
+                "block": {
+                  "blocks": "#minecraft:air",
+                  "state": {}
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "effect": {
+          "type": "minecraft:all_of",
+          "effects": [
+            {
+              "type": "minecraft:replace_block",
+              "offset": [
+                0,
+                1,
+                0
+              ],
+              "block_state": {
+                "id": "minecraft:potatoes"
+              },
+              "predicate": {
+                "type": "minecraft:would_survive",
+                "state": "minecraft:potatoes"
+              },
+              "trigger_game_event": "minecraft:block_place"
+            },
+            {
+              "type": "minecraft:run_function",
+              "function": "teamlifebind:plant/potatoes"
+            }
+          ]
+        },
+        "requirements": {
+          "type": "minecraft:all_of",
+          "terms": [
+            {
+              "type": "minecraft:entity_properties",
+              "entity": "this",
+              "predicate": {
+                "minecraft:periodic_tick": 5
+              }
+            },
+            {
+              "type": "minecraft:entity_properties",
+              "entity": "this",
+              "predicate": {
+                "minecraft:flags": {
+                  "is_sneaking": true
+                }
+              }
+            },
+            {
+              "type": "minecraft:entity_properties",
+              "entity": "this",
+              "predicate": {
+                "minecraft:flags": {
+                  "is_on_ground": true
+                }
+              }
+            },
+            {
+              "type": "minecraft:entity_properties",
+              "entity": "this",
+              "predicate": {
+                "minecraft:type_specific/player": {
+                  "gamemode": [
+                    "survival",
+                    "creative"
+                  ]
+                }
+              }
+            },
+            {
+              "type": "minecraft:entity_properties",
+              "entity": "this",
+              "predicate": {
+                "minecraft:equipment": {
+                  "offhand": {
+                    "items": "minecraft:potato"
+                  }
+                }
+              }
+            },
+            {
+              "type": "minecraft:location_check",
+              "offsetY": 0,
+              "predicate": {
+                "block": {
+                  "blocks": "minecraft:farmland",
+                  "state": {}
+                }
+              }
+            },
+            {
+              "type": "minecraft:location_check",
+              "offsetY": 1,
+              "predicate": {
+                "block": {
+                  "blocks": "#minecraft:air",
+                  "state": {}
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

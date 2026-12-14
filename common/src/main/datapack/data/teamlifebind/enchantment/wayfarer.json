@@ -1,0 +1,52 @@
+{
+  "description": {
+    "translate": "enchantment.teamlifebind.wayfarer",
+    "fallback": "驿行"
+  },
+  "supported_items": "#minecraft:enchantable/foot_armor",
+  "weight": 5,
+  "max_level": 2,
+  "min_cost": {
+    "base": 7,
+    "per_level_above_first": 11
+  },
+  "max_cost": {
+    "base": 27,
+    "per_level_above_first": 11
+  },
+  "anvil_cost": 2,
+  "slots": [
+    "feet"
+  ],
+  "effects": {
+    "minecraft:location_changed": [
+      {
+        "requirements": {
+          "type": "minecraft:entity_properties",
+          "entity": "this",
+          "predicate": {
+            "minecraft:flags": {
+              "is_on_ground": true
+            },
+            "minecraft:movement_affected_by": {
+              "block": {
+                "blocks": "#teamlifebind:road_surfaces"
+              }
+            }
+          }
+        },
+        "effect": {
+          "type": "minecraft:attribute",
+          "id": "teamlifebind:enchantment.wayfarer",
+          "attribute": "minecraft:movement_speed",
+          "operation": "add_multiplied_total",
+          "amount": {
+            "type": "minecraft:linear",
+            "base": 0.15,
+            "per_level_above_first": 0.15
+          }
+        }
+      }
+    ]
+  }
+}

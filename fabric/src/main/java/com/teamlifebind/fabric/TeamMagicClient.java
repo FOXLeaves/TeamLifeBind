@@ -21,7 +21,7 @@ public final class TeamMagicClient {
         net.fabricmc.fabric.api.client.rendering.v1.PictureInPictureRendererRegistry.register(context -> new com.teamlifebind.clientui.MagicSigilRenderer());
         KeyMappingHelper.registerKeyMapping(CAST); KeyMappingHelper.registerKeyMapping(WHEEL); KeyMappingHelper.registerKeyMapping(SCROLL); KeyMappingHelper.registerKeyMapping(HUD_EDITOR);
         ClientPlayNetworking.registerGlobalReceiver(MagicSyncPayload.TYPE, (payload, context) -> context.client().execute(() -> MagicClientPresentation.receive(payload)));
-        ClientPlayNetworking.registerGlobalReceiver(MagicScenePayload.TYPE, (payload, context) -> context.client().execute(() -> MagicShaderRenderer.accept(payload)));
+        ClientPlayNetworking.registerGlobalReceiver(MagicScenePayload.TYPE, (payload, context) -> context.client().execute(() -> MagicClientPresentation.receiveScene(payload)));
         ClientPlayNetworking.registerGlobalReceiver(WorldVfxPayload.TYPE, (payload, context) -> context.client().execute(() -> MagicShaderRenderer.acceptWorld(payload)));
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             com.teamlifebind.clientui.AuiClient.tick();

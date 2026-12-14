@@ -1,0 +1,34 @@
+advancement revoke @s only teamlifebind:range_marks
+execute anchored eyes positioned ^ ^ ^1 unless block ~ ~ ~ #minecraft:air run return run title @s actionbar {"text":"≈ 1 格","color":"aqua"}
+execute anchored eyes positioned ^ ^ ^2 unless block ~ ~ ~ #minecraft:air run return run title @s actionbar {"text":"≈ 2 格","color":"aqua"}
+execute anchored eyes positioned ^ ^ ^3 unless block ~ ~ ~ #minecraft:air run return run title @s actionbar {"text":"≈ 3 格","color":"aqua"}
+execute anchored eyes positioned ^ ^ ^4 unless block ~ ~ ~ #minecraft:air run return run title @s actionbar {"text":"≈ 4 格","color":"aqua"}
+execute anchored eyes positioned ^ ^ ^5 unless block ~ ~ ~ #minecraft:air run return run title @s actionbar {"text":"≈ 5 格","color":"aqua"}
+execute anchored eyes positioned ^ ^ ^6 unless block ~ ~ ~ #minecraft:air run return run title @s actionbar {"text":"≈ 6 格","color":"aqua"}
+execute anchored eyes positioned ^ ^ ^7 unless block ~ ~ ~ #minecraft:air run return run title @s actionbar {"text":"≈ 7 格","color":"aqua"}
+execute anchored eyes positioned ^ ^ ^8 unless block ~ ~ ~ #minecraft:air run return run title @s actionbar {"text":"≈ 8 格","color":"aqua"}
+execute anchored eyes positioned ^ ^ ^9 unless block ~ ~ ~ #minecraft:air run return run title @s actionbar {"text":"≈ 9 格","color":"aqua"}
+execute anchored eyes positioned ^ ^ ^10 unless block ~ ~ ~ #minecraft:air run return run title @s actionbar {"text":"≈ 10 格","color":"aqua"}
+execute anchored eyes positioned ^ ^ ^11 unless block ~ ~ ~ #minecraft:air run return run title @s actionbar {"text":"≈ 11 格","color":"aqua"}
+execute anchored eyes positioned ^ ^ ^12 unless block ~ ~ ~ #minecraft:air run return run title @s actionbar {"text":"≈ 12 格","color":"aqua"}
+execute anchored eyes positioned ^ ^ ^13 unless block ~ ~ ~ #minecraft:air run return run title @s actionbar {"text":"≈ 13 格","color":"aqua"}
+execute anchored eyes positioned ^ ^ ^14 unless block ~ ~ ~ #minecraft:air run return run title @s actionbar {"text":"≈ 14 格","color":"aqua"}
+execute anchored eyes positioned ^ ^ ^15 unless block ~ ~ ~ #minecraft:air run return run title @s actionbar {"text":"≈ 15 格","color":"aqua"}
+execute anchored eyes positioned ^ ^ ^16 unless block ~ ~ ~ #minecraft:air run return run title @s actionbar {"text":"≈ 16 格","color":"aqua"}
+execute anchored eyes positioned ^ ^ ^17 unless block ~ ~ ~ #minecraft:air run return run title @s actionbar {"text":"≈ 17 格","color":"aqua"}
+execute anchored eyes positioned ^ ^ ^18 unless block ~ ~ ~ #minecraft:air run return run title @s actionbar {"text":"≈ 18 格","color":"aqua"}
+execute anchored eyes positioned ^ ^ ^19 unless block ~ ~ ~ #minecraft:air run return run title @s actionbar {"text":"≈ 19 格","color":"aqua"}
+execute anchored eyes positioned ^ ^ ^20 unless block ~ ~ ~ #minecraft:air run return run title @s actionbar {"text":"≈ 20 格","color":"aqua"}
+execute anchored eyes positioned ^ ^ ^21 unless block ~ ~ ~ #minecraft:air run return run title @s actionbar {"text":"≈ 21 格","color":"aqua"}
+execute anchored eyes positioned ^ ^ ^22 unless block ~ ~ ~ #minecraft:air run return run title @s actionbar {"text":"≈ 22 格","color":"aqua"}
+execute anchored eyes positioned ^ ^ ^23 unless block ~ ~ ~ #minecraft:air run return run title @s actionbar {"text":"≈ 23 格","color":"aqua"}
+execute anchored eyes positioned ^ ^ ^24 unless block ~ ~ ~ #minecraft:air run return run title @s actionbar {"text":"≈ 24 格","color":"aqua"}
+execute anchored eyes positioned ^ ^ ^25 unless block ~ ~ ~ #minecraft:air run return run title @s actionbar {"text":"≈ 25 格","color":"aqua"}
+execute anchored eyes positioned ^ ^ ^26 unless block ~ ~ ~ #minecraft:air run return run title @s actionbar {"text":"≈ 26 格","color":"aqua"}
+execute anchored eyes positioned ^ ^ ^27 unless block ~ ~ ~ #minecraft:air run return run title @s actionbar {"text":"≈ 27 格","color":"aqua"}
+execute anchored eyes positioned ^ ^ ^28 unless block ~ ~ ~ #minecraft:air run return run title @s actionbar {"text":"≈ 28 格","color":"aqua"}
+execute anchored eyes positioned ^ ^ ^29 unless block ~ ~ ~ #minecraft:air run return run title @s actionbar {"text":"≈ 29 格","color":"aqua"}
+execute anchored eyes positioned ^ ^ ^30 unless block ~ ~ ~ #minecraft:air run return run title @s actionbar {"text":"≈ 30 格","color":"aqua"}
+execute anchored eyes positioned ^ ^ ^31 unless block ~ ~ ~ #minecraft:air run return run title @s actionbar {"text":"≈ 31 格","color":"aqua"}
+execute anchored eyes positioned ^ ^ ^32 unless block ~ ~ ~ #minecraft:air run return run title @s actionbar {"text":"≈ 32 格","color":"aqua"}
+title @s actionbar {"text":"超出 32 格","color":"gray"}

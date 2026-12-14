@@ -26,7 +26,7 @@ public final class ArchiveChrome {
             try (var ignored = Document.withContext(document)) {
                 document.body.setAttribute("data-family", family);
                 text("archive-section", ArchiveTheme.tr("family." + family));
-                text("archive-title", family.equals("title") ? "TEAM LIFE BIND" : screen.getTitle().getString());
+                text("archive-title", family.equals("title") ? "TeamLifeBind" : screen.getTitle().getString());
                 text("archive-subtitle", ArchiveTheme.tr("intro." + family));
                 text("archive-hint", ArchiveTheme.tr("hint." + (screen instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> ? "container" : "screen")));
             }

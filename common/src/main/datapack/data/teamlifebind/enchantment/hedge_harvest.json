@@ -1,0 +1,48 @@
+{
+  "description": {
+    "translate": "enchantment.teamlifebind.hedge_harvest",
+    "fallback": "采篱"
+  },
+  "supported_items": "minecraft:shears",
+  "weight": 4,
+  "max_level": 1,
+  "min_cost": {
+    "base": 10,
+    "per_level_above_first": 0
+  },
+  "max_cost": {
+    "base": 30,
+    "per_level_above_first": 0
+  },
+  "anvil_cost": 2,
+  "slots": [
+    "mainhand"
+  ],
+  "effects": {
+    "minecraft:tick": [
+      {
+        "requirements": {
+          "type": "minecraft:entity_properties",
+          "entity": "this",
+          "predicate": {
+            "minecraft:periodic_tick": 20,
+            "minecraft:flags": {
+              "is_sneaking": true,
+              "is_on_ground": true
+            },
+            "minecraft:type_specific/player": {
+              "gamemode": [
+                "survival",
+                "creative"
+              ]
+            }
+          }
+        },
+        "effect": {
+          "type": "minecraft:run_function",
+          "function": "teamlifebind:harvest_hedge"
+        }
+      }
+    ]
+  }
+}

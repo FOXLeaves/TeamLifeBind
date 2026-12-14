@@ -1,0 +1,50 @@
+{
+  "description": {
+    "translate": "enchantment.teamlifebind.glacier_ring",
+    "fallback": "冰环"
+  },
+  "supported_items": "#minecraft:enchantable/mace",
+  "weight": 1,
+  "max_level": 1,
+  "min_cost": {
+    "base": 9,
+    "per_level_above_first": 0
+  },
+  "max_cost": {
+    "base": 35,
+    "per_level_above_first": 0
+  },
+  "anvil_cost": 2,
+  "slots": [
+    "mainhand"
+  ],
+  "effects": {
+    "minecraft:post_attack": [
+      {
+        "enchanted": "attacker",
+        "affected": "victim",
+        "effect": {
+          "type": "minecraft:run_function",
+          "function": "teamlifebind:glacier_ring"
+        },
+        "requirements": {
+          "type": "minecraft:damage_source_properties",
+          "predicate": {
+            "tags": [
+              {
+                "id": "#minecraft:mace_smash",
+                "expected": true
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  "exclusive_set": [
+    "teamlifebind:impact_guard",
+    "teamlifebind:fault_line",
+    "teamlifebind:rally_impact",
+    "teamlifebind:broken_bell"
+  ]
+}

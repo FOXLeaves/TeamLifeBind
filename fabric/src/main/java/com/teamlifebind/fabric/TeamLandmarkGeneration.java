@@ -1,6 +1,7 @@
 package com.teamlifebind.fabric;
 
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import com.teamlifebind.arena.ArenaDimensions;
 import com.teamlifebind.common.LandmarkLoot;
 import com.teamlifebind.common.LandmarkPlacement;
 import com.teamlifebind.common.LandmarkStructures;
@@ -42,7 +43,7 @@ public final class TeamLandmarkGeneration {
         // A WorldGenRegion supplies a bounded write neighbourhood and serializes overlapping generation work.
         if (!(world instanceof WorldGenRegion region) || !world.dimensionType().hasSkyLight()
                 || world.dimensionType().hasCeiling() || world.dimensionType().hasEnderDragonFight()
-                || world.getLevel().dimension().identifier().getPath().equals("lobby_overworld")) return;
+                || !ArenaDimensions.OVERWORLD.equals(world.getLevel().dimension())) return;
         int chunkX = owner.getPos().x(), chunkZ = owner.getPos().z();
         var candidate = LandmarkPlacement.candidate(seed, Math.floorDiv(chunkX, 32), Math.floorDiv(chunkZ, 32));
         if (chunkX != candidate.ownerChunkX() || chunkZ != candidate.ownerChunkZ()) return;

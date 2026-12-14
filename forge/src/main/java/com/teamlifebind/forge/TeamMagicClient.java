@@ -21,7 +21,7 @@ public final class TeamMagicClient {
         net.minecraftforge.client.event.RegisterPictureInPictureRendererEvent.BUS.addListener(event -> event.register(new com.teamlifebind.clientui.ArchiveBackdropRenderer()));
         net.minecraftforge.client.event.RegisterPictureInPictureRendererEvent.BUS.addListener(event -> event.register(new com.teamlifebind.clientui.MagicSigilRenderer()));
         TeamMagicNetwork.registerClientSync(MagicClientPresentation::receive);
-        TeamMagicNetwork.registerClientScene(MagicShaderRenderer::accept);
+        TeamMagicNetwork.registerClientScene(MagicClientPresentation::receiveScene);
         WorldVfxNetwork.registerClient(MagicShaderRenderer::acceptWorld);
         RegisterKeyMappingsEvent.BUS.addListener(event -> { event.register(CAST); event.register(WHEEL); event.register(SCROLL); event.register(HUD_EDITOR); });
         TickEvent.ClientTickEvent.Post.BUS.addListener(TeamMagicClient::tick);

@@ -1,0 +1,31 @@
+{
+  "description": {
+    "translate": "enchantment.teamlifebind.high_step",
+    "fallback": "轻登"
+  },
+  "supported_items": "#minecraft:enchantable/foot_armor",
+  "weight": 3,
+  "max_level": 1,
+  "min_cost": {
+    "base": 15,
+    "per_level_above_first": 0
+  },
+  "max_cost": {
+    "base": 35,
+    "per_level_above_first": 0
+  },
+  "anvil_cost": 2,
+  "slots": [
+    "feet"
+  ],
+  "effects": {
+    "minecraft:attributes": [
+      {
+        "id": "teamlifebind:enchantment.high_step",
+        "attribute": "minecraft:step_height",
+        "operation": "add_value",
+        "amount": 0.5
+      }
+    ]
+  }
+}

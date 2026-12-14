@@ -1,0 +1,290 @@
+{
+  "type": "minecraft:notice",
+  "title": "附魔图鉴 · 鞘翅",
+  "external_title": "鞘翅  (8)",
+  "body": [
+    {
+      "type": "minecraft:plain_message",
+      "contents": {
+        "text": "",
+        "extra": [
+          "上格放 ",
+          {
+            "translate": "item.minecraft.phantom_membrane",
+            "fallback": "幻翼膜",
+            "color": "gold"
+          },
+          "，下格材料见各条。\n书居中，左右各一块青金石块，四角留空。\n同组只能选一种。用铁砧将书转移到装备。"
+        ]
+      },
+      "width": 246
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:campfire"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.smoke_rider",
+              "fallback": "乘烟",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " II",
+              "color": "aqua"
+            },
+            "\n下格放 ",
+            {
+              "translate": "block.minecraft.campfire",
+              "fallback": "营火",
+              "color": "gold"
+            },
+            "\n滑翔时掠过营火或灵魂营火上方的烟柱，翼下会扬起白雾并获得升力。平视穿过时升力最大，II 级更强。可沿航线放置点燃的营火，供低空滑翔时爬升。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:obsidian"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.wing_buffer",
+              "fallback": "护翼",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " II",
+              "color": "aqua"
+            },
+            "\n下格放 ",
+            {
+              "translate": "block.minecraft.obsidian",
+              "fallback": "黑曜石",
+              "color": "gold"
+            },
+            "\n滑翔撞墙时获得 4 或 8 点碰撞保护，可和乘烟装在同一副鞘翅上。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:wind_charge"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.jetstream",
+              "fallback": "顺风",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " II",
+              "color": "aqua"
+            },
+            {
+              "text": "  [翼控]",
+              "color": "light_purple"
+            },
+            "\n下格放 ",
+            {
+              "translate": "item.minecraft.wind_charge",
+              "fallback": "风弹",
+              "color": "gold"
+            },
+            "\n滑翔时按住潜行，每秒沿视线加速一次并消耗 1 点耐久。II 级推力更强。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:blaze_powder"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.thermal",
+              "fallback": "热升",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " II",
+              "color": "aqua"
+            },
+            {
+              "text": "  [翼控]",
+              "color": "light_purple"
+            },
+            "\n下格放 ",
+            {
+              "translate": "item.minecraft.blaze_powder",
+              "fallback": "烈焰粉",
+              "color": "gold"
+            },
+            "\n在下界滑翔时按潜行，每秒借热流上升并消耗 1 点耐久。平视升力最大。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:feather"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.wing_brake",
+              "fallback": "逆风",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " I",
+              "color": "aqua"
+            },
+            {
+              "text": "  [翼控]",
+              "color": "light_purple"
+            },
+            "\n下格放 ",
+            {
+              "translate": "item.minecraft.feather",
+              "fallback": "羽毛",
+              "color": "gold"
+            },
+            "\n向前滑翔时按潜行，每秒施加一次向后的水平推力，适合减速进场，消耗 1 点耐久。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:sea_lantern"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.flight_beacon",
+              "fallback": "航灯",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " I",
+              "color": "aqua"
+            },
+            "\n下格放 ",
+            {
+              "translate": "block.minecraft.sea_lantern",
+              "fallback": "海晶灯",
+              "color": "gold"
+            },
+            "\n滑翔时发光并拖出亮点，同行者可以看见你的航迹。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:lightning_rod"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.storm_sail",
+              "fallback": "雷翼",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " I",
+              "color": "aqua"
+            },
+            "\n下格放 ",
+            {
+              "translate": "block.minecraft.lightning_rod",
+              "fallback": "避雷针",
+              "color": "gold"
+            },
+            "\n滑翔中免疫闪电直接伤害，并在雷暴期间获得 5 点弹射物保护。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:iron_ingot"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.canvas_mail",
+              "fallback": "铠翼",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " II",
+              "color": "aqua"
+            },
+            "\n下格放 ",
+            {
+              "translate": "item.minecraft.iron_ingot",
+              "fallback": "铁锭",
+              "color": "gold"
+            },
+            "\n穿戴时增加 2／4 点护甲，地面移速降低 6%。"
+          ]
+        },
+        "width": 246
+      }
+    }
+  ],
+  "action": {
+    "label": "返回装备目录",
+    "action": {
+      "type": "minecraft:show_dialog",
+      "dialog": "teamlifebind:field_guide"
+    }
+  }
+}

@@ -1,4 +1,4 @@
-"""Build the pinned AUI HTML/CSS client engine for Minecraft 26.3.
+"""Build the pinned AUI HTML/CSS client engine for Minecraft 26.4.
 
 The upstream files in vendor/apricityui remain unchanged. Platform overrides
 are maintained separately and the engine is namespaced to coexist with AUI.
@@ -29,6 +29,11 @@ def relocate(text):
     return (text.replace("com.sighs.apricityui", "com.teamlifebind.aui")
             .replace("com/sighs/apricityui", "com/teamlifebind/aui")
             .replace("com.teamlifebind.aui.neoforge", "com.teamlifebind.aui.platform")
+            .replace("com.mojang.blaze3d.systems.ScissorState", "com.mojang.renderpearl.util.ScissorState")
+            .replace("com.mojang.renderpearl.api.pipeline.RenderPipeline", "com.mojang.blaze3d.pipeline.RenderPipeline")
+            .replace("Mth.clamp(", "Math.clamp(")
+            .replace("RenderSetup.builder(pipeline)", "RenderSetup.nonOitBuilder(pipeline)")
+            .replace("GpuFormat.RGBA8_UNORM, ColorTargetState.WRITE_ALL", "ColorTargetState.WRITE_ALL")
             .replace("apricityui", "tlb_aui"))
 
 
@@ -55,7 +60,7 @@ def prepare(destination):
     expected = set()
     for key, content in sources.items():
         target = destination / "java/com/teamlifebind/aui" / key.replace("neoforge/", "platform/")
-        notice = "// ApricityUI 1.3.0.1, LGPL-2.1; embedded 26.3 port by TeamLifeBind. See vendor/apricityui.\n"
+        notice = "// ApricityUI 1.3.0.1, LGPL-2.1; embedded 26.4 port by TeamLifeBind. See vendor/apricityui.\n"
         put(target, (notice + relocate(content)).encode("utf-8"))
         expected.add(target)
     for key, content in resources.items():

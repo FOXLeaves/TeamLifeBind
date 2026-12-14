@@ -6,6 +6,7 @@ import java.nio.file.Path;
 import java.util.List;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -13,6 +14,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 /** Isolated loopback fixture. Read the same world frame before and after the production VFX pass. */
 public final class GunWorkshopProbe {
     public static final boolean ENABLED = Boolean.getBoolean("teamlifebind.gun.workshop.test");
+    private static final String WEAPON = System.getProperty("teamlifebind.gun.workshop.weapon", "assault_rifle");
     private static final String SERIAL = "a9174232-752d-4dc7-94eb-ab04645035a6";
     private static CameraType wanted;
     private static int changed;
@@ -54,7 +56,7 @@ public final class GunWorkshopProbe {
                 mc.gui.setScreen(null);
                 host.request("fit", "gamemode survival $PLAYER", "tp $PLAYER 0.5 106 0.5 0 0",
                     "fill -2 105 -2 2 105 2 minecraft:stone", "clear $PLAYER", 
-                    "item replace entity $PLAYER weapon.offhand with teamlifebind:assault_rifle[minecraft:custom_data={tlb_gun_serial:'" + SERIAL + "',tlb_gun_ammo:20}]",
+                    "item replace entity $PLAYER weapon.offhand with teamlifebind:" + WEAPON + "[minecraft:custom_data={tlb_gun_serial:'" + SERIAL + "',tlb_gun_ammo:20}]",
                     "item replace entity $PLAYER weapon.mainhand with teamlifebind:wide_lens 2");
             }
             case 1 -> {
@@ -91,19 +93,29 @@ public final class GunWorkshopProbe {
                     "item replace entity $PLAYER weapon.offhand with minecraft:air");
             }
             case 8 -> {
-                if (!item(player.getMainHandItem()).equals("assault_rifle")) return false;
+                if (!item(player.getMainHandItem()).equals(WEAPON)) return false;
+                mc.gui.setScreen(new InventoryScreen(player));
+            }
+            case 9 -> {
+                if (!(mc.gui.screen() instanceof InventoryScreen) || AuiScreenTransitions.active()) return false;
+                var document = ArchivePresenter.document();
+                if (document == null || !AuiPageReadiness.ready(document)) return false;
+                AuiInkSelfTest.readbackFrame(mc.gameRenderer.mainRenderTarget(), out.resolve(WEAPON + "-inventory.png"));
+                mc.gui.setScreen(null);
+            }
+            case 10 -> {
                 mc.options.setCameraType(VIEWS[view]);
                 player.setXRot(0); player.setYRot(0);
                 mc.mouseHandler.grabMouse();
                 wanted = VIEWS[view]; changed = 0;
             }
-            case 9 -> {
+            case 11 -> {
                 mc.options.keyAttack.setDown(true);
                 if (changed == 0) return false;
                 mc.options.keyAttack.setDown(false);
-                evidence.add("PASS GUN_VIEW " + wanted + " pixels=" + changed);
+                evidence.add("PASS GUN_VIEW " + wanted + " weapon=" + WEAPON + " pixels=" + changed);
                 wanted = null;
-                if (++view < VIEWS.length) { step = 8; ticks = 0; return false; }
+                if (++view < VIEWS.length) { step = 10; ticks = 0; return false; }
                 mc.options.setCameraType(CameraType.FIRST_PERSON);
                 return true;
             }

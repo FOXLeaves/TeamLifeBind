@@ -230,7 +230,7 @@ public final class GunClientPresentation {
             double aiming = MOTION.frame(1.0D).aim();
             float pitch = (float) (MOTION.profile().pitchKickDegrees() * (1.0D - aiming * 0.35D));
             if (grip != null) pitch *= (float) grip.kick;
-            client.player.setXRot(Mth.clamp(client.player.getXRot() - pitch, -90.0F, 90.0F));
+            client.player.setXRot(Math.clamp(client.player.getXRot() - pitch, -90.0F, 90.0F));
             double direction = (payload.sequence() % 2L == 0L ? 1.0D : -1.0D);
             client.player.setYRot(client.player.getYRot() + (float) (direction * pitch * 0.08D));
         }

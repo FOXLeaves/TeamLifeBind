@@ -134,15 +134,15 @@ public class ApricityScreen extends Screen implements AuiLinkedScreen {
      * of inside the render method.
      */
     @Override
-    public void extractBackground(@NonNull GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick) {
+    public void extractBackground(@NonNull GuiGraphicsExtractor guiGraphics) {
         if (showDefaultBackground) {
-            super.extractBackground(guiGraphics, mouseX, mouseY, partialTick);
+            super.extractBackground(guiGraphics);
         }
     }
 
     @Override
-    public void extractRenderState(@NonNull GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick) {
-        super.extractRenderState(guiGraphics, mouseX, mouseY, partialTick);
+    public void extractRenderState(@NonNull GuiGraphicsExtractor guiGraphics) {
+        super.extractRenderState(guiGraphics);
         // AuiLinkedScreens submit the UI PIP state themselves (above the
         // vanilla background, below extractor-drawn content); Client.drawScreen
         // skips its own submission for them and only adds the pseudo-cursor.

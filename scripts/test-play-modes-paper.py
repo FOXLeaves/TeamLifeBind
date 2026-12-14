@@ -12,7 +12,7 @@ import zipfile
 root = Path(__file__).resolve().parents[1]
 out = root / '.tools/modes-paper-probe'
 out.mkdir(parents=True, exist_ok=True)
-fixture = root / '.tools/smoke-26.3/server'
+fixture = root / '.tools/smoke-26.4/server'
 jdk = root / '.tools/jdk26-extract/jdk-26.0.2.1+1/bin'
 production = root / 'server/build/libs/TeamLifeBind-0.7.0-server.jar'
 overlay = {}
@@ -40,7 +40,7 @@ with zipfile.ZipFile(io.BytesIO(production.read_bytes())) as old, zipfile.ZipFil
     for name, data in overlay.items(): new.writestr(name, data)
 classes = out / 'classes'
 classes.mkdir(exist_ok=True)
-classpath = os.pathsep.join(map(str, [targeted, fixture / 'versions/26.3/paper-26.3.jar', *(fixture / 'libraries').rglob('*.jar')]))
+classpath = os.pathsep.join(map(str, [targeted, fixture / 'versions/26.4/paper-26.4.jar', *(fixture / 'libraries').rglob('*.jar')]))
 arguments = ['--release', '26', '-encoding', 'UTF-8', '-cp', classpath, '-d', str(classes), str(root / 'scripts/probes/PaperPlayModesProbe.java')]
 argfile = out / 'compile.args'
 argfile.write_text('\n'.join(json.dumps(value) for value in arguments), encoding='utf-8')
@@ -49,7 +49,7 @@ compiled = subprocess.run([str(jdk / 'javac.exe'), '@' + str(argfile)], cwd=root
 if compiled.returncode:
     print(compiled.stdout + compiled.stderr)
     raise SystemExit(compiled.returncode)
-(classes / 'plugin.yml').write_text("name: TLBPaperPlayModesProbe\nversion: '1.0'\nmain: PaperPlayModesProbe\napi-version: '26.3'\ndepend: [TeamLifeBind]\n", encoding='utf-8')
+(classes / 'plugin.yml').write_text("name: TLBPaperPlayModesProbe\nversion: '1.0'\nmain: PaperPlayModesProbe\napi-version: '26.4'\ndepend: [TeamLifeBind]\n", encoding='utf-8')
 subprocess.run([str(jdk / 'jar.exe'), '--create', '--file', str(out / 'probe.jar'), '-C', str(classes), '.'], check=True)
 files = [fixture / 'plugins/TeamLifeBind-server.jar', fixture / 'plugins/TLBPaperPlayModesProbe.jar',
          fixture / 'server.properties', fixture / 'bukkit.yml', fixture / 'spigot.yml', fixture / 'usercache.json',
@@ -72,7 +72,7 @@ try:
     shutil.copyfile(targeted, files[0]); shutil.copyfile(out / 'probe.jar', files[1])
     result = subprocess.run([sys.executable, str(root / '.tools/smoke-server.py'), '--cwd', str(fixture),
         '--log', str(out / 'actual-paper.log'), '--wait-probe', '--probe-marker', 'TLB_PAPER_PLAY_MODES_PROBE', '--',
-        str(jdk / 'java.exe'), '-Xms512M', '-Xmx2G', '-jar', str(root / '.tools/paper-26.3-175.jar'), 'nogui'],
+        str(jdk / 'java.exe'), '-Xms512M', '-Xmx2G', '-jar', str(root / '.tools/paper-26.4-64.jar'), 'nogui'],
         cwd=root, capture_output=True, text=True, encoding='utf-8', errors='replace')
     (out / 'driver.log').write_text(result.stdout + result.stderr, encoding='utf-8')
     print('\n'.join(line for line in result.stdout.splitlines() if 'PLAY_MODES_PROBE' in line or 'ready=' in line))

@@ -69,10 +69,11 @@ public final class TeamLifeBindListener implements Listener {
         event.getDrops().replaceAll(LegacyItemMigration::retire);
         event.getDrops().removeIf(TeamMagicController::isTestFocus);
         event.getDrops().removeIf(plugin::isSupplyBoatItem);
+        String cause = event.getDeathMessage();
         if (plugin.isMatchRunning()) {
             event.setDeathMessage(null);
         }
-        plugin.handlePlayerDeath(event.getEntity());
+        plugin.handlePlayerDeath(event.getEntity(), cause);
     }
 
     @EventHandler(ignoreCancelled = true)

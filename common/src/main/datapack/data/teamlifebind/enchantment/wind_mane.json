@@ -1,0 +1,46 @@
+{
+  "description": {
+    "translate": "enchantment.teamlifebind.wind_mane",
+    "fallback": "风鬃"
+  },
+  "supported_items": [
+    "minecraft:leather_horse_armor",
+    "minecraft:copper_horse_armor",
+    "minecraft:iron_horse_armor",
+    "minecraft:golden_horse_armor",
+    "minecraft:diamond_horse_armor",
+    "minecraft:netherite_horse_armor"
+  ],
+  "weight": 1,
+  "max_level": 2,
+  "min_cost": {
+    "base": 9,
+    "per_level_above_first": 10
+  },
+  "max_cost": {
+    "base": 35,
+    "per_level_above_first": 10
+  },
+  "anvil_cost": 2,
+  "slots": [
+    "body"
+  ],
+  "effects": {
+    "minecraft:attributes": [
+      {
+        "attribute": "minecraft:movement_speed",
+        "amount": {
+          "type": "minecraft:linear",
+          "base": 0.1,
+          "per_level_above_first": 0.1
+        },
+        "operation": "add_multiplied_total",
+        "id": "teamlifebind:enchantment.wind_mane.movement_speed"
+      }
+    ]
+  },
+  "exclusive_set": [
+    "teamlifebind:leaping_mane",
+    "teamlifebind:crag_walker"
+  ]
+}

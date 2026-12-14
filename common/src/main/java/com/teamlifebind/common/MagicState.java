@@ -217,6 +217,20 @@ public final class MagicState {
     public synchronized void resetAll() { players.clear(); }
     public synchronized void clearSession() { resetAll(); }
     public synchronized int playerCount() { return players.size(); }
+    public synchronized boolean hasPlayer(UUID playerId) { return players.containsKey(playerId); }
+
+    /** Short-lived rollback for one synchronous item/knowledge change on the server thread.
+     * A disk snapshot would lose pending casts, the regeneration clock and the per-tick guard. */
+    public synchronized Runnable rollbackPoint(UUID playerId) {
+        PlayerState current = players.get(playerId);
+        PlayerState before = current == null ? null : new PlayerState(current);
+        return () -> {
+            synchronized (MagicState.this) {
+                if (before == null) players.remove(playerId);
+                else players.put(playerId, before);
+            }
+        };
+    }
 
     /** Export before logout/remove. Adapters can subtract offline wall time from remaining cooldowns. */
     public synchronized SavedPlayer exportPlayer(UUID playerId, long tick) {
@@ -232,13 +246,9 @@ public final class MagicState {
         return new SavedPlayer(snapshot.learned(), snapshot.selectedSlot(), snapshot.mana(), snapshot.maxMana(), cooldowns);
     }
 
-    /**
-     * Restores an unloaded UUID atomically. Invalid data, a loaded UUID or the player capacity
-     * returns false without modifying state. Never overwrite a live caster from saved data.
-     */
-    public synchronized boolean restorePlayer(UUID playerId, SavedPlayer saved, long tick) {
-        if (playerId == null || saved == null || tick < 0 || players.containsKey(playerId)
-            || players.size() >= MAX_PLAYERS || saved.learned().size() > MAX_LEARNED
+    /** Validate disk records without allocating an active caster or reserving a player slot. */
+    static boolean validSavedPlayer(SavedPlayer saved) {
+        if (saved == null || saved.learned().size() > MAX_LEARNED
             || saved.maxMana() < INITIAL_MANA || saved.maxMana() > MAX_MANA
             || (saved.maxMana() - INITIAL_MANA) % APPLE_INCREMENT != 0
             || saved.mana() < 0 || saved.mana() > saved.maxMana()
@@ -255,6 +265,16 @@ public final class MagicState {
             if (spell == null || !spell.id().equals(entry.getKey()) || entry.getValue() < 0
                 || entry.getValue() > spell.cooldownTicks()) return false;
         }
+        return true;
+    }
+
+    /**
+     * Restores an unloaded UUID atomically. Invalid data, a loaded UUID or the player capacity
+     * returns false without modifying state. Never overwrite a live caster from saved data.
+     */
+    public synchronized boolean restorePlayer(UUID playerId, SavedPlayer saved, long tick) {
+        if (playerId == null || tick < 0 || players.containsKey(playerId)
+            || players.size() >= MAX_PLAYERS || !validSavedPlayer(saved)) return false;
         PlayerState player = new PlayerState();
         player.learned.addAll(saved.learned());
         player.selectedSlot = saved.selectedSlot();
@@ -347,5 +367,19 @@ public final class MagicState {
         long regenAllowed;
         long regenAnchor;
         CastToken pending;
+
+        PlayerState() { }
+        PlayerState(PlayerState other) {
+            learned.addAll(other.learned);
+            cooldowns.putAll(other.cooldowns);
+            selectedSlot = other.selectedSlot;
+            mana = other.mana;
+            maxMana = other.maxMana;
+            lastClock = other.lastClock;
+            lastCastTick = other.lastCastTick;
+            regenAllowed = other.regenAllowed;
+            regenAnchor = other.regenAnchor;
+            pending = other.pending;
+        }
     }
 }

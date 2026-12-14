@@ -1,0 +1,25 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "group": "teamlifebind:books/hoe",
+  "show_notification": false,
+  "pattern": [
+    " A ",
+    "LBL",
+    " C "
+  ],
+  "key": {
+    "A": "minecraft:wheat",
+    "L": "minecraft:lapis_block",
+    "B": "minecraft:book",
+    "C": "minecraft:pumpkin_seeds"
+  },
+  "result": {
+    "id": "minecraft:enchanted_book",
+    "components": {
+      "minecraft:stored_enchantments": {
+        "teamlifebind:vineyard": 1
+      }
+    }
+  }
+}

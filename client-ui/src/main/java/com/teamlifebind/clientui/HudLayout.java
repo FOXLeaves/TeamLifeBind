@@ -40,7 +40,7 @@ public final class HudLayout {
                 double scale=Math.min(placement.scale(),Math.min(document.getViewportSize().width()/Math.max(1,naturalWidth),document.getViewportSize().height()/Math.max(1,naturalHeight)));
                 double w=naturalWidth*scale,h=naturalHeight*scale;
                 double x=placement.x()*Math.max(0,document.getViewportSize().width()-w),y=placement.y()*Math.max(0,document.getViewportSize().height()-h);
-                String style=original+";left:"+x+"px;top:"+y+"px;right:auto;bottom:auto;transform:scale("+scale+");transform-origin:top left;margin:0";
+                String style=original+";position:fixed;left:"+x+"px;top:"+y+"px;right:auto;bottom:auto;transform:scale("+scale+");transform-origin:top left;margin:0";
                 if(!style.equals(current))node.setAttribute("style",style);applied.put(node,new Applied(original,style,scale));
             }
         }

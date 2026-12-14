@@ -1,0 +1,57 @@
+{
+  "description": {
+    "translate": "enchantment.teamlifebind.impact_guard",
+    "fallback": "镇岳"
+  },
+  "supported_items": "#minecraft:enchantable/mace",
+  "exclusive_set": "minecraft:wind_burst",
+  "weight": 2,
+  "max_level": 2,
+  "min_cost": {
+    "base": 14,
+    "per_level_above_first": 10
+  },
+  "max_cost": {
+    "base": 34,
+    "per_level_above_first": 10
+  },
+  "anvil_cost": 4,
+  "slots": [
+    "mainhand"
+  ],
+  "effects": {
+    "minecraft:post_attack": [
+      {
+        "enchanted": "attacker",
+        "affected": "attacker",
+        "requirements": {
+          "type": "minecraft:damage_source_properties",
+          "predicate": {
+            "tags": [
+              {
+                "id": "#minecraft:mace_smash",
+                "expected": true
+              }
+            ]
+          }
+        },
+        "effect": {
+          "type": "minecraft:apply_mob_effect",
+          "to_apply": "minecraft:resistance",
+          "min_duration": {
+            "type": "minecraft:linear",
+            "base": 2,
+            "per_level_above_first": 2
+          },
+          "max_duration": {
+            "type": "minecraft:linear",
+            "base": 2,
+            "per_level_above_first": 2
+          },
+          "min_amplifier": 0,
+          "max_amplifier": 0
+        }
+      }
+    ]
+  }
+}

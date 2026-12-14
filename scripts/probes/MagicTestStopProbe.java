@@ -2,8 +2,14 @@ package com.teamlifebind.probe;
 
 import com.mojang.authlib.GameProfile;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import com.teamlifebind.common.MagicHitFeedback;
 import com.teamlifebind.common.MagicState;
+import com.teamlifebind.common.MagicProfileStore;
+import net.minecraft.world.level.storage.LevelResource;
 import com.teamlifebind.fabric.MagicSyncPayload;
+import com.teamlifebind.fabric.MagicScenePayload;
+import com.teamlifebind.common.SpellCatalogue;
+import com.teamlifebind.fabric.MagicInputPayload;
 import com.teamlifebind.fabric.TeamLifeBindFabric;
 import com.teamlifebind.fabric.TeamMagicController;
 import com.teamlifebind.fabric.TeamMagicItem;
@@ -25,6 +31,7 @@ import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
+import net.minecraft.network.protocol.game.ClientboundSetActionBarTextPacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
@@ -43,6 +50,9 @@ import net.minecraft.world.item.ItemStack;
 public final class MagicTestStopProbe implements ModInitializer {
     private static final String MARKER = "TLB_MAGIC_TESTSTOP_PROBE";
     private final List<MagicSyncPayload> hud = new ArrayList<>();
+    private final List<MagicScenePayload> scenes = new ArrayList<>();
+    private final List<String> overlays = new ArrayList<>();
+    private int hitMessages;
     private MinecraftServer server;
     private Object manager;
     private TeamMagicController magic;
@@ -51,23 +61,30 @@ public final class MagicTestStopProbe implements ModInitializer {
     private int waited, assertions;
 
     @Override public void onInitialize() {
-        ServerLifecycleEvents.SERVER_STARTED.register(value -> server = value);
+        ServerLifecycleEvents.SERVER_STARTED.register(value -> {
+            Path world = value.getWorldPath(LevelResource.ROOT).toAbsolutePath().normalize();
+            Path fixture = Path.of("").toAbsolutePath().normalize();
+            if (world.equals(fixture.resolve("magic-profile-fixture"))
+                    && fixture.getParent() != null && fixture.getParent().getParent() != null
+                    && fixture.getParent().getParent().endsWith(Path.of(".tools", "magic-teststop-regression"))) {
+                server = value;
+            }
+        });
         ServerTickEvents.END_SERVER_TICK.register(value -> {
-            if (server != null && ++waited == 20) run();
+            if (server != null && ++waited == 20) {
+                try { run(); } finally { server.halt(false); }
+            }
         });
     }
 
     @SuppressWarnings("unchecked") private void run() {
         List<ServerPlayer> players = null;
         Map<UUID, ServerPlayer> byId = null;
-        Path persistence = server.getServerDirectory().resolve("config/teamlifebind-magic.properties");
-        byte[] saved = null;
-        boolean existed = false, passed = false;
+        Path world = server.getWorldPath(LevelResource.ROOT).toAbsolutePath().normalize();
+        boolean passed = false;
         long oldClock = 0;
         try {
-            check(persistence.toAbsolutePath().normalize().toString().contains(".tools"), "isolated fixture path");
-            existed = Files.exists(persistence);
-            if (existed) saved = Files.readAllBytes(persistence);
+            check(world.equals(Path.of("magic-profile-fixture").toAbsolutePath().normalize()), "isolated fixture path");
             manager = field(TeamLifeBindFabric.class, null, "MANAGER");
             magic = (TeamMagicController) method(manager.getClass(), "magic").invoke(manager);
             oldClock = clock();
@@ -80,11 +97,15 @@ public final class MagicTestStopProbe implements ModInitializer {
             player = createPlayer(level);
             players.add(player);
             byId.put(player.getUUID(), player);
+            Path persistence = world.resolve(MagicProfileStore.DIRECTORY).resolve(player.getUUID() + ".properties");
+            check(!Files.exists(persistence), "fresh fixture player");
             regression();
             restartRegression(persistence);
             legitimateCapRegression();
             roundOnlyGrowthRegression(persistence);
             barehandRegression();
+            channelRegression();
+            storageFailureRegression(persistence);
             passed = true;
         } catch (Throwable error) {
             System.out.println(MARKER + " FAIL " + error);
@@ -94,7 +115,6 @@ public final class MagicTestStopProbe implements ModInitializer {
                 if (magic != null && player != null) {
                     if (magic.developerTesting(player.getUUID())) magic.stopDeveloperTest(player);
                     magic.state().remove(player.getUUID());
-                    ((Map<UUID, ?>) field(magic.getClass(), magic, "exploration")).remove(player.getUUID());
                 }
                 if (player != null) {
                     player.closeContainer();
@@ -102,8 +122,6 @@ public final class MagicTestStopProbe implements ModInitializer {
                     if (byId != null) byId.remove(player.getUUID());
                 }
                 if (manager != null) set(manager.getClass(), manager, "sharedStateTick", oldClock);
-                if (existed) Files.write(persistence, saved);
-                else Files.deleteIfExists(persistence);
             } catch (Throwable error) {
                 passed = false;
                 System.out.println(MARKER + " FAIL cleanup " + error);
@@ -167,23 +185,176 @@ public final class MagicTestStopProbe implements ModInitializer {
         player.containerMenu.clicked(48, 0, ContainerInput.PICKUP, player);
         restored(withApples, "explicit menu stop button");
     }
+    private String local(String key, Object... args) throws Exception {
+        return (String) method(magic.getClass(), "local", ServerPlayer.class, String.class, Object[].class)
+            .invoke(magic, player, key, args);
+    }
+
+    private long feedbackCount(String feedback) {
+        return overlays.stream().filter(line -> line.startsWith(feedback)).count();
+    }
+
     private void barehandRegression()throws Exception{
         UUID id=player.getUUID();var state=magic.state();
         check(magic.testSpell(player,"fire_bolt",0),"prepare first learned spell");
         check(magic.testSpell(player,"ice_channel",1),"prepare second learned spell");
         player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,ItemStack.EMPTY);step();
-        magic.acceptInput(player,new com.teamlifebind.fabric.MagicInputPayload(1,com.teamlifebind.fabric.MagicInputPayload.SELECT));
-        check(state.snapshot(id,clock()).selectedSlot()==1&&latestHud().selected()==1,"bare hands select second learned spell and receive authoritative HUD confirmation");
-        step();magic.acceptInput(player,new com.teamlifebind.fabric.MagicInputPayload(1,com.teamlifebind.fabric.MagicInputPayload.CAST));
+        magic.acceptInput(player, new MagicInputPayload(0, MagicInputPayload.SELECT));
+        magic.acceptInput(player, new MagicInputPayload(1, MagicInputPayload.SELECT));
+        check(state.snapshot(id,clock()).selectedSlot()==1, "same-tick selections use the last valid slot");
+        overlays.clear();
+        var channel = com.teamlifebind.common.SpellCatalogue.byId("ice_channel");
+        String release = local("magic.cast.released", local("magic.spell.name", channel.zhName(), channel.enName()));
+        String switched = local("magic.cast.switched"), cancelled = local("magic.cast.interrupted");
+        int before = state.mana(id, clock());
+        magic.acceptInput(player, new MagicInputPayload(1, MagicInputPayload.CAST));
+        var started = state.snapshot(id, clock());
+        int cost = com.teamlifebind.common.SpellCatalogue.byId("ice_channel").manaCost();
+        check(started.castRemainingTicks() > 0 && started.mana() == before - cost && latestHud().selected() == 1,
+            "select then cast in the same tick starts the selected spell");
+        magic.acceptInput(player, new MagicInputPayload(1, MagicInputPayload.CAST));
+        check(state.snapshot(id, clock()).equals(started), "duplicate cast cannot debit twice");
         @SuppressWarnings("unchecked") var pending=(Map<UUID,?>)field(magic.getClass(),magic,"pending");
-        check(pending.containsKey(id),"bare-hand cast starts through real native input handler");
+        step();
+        magic.acceptInput(player, new MagicInputPayload(1, MagicInputPayload.SELECT));
+        check(pending.containsKey(id), "confirming the current slot preserves the chant");
+        check(feedbackCount(release) == 0 && feedbackCount(switched) == 0 && feedbackCount(cancelled) == 0,
+            "no false release or interruption before completion");
+        magic.acceptInput(player, new MagicInputPayload(0, MagicInputPayload.CAST));
+        check(pending.containsKey(id) && state.snapshot(id, clock()).selectedSlot() == 1, "a rejected cast cannot change the chanting slot");
         player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,new ItemStack(net.minecraft.world.item.Items.STICK));step();
         check(pending.containsKey(id),"changing held item no longer interrupts a valid spell");
         int castTicks=com.teamlifebind.common.SpellCatalogue.byId("ice_channel").castTicks();
         for(int i=0;i<castTicks+2;i++)step();
         check(!pending.containsKey(id)&&magic.activeEffectCount()>0,"spell completes and its channel remains active without a grimoire");
+        magic.acceptInput(player, new MagicInputPayload(1, MagicInputPayload.SELECT));
+        check(magic.activeEffectCount() > 0, "confirming the current slot preserves a running channel");
+        check(feedbackCount(release) == 1 && feedbackCount(switched) == 0 && feedbackCount(cancelled) == 0,
+            "one named success, no interruption when reselecting");
+        magic.acceptInput(player, new MagicInputPayload(0, MagicInputPayload.SELECT));
+        check(magic.activeEffectCount() == 0, "changing spell still interrupts a channel");
+        step();
+        magic.acceptInput(player, new MagicInputPayload(0, MagicInputPayload.CAST));
+        check(pending.containsKey(id), "second cast starts");
+        magic.acceptInput(player, new MagicInputPayload(1, MagicInputPayload.SELECT));
+        check(!pending.containsKey(id) && latestHud().castRemaining() == 0, "a real switch interrupts the chant and updates HUD");
+        step();
+        magic.acceptInput(player, new MagicInputPayload(1, MagicInputPayload.CAST));
+        check(pending.containsKey(id), "third cast starts");
+        magic.acceptInput(player, new MagicInputPayload(0, MagicInputPayload.CANCEL));
+        check(!pending.containsKey(id) && latestHud().castRemaining() == 0, "explicit cancel still works");
+        magic.acceptInput(player, new MagicInputPayload(0, MagicInputPayload.CANCEL));
+        check(feedbackCount(switched) == 2 && feedbackCount(cancelled) == 1,
+            "switch on a channel or chant gives one message, repeated cancel is silent");
+        step();
+        magic.acceptInput(player, new MagicInputPayload(1, MagicInputPayload.CAST));
+        check(pending.containsKey(id), "movement test starts");
+        var origin = player.position();
+        player.setPos(origin.x + 4, origin.y, origin.z);
+        step();
+        player.setPos(origin.x, origin.y, origin.z);
+        check(!pending.containsKey(id) && feedbackCount(local("magic.cast.moved")) == 1 && feedbackCount(cancelled) == 1,
+            "movement still interrupts and gives only its specific explanation");
+        step();
+        int firstSync = hud.size();
+        for (int i = 0; i < 12; i++) magic.acceptInput(player, new MagicInputPayload(i % 2, MagicInputPayload.SELECT));
+        check(hud.size() == firstSync + 1, "coalesce repeated selection replies within a tick");
+        step();
+        check(latestHud().selected() == 1 && hud.size() == firstSync + 2, "deferred reply carries the final slot");
         magic.stopDeveloperTest(player);
+        System.out.println("TLB_MAGIC_INPUT_PASS lastSlot=true castSameTick=true currentSlotPreserved=true explicitCancel=true");
         System.out.println("TLB_MAGIC_BAREHAND_PASS realInput=true selectedSecond=true heldItemIndependent=true channel=true");
+    }
+
+    /** Real survival payment, without the developer profile's per-tick mana top-up. */
+    private void startChannel(String spell, int mana) throws Exception {
+        var definition = SpellCatalogue.byId(spell);
+        int recovered = Math.max(0, definition.castTicks() - MagicState.REGEN_DELAY_TICKS) / MagicState.REGEN_INTERVAL_TICKS;
+        UUID id = player.getUUID();
+        magic.cancel(id);
+        magic.state().remove(id);
+        step();
+        check(!magic.developerTesting(id), "channel fixture must pay its own costs");
+        check(magic.state().restorePlayer(id, new MagicState.SavedPlayer(List.of(spell), 0, mana, 300, Map.of()), clock()),
+            "load channel fixture");
+        scenes.clear();
+        overlays.clear();
+        magic.acceptInput(player, new MagicInputPayload(0, MagicInputPayload.CAST));
+        for (int i = 0; i < definition.castTicks(); i++) step();
+        check(magic.state().mana(id, clock()) == mana - definition.manaCost() + recovered,
+            "initial debit and normal chant regeneration for " + spell);
+    }
+
+    private void channelRegression() throws Exception {
+        UUID id = player.getUUID();
+        var origin = player.position();
+        var undo = magic.state().rollbackPoint(id);
+        var spell = SpellCatalogue.byId("ice_channel");
+        String name = local("magic.spell.name", spell.zhName(), spell.enName());
+        String low = local("magic.channel.low", name, 1);
+        String moved = local("magic.channel.moved", name);
+        try {
+            startChannel("ice_channel", 67);
+            for (int i = 0; i < 9; i++) step();
+            check(magic.activeEffectCount() > 0 && magic.state().mana(id, clock()) == 7, "no upkeep before tick ten");
+            // A hit on tick nine is queued for the same action bar as the interruption.
+            Object runtime = field(magic.getClass(), magic, "runtime");
+            @SuppressWarnings("unchecked") var hits = (MagicHitFeedback<ServerLevel>) field(runtime.getClass(), runtime, "hitFeedback");
+            hits.record(id, player.level(), spell, 0, UUID.randomUUID(), clock(), 3, 0);
+            int priorHits = hitMessages;
+            step();
+            check(magic.activeEffectCount() == 0 && magic.state().mana(id, clock()) == 7, "failed upkeep stops without partial payment");
+            check(feedbackCount(low) == 1, "missing one mana should explain why the channel stopped");
+            check(latestHud().mana() == 7 && magic.state().cooldownRemaining(id, spell.id(), clock()) > 0,
+                "channel interruption keeps the payment and cooldown");
+            for (int i = 0; i < 15; i++) step();
+            check(hitMessages == priorHits, "the pending hit should not cover the interruption");
+            step();
+            check(hitMessages == priorHits + 1, "the held hit should still be reported");
+            check(feedbackCount(low) == 1, "low mana is reported only once");
+
+            startChannel("ice_channel", 92);
+            for (int i = 1; i <= 40; i++) {
+                step();
+                if (i == 1) check(scenes.stream().anyMatch(p -> p.caster().equals(id) && p.spellId().equals("ice_channel")
+                    && (p.sceneId() & 255) == 1 && p.ageTicks() == 1 && p.durationTicks() == 40), "channel start reaches caster");
+                if (i % 10 == 0) check(latestHud().mana() == 32 - 8 * (i / 10), "HUD reflects payment at tick " + i);
+            }
+            step();
+            check(magic.activeEffectCount() == 0 && magic.state().mana(id, clock()) == 0
+                && feedbackCount(moved) == 0 && feedbackCount(low) == 0, "exact payment through normal finish");
+
+            startChannel("ice_channel", 100);
+            step();
+            player.setPos(origin.x + 3, origin.y, origin.z);
+            step();
+            check(magic.activeEffectCount() > 0 && feedbackCount(moved) == 0, "exactly three blocks is allowed");
+            player.setPos(origin.x + 3.01, origin.y, origin.z);
+            step();
+            check(magic.activeEffectCount() == 0 && feedbackCount(moved) == 1
+                && feedbackCount(local("magic.cast.moved")) == 0, "channel motion has its own single interruption reason");
+            player.setPos(origin.x, origin.y, origin.z);
+
+            // The initial cost is paid on input. Two points regenerate during the chant,
+            // two during the vortex and one at the first channel payment.
+            startChannel("black_hole_requiem", 204);
+            for (int i = 0; i < 50; i++) step();
+            check(magic.state().mana(id, clock()) == 18, "no channel payments during opening vortex");
+            for (int i = 0; i < 10; i++) step();
+            check(magic.state().mana(id, clock()) == 9 && latestHud().mana() == 9, "ritual channel costs ten per pulse");
+            check(scenes.stream().anyMatch(p -> p.spellId().equals("black_hole_requiem")
+                && (p.sceneId() & 255) == 2 && p.ageTicks() == 1 && p.durationTicks() == 50),
+                "ritual channel uses the second stage and its own duration");
+            for (int i = 0; i < 10; i++) step();
+            var ritual = SpellCatalogue.byId("black_hole_requiem");
+            check(feedbackCount(local("magic.channel.low", local("magic.spell.name", ritual.zhName(), ritual.enName()), 1)) == 1
+                && magic.activeEffectCount() == 0, "ritual channel failure explains the deficit and drops the later stage");
+            System.out.println("TLB_MAGIC_CHANNEL_PASS exactMana=true shortByOne=true movement=true ritual=true hitPriority=true");
+        } finally {
+            player.setPos(origin.x, origin.y, origin.z);
+            magic.cancel(id);
+            undo.run();
+        }
     }
 
     private void start() throws Exception {
@@ -295,9 +466,12 @@ public final class MagicTestStopProbe implements ModInitializer {
         magic.endMatch(server);
 
         java.util.Properties legacy = new java.util.Properties();
-        try (var input = Files.newInputStream(persistence)) { legacy.load(input); }
+        Path legacyFile = server.getWorldPath(LevelResource.ROOT).resolve(MagicProfileStore.IMPORT_FILE);
+        check(!Files.exists(legacyFile), "no stale legacy import");
+        Files.move(persistence, persistence.resolveSibling("before-import.properties"));
+        Files.move(persistence.resolveSibling(persistence.getFileName() + ".bak"), persistence.resolveSibling("before-import.bak"));
         legacy.setProperty(id.toString(), "0|243|300|" + System.currentTimeMillis() + "|fire_bolt|fire_bolt:20");
-        try (var output = Files.newOutputStream(persistence)) { legacy.store(output, "legacy grown exploration fixture"); }
+        try (var output = Files.newOutputStream(legacyFile)) { legacy.store(output, "legacy grown exploration fixture"); }
         TeamMagicController migrated = (TeamMagicController) magic.getClass().getConstructor(manager.getClass()).newInstance(manager);
         migrated.load(server);
         MagicState.SavedPlayer migratedState = migrated.state().exportPlayer(id, clock());
@@ -306,6 +480,28 @@ public final class MagicTestStopProbe implements ModInitializer {
             && migratedState.cooldownRemaining().getOrDefault("fire_bolt", 0L) > 0,
             "legacy cap migration retains learning, selection and remaining cooldown");
         System.out.println("MANA_ROUND_ONLY_GROWTH_PASS reconnectCap=120 endedCap=100 nextCap=100 migratedCap=100");
+    }
+
+    private void storageFailureRegression(Path file) throws Exception {
+        magic.stopDeveloperTest(player);
+        UUID id = player.getUUID();
+        var before = magic.state().exportPlayer(id, clock());
+        var backup = file.resolveSibling(file.getFileName() + ".bak");
+        byte[] good = Files.readAllBytes(backup);
+        Files.writeString(file, "truncated fixture");
+        step();
+        player.setShiftKeyDown(true);
+        var book = magic.createBook("earth_bolt", player);
+        check(!book.isEmpty() && !before.learned().contains("earth_bolt") && before.learned().size() < 3, "eligible book");
+        check(!magic.useItem(player, book, TeamMagicItem.Kind.SPELL_BOOK) && book.getCount() == 1,
+            "write conflict does not consume a book");
+        check(magic.state().learned(id).equals(before.learned()), "write conflict rolls back learning");
+        magic.disconnect(id);
+        magic.login(player);
+        magic.shutdown(server);
+        check(Files.readString(file).equals("truncated fixture") && java.util.Arrays.equals(good, Files.readAllBytes(backup)),
+            "failed login, disconnect and shutdown preserve primary and backup");
+        System.out.println("TLB_MAGIC_PROFILE_FAILURE_PASS itemKept=true backupKept=true");
     }
 
     private void restored(MagicState.SavedPlayer expected, String label) throws Exception {
@@ -328,7 +524,12 @@ public final class MagicTestStopProbe implements ModInitializer {
     }
 
     private int command(String text) throws CommandSyntaxException {
-        return server.getCommands().getDispatcher().execute(text, player.createCommandSourceStack());
+        int[] result = {Integer.MIN_VALUE};
+        var source = player.createCommandSourceStack().withCallback((success, value) -> result[0] = value);
+        var parsed = server.getCommands().parseBox().parse(text, net.minecraft.commands.ParseContext.of(source));
+        parsed.unpack();
+        net.minecraft.commands.Commands.performCommand(source, parsed, text);
+        return result[0];
     }
 
     private void denied(String text) throws Exception {
@@ -341,6 +542,10 @@ public final class MagicTestStopProbe implements ModInitializer {
     @SuppressWarnings("unchecked") private ServerPlayer createPlayer(ServerLevel level) throws Exception {
         ServerPlayer value = new ServerPlayer(server, level, new GameProfile(UUID.randomUUID(), "MagicStopProbe"),
             ClientInformation.createDefault()) {
+            @Override public void sendSystemMessage(net.minecraft.network.chat.Component message, boolean overlay) {
+                if (overlay) overlays.add(message.getString());
+                super.sendSystemMessage(message, overlay);
+            }
             @Override public PermissionSet permissions() {
                 return administrator ? PermissionSet.ALL_PERMISSIONS : PermissionSet.NO_PERMISSIONS;
             }
@@ -358,6 +563,7 @@ public final class MagicTestStopProbe implements ModInitializer {
         Set<Identifier> channels = (Set<Identifier>) field(
             net.fabricmc.fabric.impl.networking.AbstractChanneledNetworkAddon.class, addon, "sendableChannels");
         channels.add(MagicSyncPayload.TYPE.id());
+        channels.add(MagicScenePayload.TYPE.id());
         value.connection.handleAcceptPlayerLoad(new ServerboundPlayerLoadedPacket());
         value.setPos(64.5, level.getMaxY() - 20, 64.5);
         value.setHealth(20);
@@ -365,6 +571,9 @@ public final class MagicTestStopProbe implements ModInitializer {
     }
 
     private void observe(Packet<?> packet) {
+        if (packet instanceof ClientboundSetActionBarTextPacket) hitMessages++;
+        if (packet instanceof ClientboundCustomPayloadPacket custom && custom.payload() instanceof MagicScenePayload scene)
+            scenes.add(scene);
         if (packet instanceof ClientboundCustomPayloadPacket custom && custom.payload() instanceof MagicSyncPayload sync)
             hud.add(sync);
     }

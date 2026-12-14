@@ -478,6 +478,11 @@ public final class RoundCampaignState {
     }
 
     public record WipeResult(boolean applied, int team, int remainingRespawnCredits, boolean eliminated) {
+        public String outcomeKey(boolean limited, boolean spectator) {
+            if (eliminated) return "match.wipe.eliminated";
+            if (spectator) return "match.wipe.spectator";
+            return limited && applied ? "match.wipe.credit" : "match.wipe.respawn";
+        }
     }
 
     public record Victory(Integer winnerTeam, boolean draw) {

@@ -1,0 +1,25 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "group": "teamlifebind:books/crossbow",
+  "show_notification": false,
+  "pattern": [
+    " A ",
+    "LBL",
+    " C "
+  ],
+  "key": {
+    "A": "minecraft:tripwire_hook",
+    "L": "minecraft:lapis_block",
+    "B": "minecraft:book",
+    "C": "minecraft:iron_nugget"
+  },
+  "result": {
+    "id": "minecraft:enchanted_book",
+    "components": {
+      "minecraft:stored_enchantments": {
+        "teamlifebind:split_rail": 1
+      }
+    }
+  }
+}

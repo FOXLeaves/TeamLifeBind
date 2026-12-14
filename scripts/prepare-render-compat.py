@@ -17,6 +17,8 @@ def prepare(platform,mode,game):
     if platform not in ('fabric','neoforge') or mode not in ('sodium','iris'):
         raise ValueError('Choose Fabric/NeoForge and sodium/iris')
     lock=json.loads(LOCK.read_text(encoding='utf-8'))
+    if not any(item['platform']==platform and item['project']==mode for item in lock['artifacts']):
+        raise ValueError(f"No {mode} build pinned for {platform} on Minecraft {lock['minecraft']}")
     cache=ROOT/'.tools/render-compat/artifacts';cache.mkdir(parents=True,exist_ok=True)
     mods=game/'mods';mods.mkdir(parents=True,exist_ok=True)
     for item in lock['artifacts']:
@@ -55,6 +57,8 @@ def shader_pack(game,kind):
         return {'project':'original-fixture','filename':output.name,'sha256':hashlib.sha256(output.read_bytes()).hexdigest()}
     if kind!='complementary':raise ValueError('Unknown shader pack fixture')
     item=json.loads(LOCK.read_text(encoding='utf-8'))['shaderPack']
+    if not any(item['platform']==platform and item['project']==mode for item in lock['artifacts']):
+        raise ValueError(f"No {mode} build pinned for {platform} on Minecraft {lock['minecraft']}")
     cache=ROOT/'.tools/render-compat/artifacts'/item['filename'];cache.parent.mkdir(parents=True,exist_ok=True)
     if not cache.is_file() or hashlib.sha512(cache.read_bytes()).hexdigest()!=item['sha512']:
         request=urllib.request.Request(item['url'],headers={'User-Agent':'TeamLifeBind-compat-validation/0.1.2'})

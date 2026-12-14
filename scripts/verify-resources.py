@@ -35,11 +35,12 @@ MAGIC_CONTROLS = ("key.teamlifebind.magic_cast", "key.teamlifebind.magic_wheel",
                   "magic.teamlifebind.casting", "magic.teamlifebind.wheel", "magic.teamlifebind.wheel.cost",
                   "magic.teamlifebind.wheel.release")
 NATIVE_HUD_KEYS = tuple("hud.teamlifebind." + key for key in (
-    "mana", "ready", "low_mana", "casting", "magic_hint", "unlearned_hint", "wheel_hint", "sidebar_more",
+    "mana", "ready", "low_mana", "mana_missing", "casting", "magic_hint", "unlearned_hint", "wheel_hint", "wheel_chant", "wheel_switch",
+    "channeling", "channel_status", "channel_upkeep", "wheel_channel", "wheel_channel_switch", "sidebar_more",
     "gun.syncing", "gun.overheated", "gun.auto", "gun.semi", "gun.reload", "gun.reserve", "gun.heat"))
 NATIVE_UI_KEYS = tuple("ui.teamlifebind." + key for key in (
     "category.lobby", "category.campaign", "category.dev", "category.magic", "category.routes", "category.expedition",
-    "controls", "controls.compact", "scroll", "empty"))
+    "controls", "controls.compact", "scroll", "empty", "archive.magic.initial_cost"))
 
 
 def magic_item_entry():
@@ -171,17 +172,17 @@ def gun_item_entry(weapon):
 
 
 def validate_team_bed(entry, head_model):
-    """26.3 beds use ordinary head/foot meshes; the former bed special renderer is gone."""
+    """26.4 beds use ordinary head/foot meshes; the former bed special renderer is gone."""
     require(isinstance(entry, dict) and isinstance(entry.get("model"), dict), "missing team bed item entry")
     composite = entry["model"]
-    require(composite.get("type") == "minecraft:composite", "team bed must use the 26.3 head/foot composite")
+    require(composite.get("type") == "minecraft:composite", "team bed must use the 26.4 head/foot composite")
     parts = composite.get("models")
     require(isinstance(parts, list) and len(parts) == 2, "team bed must contain both head and foot models")
     head, foot = parts
     require(head.get("type") == "minecraft:model" and head.get("model") == "teamlifebind:item/team_bed",
             "team bed head must use its ordinary mesh, not the removed special renderer")
     require(foot.get("type") == "minecraft:model" and foot.get("model") == "minecraft:block/white_bed_foot",
-            "team bed foot must reference the existing 26.3 white-bed block model")
+            "team bed foot must reference the existing 26.4 white-bed block model")
     require(foot.get("transformation", {}).get("translation") == [0.0, 0.0, 1.0],
             "team bed foot must be placed one block behind its head")
     require(isinstance(head_model, dict) and head_model.get("parent") == "minecraft:block/white_bed_head",
@@ -380,18 +381,23 @@ def verify_gun_sound(data):
     return rate, duration
 
 
+def gun_sound_files(event, primary):
+    return (primary, primary + "_alt") if event.startswith("gun.fire.") else (primary,)
+
+
 def validate_gun_sounds(entries):
     require(isinstance(entries, dict) and set(entries) == set(GUN_SOUNDS), "gun sound events are incomplete")
-    for event, file in GUN_SOUNDS.items():
+    for event, primary in GUN_SOUNDS.items():
         value = entries[event]
         group = "fire" if event.startswith("gun.fire.") else "spin" if event.startswith("gun.spin_") else "reload"
         require(isinstance(value, dict) and value.get("subtitle") == f"subtitle.teamlifebind.gun.{group}",
                 f"missing sound subtitle: {event}")
         sounds = value.get("sounds")
-        require(isinstance(sounds, list) and len(sounds) == 1, f"invalid sound entry: {event}")
-        sound = sounds[0]
-        require((sound if isinstance(sound, str) else sound.get("name") if isinstance(sound, dict) else None)
-                == f"teamlifebind:{file}", f"unresolved sound file: {event}")
+        files = gun_sound_files(event, primary)
+        require(isinstance(sounds, list) and len(sounds) == len(files), f"invalid sound entry: {event}")
+        for sound, file in zip(sounds, files, strict=True):
+            require(isinstance(sound, dict) and sound.get("name") == f"teamlifebind:{file}" and sound.get("stream") is False,
+                    f"unresolved positional sound file: {event}/{file}")
 
 
 def verify_gun_resources(shared_resources, parsed_json, errors):
@@ -401,7 +407,8 @@ def verify_gun_resources(shared_resources, parsed_json, errors):
     for weapon in GUN_IDS:
         gun_paths.add(f"assets/teamlifebind/items/{weapon}.json")
     gun_paths.add("assets/teamlifebind/sounds.json")
-    gun_paths.update(f"assets/teamlifebind/sounds/{file}.ogg" for file in GUN_SOUNDS.values())
+    audio_files = [file for event, primary in GUN_SOUNDS.items() for file in gun_sound_files(event, primary)]
+    gun_paths.update(f"assets/teamlifebind/sounds/{file}.ogg" for file in audio_files)
     for mod in MODS:
         files = shared_resources[mod]
         for weapon in GUN_MODEL_IDS:
@@ -429,7 +436,7 @@ def verify_gun_resources(shared_resources, parsed_json, errors):
             errors.append(f"{mod}/{GUN_ATLAS}: {error}")
         try:
             validate_gun_sounds(parsed_json.get((mod, "assets/teamlifebind/sounds.json")))
-            for file in GUN_SOUNDS.values():
+            for file in audio_files:
                 verify_gun_sound(files[f"assets/teamlifebind/sounds/{file}.ogg"])
         except (ValueError, KeyError, struct.error) as error:
             errors.append(f"{mod}/gun sounds: {error}")
@@ -651,8 +658,8 @@ def verify(root):
         f"Resource verification passed: {len(shared_paths)} shared files, {json_count} JSON files, "
         f"{mod_language_keys} mod language keys, {len(common_keys['en_us'])} common language keys."
     )
-    print(f"Weapon resources passed: {len(GUN_MODEL_IDS)} original cuboid models including 16 rotor phases, native display/UV bounds, identical 256x256 opaque RGBA atlas, {len(GUN_SOUNDS)} mono Vorbis sounds, no gun recipes.")
-    print("Team bed resources passed: 26.3 ordinary head/foot models and foot transform; no obsolete special renderer or item parent.")
+    print(f"Weapon resources passed: {len(GUN_MODEL_IDS)} original cuboid models including 16 rotor phases, native display/UV bounds, identical 256x256 opaque RGBA atlas, {sum(len(gun_sound_files(event, file)) for event, file in GUN_SOUNDS.items())} mono Vorbis sounds, no gun recipes.")
+    print("Team bed resources passed: 26.4 ordinary head/foot models and foot transform; no obsolete special renderer or item parent.")
     print("Magic resources passed: eight tier models with school tint, five companions, fourteen transparent 64px textures, all 300 bilingual spell names, rebindable controls, no learning-book recipes.")
     print("World/magic shader resources passed: five native GPU shader resources in sync, including native-resolution details; no native magic particle path. GPU checks: scripts/test-magic-renderpearl.py --world-effects / --attack-stages.")
     return 0

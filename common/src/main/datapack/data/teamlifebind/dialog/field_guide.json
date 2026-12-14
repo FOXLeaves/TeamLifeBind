@@ -1,0 +1,54 @@
+{
+  "type": "minecraft:dialog_list",
+  "title": "附魔图鉴 · 200 种",
+  "external_title": "附魔图鉴",
+  "columns": 2,
+  "button_width": 136,
+  "body": [
+    {
+      "type": "minecraft:plain_message",
+      "contents": {
+        "text": "",
+        "extra": [
+          "选择玩法搭配，或按装备查看效果与配方。\n获得青金石块即可解锁工作台配方。"
+        ]
+      },
+      "width": 246
+    }
+  ],
+  "dialogs": [
+    "teamlifebind:builds/control",
+    "teamlifebind:builds/roads",
+    "teamlifebind:builds/farming",
+    "teamlifebind:guide/sword",
+    "teamlifebind:guide/axe",
+    "teamlifebind:guide/spear",
+    "teamlifebind:guide/mace",
+    "teamlifebind:guide/trident",
+    "teamlifebind:guide/bow",
+    "teamlifebind:guide/crossbow",
+    "teamlifebind:guide/shield",
+    "teamlifebind:guide/helmet",
+    "teamlifebind:guide/chestplate",
+    "teamlifebind:guide/leggings",
+    "teamlifebind:guide/boots",
+    "teamlifebind:guide/elytra",
+    "teamlifebind:guide/pickaxe",
+    "teamlifebind:guide/shovel",
+    "teamlifebind:guide/hoe",
+    "teamlifebind:guide/shears",
+    "teamlifebind:guide/brush",
+    "teamlifebind:guide/rod",
+    "teamlifebind:guide/horse",
+    "teamlifebind:guide/wolf",
+    "teamlifebind:guide/horn",
+    "teamlifebind:guide/nautilus",
+    "teamlifebind:guide/harness",
+    "teamlifebind:guide/spyglass"
+  ],
+  "exit_action": {
+    "label": {
+      "translate": "gui.done"
+    }
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "description": {
+    "translate": "enchantment.teamlifebind.trade_wind",
+    "fallback": "信风"
+  },
+  "supported_items": "#minecraft:harnesses",
+  "weight": 1,
+  "max_level": 2,
+  "min_cost": {
+    "base": 9,
+    "per_level_above_first": 10
+  },
+  "max_cost": {
+    "base": 35,
+    "per_level_above_first": 10
+  },
+  "anvil_cost": 2,
+  "slots": [
+    "body"
+  ],
+  "effects": {
+    "minecraft:attributes": [
+      {
+        "attribute": "minecraft:flying_speed",
+        "amount": {
+          "type": "minecraft:linear",
+          "base": 0.12,
+          "per_level_above_first": 0.12
+        },
+        "operation": "add_multiplied_total",
+        "id": "teamlifebind:enchantment.trade_wind.flying_speed"
+      }
+    ]
+  }
+}

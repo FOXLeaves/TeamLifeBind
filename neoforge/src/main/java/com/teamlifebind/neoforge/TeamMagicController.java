@@ -1,22 +1,26 @@
 package com.teamlifebind.neoforge;
 
+import com.teamlifebind.arena.ArenaDimensions;
+import com.teamlifebind.common.MagicHitFeedback;
 import com.teamlifebind.common.MagicLootRules;
+import com.teamlifebind.common.MagicSound;
+import com.teamlifebind.common.PlayMode;
 import com.teamlifebind.common.MagicState;
+import com.teamlifebind.common.MagicChannelProgress;
+import com.teamlifebind.common.MagicProfileStore;
+import net.minecraft.world.level.storage.LevelResource;
 import com.teamlifebind.common.SpellCatalogue;
 import com.teamlifebind.common.SpellDefinition;
+import com.teamlifebind.common.SpellBookText;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.Properties;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
-import java.io.IOException;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundSetActionBarTextPacket;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -38,15 +42,17 @@ public final class TeamMagicController {
     private final MagicState state = new MagicState();
     private final TeamMagicRuntime runtime = new TeamMagicRuntime(this);
     private final Map<UUID, Pending> pending = new HashMap<>();
-    private final Map<UUID, Long> lastInput = new HashMap<>();
+    private static final class Inputs {
+        long castTick = -1, selectTick = -1;
+        boolean selectionDirty;
+    }
+    private final Map<UUID, Inputs> inputs = new HashMap<>();
     private final Map<UUID, Long> lastUse = new HashMap<>();
     private final Map<UUID, Long> lastFocusRecovery = new HashMap<>();
     private final Map<RandomizableContainer, NaturalCapture> natural = new java.util.WeakHashMap<>();
     private final java.util.random.RandomGenerator random = new java.util.Random();
-    private final Map<UUID, StoredKnowledge> exploration = new HashMap<>();
-    private final Map<UUID, StoredKnowledge> survivalPlayers = new HashMap<>();
+    private MagicProfileStore profiles;
     private MinecraftServer loadedServer;
-    private Path persistence;
     private boolean matchSession;
     private boolean survivalSession;
     private final Map<UUID, DeveloperTest> developerTests = new HashMap<>();
@@ -67,9 +73,39 @@ public final class TeamMagicController {
         return carrier.isEmpty() || test != null && carrier.equals(test.carrier.toString());
     }
     void recordAttack(ServerPlayer caster, LivingEntity target) { host.recordCampaignAttack(caster, target); }
-    void interrupt(ServerPlayer player) { runtime.cancelPreparing(player.getUUID()); boolean interrupted = pending.remove(player.getUUID()) != null; state.cancel(player.getUUID()); interrupted |= runtime.cancelChannel(player.getUUID()); if (interrupted) sync(player); }
+    void interrupt(ServerPlayer player) { interrupt(player, "magic.cast.interrupted"); }
+    private boolean interrupt(ServerPlayer player, String feedback) {
+        UUID id = player.getUUID();
+        runtime.cancelPreparing(id);
+        runtime.releaseCast(id);
+        boolean interrupted = pending.remove(id) != null;
+        state.cancel(id);
+        interrupted |= runtime.cancelChannel(id);
+        if (interrupted) {
+            if (feedback != null) message(player, feedback);
+            sync(player);
+        }
+        return interrupted;
+    }
     public void interruptCasting(ServerPlayer player) { interrupt(player); }
-    boolean spendChannelMana(ServerPlayer player, int amount) { return state.spendMana(player.getUUID(), amount, host.magicTick()); }
+    void channelMoved(ServerPlayer player, SpellDefinition spell) {
+        message(player, "magic.channel.moved", local(player, "magic.spell.name", spell.zhName(), spell.enName()));
+        sync(player);
+    }
+
+    boolean payChannel(ServerPlayer player, SpellDefinition spell) {
+        long tick = host.magicTick();
+        int cost = MagicChannelProgress.cost(spell);
+        boolean paid = state.spendMana(player.getUUID(), cost, tick);
+        if (!paid) {
+            int missing = cost - state.mana(player.getUUID(), tick);
+            if (missing > 0) message(player, "magic.channel.low",
+                local(player, "magic.spell.name", spell.zhName(), spell.enName()), missing);
+            else message(player, "magic.cast.interrupted");
+        }
+        sync(player);
+        return paid;
+    }
     void drainMana(ServerPlayer caster, ServerPlayer victim, int amount) { int removed = state.drainMana(victim.getUUID(), amount, host.magicTick()); state.restoreMana(caster.getUUID(), removed, host.magicTick()); sync(victim); sync(caster); }
     void accelerate(ServerPlayer caster, int ticks) { state.accelerateCooldowns(caster.getUUID(), ticks, host.magicTick()); }
 
@@ -89,7 +125,10 @@ public final class TeamMagicController {
         if (test == null) {
             if (developerTests.size() >= MagicState.MAX_PLAYERS) { message(player, "magic.reason.LIMIT_REACHED"); return false; }
             // Persist the normal profile before temporary 300/300 state can replace it.
-            if (!matchSession) { remember(player.getUUID()); save(); }
+            if (!matchSession && !remember(player.getUUID())) {
+                message(player, "magic.profile.unavailable");
+                return false;
+            }
             test = new DeveloperTest(current, now, System.currentTimeMillis(), UUID.randomUUID());
             developerTests.put(player.getUUID(), test);
 
@@ -105,7 +144,7 @@ public final class TeamMagicController {
         cancel(player.getUUID()); state.remove(player.getUUID());
         boolean restored = state.restorePlayer(player.getUUID(), new MagicState.SavedPlayer(learned, requestedSlot, MagicState.MAX_MANA, MagicState.MAX_MANA, Map.of()), now);
         if (!restored) { stopDeveloperTest(player, false); message(player, "magic.reason.LIMIT_REACHED"); return false; }
-        lastInput.remove(player.getUUID()); lastUse.remove(player.getUUID());
+        inputs.remove(player.getUUID()); lastUse.remove(player.getUUID());
         sync(player); message(player, "magic.dev.test.started", local(player, "magic.spell.name", spell.zhName(), spell.enName()), requestedSlot + 1);
         return true;
     }
@@ -127,7 +166,7 @@ public final class TeamMagicController {
             ItemStack item = player.getInventory().getItem(slot);
             if (item.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag().getString(TEST_CARRIER).orElse("").equals(test.carrier.toString())) player.getInventory().setItem(slot, ItemStack.EMPTY);
         }
-        lastInput.remove(playerId); lastUse.remove(playerId);
+        inputs.remove(playerId); lastUse.remove(playerId);
         if (player != null) { sync(player); if (feedback) message(player, "magic.dev.test.stopped"); }
         return true;
     }
@@ -159,21 +198,74 @@ public final class TeamMagicController {
     }
     public void refreshLore(ItemStack stack, ServerPlayer viewer) {
         if (stack == null || !(stack.getItem() instanceof TeamMagicItem item)) return;
-        SpellDefinition spell = spell(stack); List<Component> lore = new ArrayList<>();
+        SpellDefinition spell = spell(stack);
         if (item.kind() == TeamMagicItem.Kind.SPELL_BOOK && spell != null) {
             stack.set(DataComponents.CUSTOM_MODEL_DATA, new CustomModelData(List.of((float) spell.tier()), List.of(), List.of(), List.of(TeamMagicRuntime.color(spell.school()))));
             stack.set(DataComponents.CUSTOM_NAME, Component.literal(local(viewer, "magic.book.name", spell.zhName(), spell.enName())));
-            lore.add(Component.literal(local(viewer, "magic.book.stats", spell.tier(), spell.manaCost(), spell.cooldownTicks() / 20.0)));
-            lore.add(Component.literal(local(viewer, "magic.book.description", spell.zhDescription(), spell.enDescription())));
-            lore.add(Component.literal(local(viewer, "magic.book.learn")));
-        } else {
-            stack.set(DataComponents.CUSTOM_NAME, Component.literal(local(viewer, "item." + item.kind().id() + ".name")));
-            for (String line : local(viewer, "item." + item.kind().id() + ".lore").split("\n")) lore.add(Component.literal(line));
+            stack.set(DataComponents.LORE, bookLore(spell, viewer));
+            return;
         }
+        List<Component> lore = new ArrayList<>();
+        stack.set(DataComponents.CUSTOM_NAME, Component.literal(local(viewer, "item." + item.kind().id() + ".name")));
+        for (String line : local(viewer, "item." + item.kind().id() + ".lore").split("\n")) lore.add(Component.literal(line));
         stack.set(DataComponents.LORE, new ItemLore(lore));
     }
+
+    private ItemLore bookLore(SpellDefinition spell, ServerPlayer viewer) {
+        return new ItemLore(SpellBookText.lore(spell, (key, args) -> local(viewer, key, args)).stream()
+            .<Component>map(line -> Component.literal(line.text()).withColor(switch (line.tone()) {
+                case STATS -> 0xE4D4A8;
+                case DETAIL -> 0xC2CBD4;
+                case RITUAL -> 0xEAC47B;
+                case INSTRUCTION -> 0x99D9E7;
+            }).withStyle(style -> style.withItalic(false))).toList());
+    }
+
+    void refreshBooks(ServerPlayer viewer) {
+        var inventory = viewer.getInventory();
+        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+            ItemStack stack = inventory.getItem(slot);
+            SpellDefinition spell = spell(stack);
+            if (spell != null) stack.set(DataComponents.LORE, bookLore(spell, viewer));
+        }
+    }
+
+    public boolean inspect(ServerPlayer viewer, String id) {
+        SpellDefinition spell = SpellCatalogue.byId(id);
+        if (spell == null) {
+            viewer.sendSystemMessage(Component.literal(local(viewer, "magic.reason.UNKNOWN_SPELL")));
+            return false;
+        }
+        for (String line : SpellBookText.reference(spell, (key, args) -> local(viewer, key, args))) {
+            viewer.sendSystemMessage(Component.literal(line));
+        }
+        return true;
+    }
+
     private String local(ServerPlayer viewer, String key, Object... args) { return viewer == null ? host.text(key, args) : host.text(viewer, key, args); }
     private void message(ServerPlayer player, String key, Object... args) { player.sendSystemMessage(Component.literal(host.campaignOverlay(player, local(player, key, args))), true); }
+
+    void showRitualTotal(ServerPlayer player, SpellDefinition spell, MagicHitFeedback.RitualTotal total) {
+        player.sendSystemMessage(Component.literal(total.format(spell, (key, args) -> local(player, key, args))).withColor(0xFFE09B));
+    }
+
+    void showHit(ServerPlayer player, MagicHitFeedback.Report<ServerLevel> hit) {
+        SpellDefinition spell = hit.spell();
+        String name = spell == null ? local(player, "magic.hit.mixed") : local(player, "magic.spell.name", spell.zhName(), spell.enName());
+        if (spell != null && hit.stageIndex() != MagicHitFeedback.NO_STAGE)
+            name = local(player, "magic.ritual.hit", name, hit.stageNumber(), spell.mechanics().size());
+        var line = Component.literal(name).withColor(spell == null ? 0xFFFFFF : TeamMagicRuntime.color(spell.school()));
+        for (var reaction : hit.reactions()) line.append(Component.literal("  ·  " + local(player, reaction.labelKey)).withColor(0xDAB4FF));
+        if (hit.health() > 0) line.append(Component.literal("  ·  " + local(player, "magic.hit.health_hearts", MagicHitFeedback.hearts(hit.health()))).withColor(0xFF9787));
+        if (hit.absorption() > 0) line.append(Component.literal("  ·  " + local(player, "magic.hit.shield_hearts", MagicHitFeedback.hearts(hit.absorption()))).withColor(0xFFE09B));
+        if (hit.singleTarget() != null && hit.level().getEntity(hit.singleTarget()) instanceof LivingEntity target) {
+            Component label = target.getCustomName() == null ? target.getName()
+                : Component.literal(MagicHitFeedback.shortName(target.getCustomName().getString()));
+            line.append(Component.literal("  ·  ").append(label).withColor(0xE3E7EA));
+        }
+        if (hit.targets() > 1) line.append(Component.literal("  ·  " + local(player, "magic.hit.targets", hit.targetCount())).withColor(0xE3E7EA));
+        player.connection.send(new ClientboundSetActionBarTextPacket(line));
+    }
 
     public boolean useItem(ServerPlayer player, ItemStack stack, TeamMagicItem.Kind kind) {
         if (stack == null || stack.isEmpty() || !(stack.getItem() instanceof TeamMagicItem item) || item.kind() != kind) return false;
@@ -181,38 +273,55 @@ public final class TeamMagicController {
         if (itemData != null && itemData.copyTag().getBoolean("tlb_magic_preview").orElse(false)) return false;
         if (!allowed(player)) { message(player, "magic.unavailable"); return false; }
         if (developerTesting(player.getUUID()) && kind != TeamMagicItem.Kind.GRIMOIRE) { message(player, "magic.dev.test.stop_first"); return false; }
-        restoreExploration(player);
+        if (!restoreExploration(player)) { message(player, "magic.profile.unavailable"); return false; }
+        UUID id = player.getUUID();
         long now = host.magicTick();
-        if (lastUse.getOrDefault(player.getUUID(), -1L) == now) return false;
-        if (lastUse.size() >= MagicState.MAX_PLAYERS && !lastUse.containsKey(player.getUUID())) return false;
-        lastUse.put(player.getUUID(), now);
-        boolean consumed = false;
+        if (lastUse.getOrDefault(id, -1L) == now) return false;
+        if (lastUse.size() >= MagicState.MAX_PLAYERS && !lastUse.containsKey(id)) return false;
+        lastUse.put(id, now);
+        Runnable rollback = matchSession ? null : state.rollbackPoint(id);
+        Runnable feedback;
         switch (kind) {
             case SPELL_BOOK -> {
                 if (!player.isShiftKeyDown()) { message(player, "magic.book.learn"); return true; }
                 SpellDefinition spell = spell(stack);
-                MagicState.LearnResult result = state.learn(player.getUUID(), spell == null ? "" : spell.id());
+                MagicState.LearnResult result = state.learn(id, spell == null ? "" : spell.id());
                 if (!result.accepted()) { message(player, "magic.reason." + result.reason().name()); sync(player); return false; }
-                consumed = true;
-                message(player, "magic.learned", local(player, "magic.spell.name", spell.zhName(), spell.enName()));
+                feedback = () -> message(player, "magic.learned", local(player, "magic.spell.name", spell.zhName(), spell.enName()));
             }
             case GRIMOIRE -> { message(player, "magic.controls.native"); sync(player); return true; }
             case MANA_POTION, GREATER_MANA_POTION -> {
-                int restored = state.restoreMana(player.getUUID(), kind == TeamMagicItem.Kind.MANA_POTION ? 40 : 100, now);
-                consumed = restored > 0; message(player, consumed ? "magic.mana.restored" : "magic.mana.full", restored);
+                int restored = state.restoreMana(id, kind == TeamMagicItem.Kind.MANA_POTION ? 40 : 100, now);
+                if (restored == 0) { message(player, "magic.mana.full", 0); sync(player); return false; }
+                feedback = () -> message(player, "magic.mana.restored", restored);
             }
-            case MANA_APPLE -> { consumed = state.increaseMaxMana(player.getUUID(), now); message(player, consumed ? "magic.mana.increased" : "magic.mana.cap", state.maxMana(player.getUUID())); }
-            case AMNESIA -> { if (!player.isShiftKeyDown()) { message(player, "magic.amnesia.confirm"); return true; } consumed = state.forget(player.getUUID(), state.snapshot(player.getUUID(), now).selectedSlot()); if (consumed) { interrupt(player); message(player, "magic.forgotten"); } else message(player, "magic.no_spell"); }
+            case MANA_APPLE -> {
+                if (!state.increaseMaxMana(id, now)) { message(player, "magic.mana.cap", state.maxMana(id)); sync(player); return false; }
+                feedback = () -> message(player, "magic.mana.increased", state.maxMana(id));
+            }
+            case AMNESIA -> {
+                if (!player.isShiftKeyDown()) { message(player, "magic.amnesia.confirm"); return true; }
+                if (!state.forget(id, state.snapshot(id, now).selectedSlot())) { message(player, "magic.no_spell"); sync(player); return false; }
+                feedback = () -> { interrupt(player, null); message(player, "magic.forgotten"); };
+            }
+            default -> { return false; }
         }
-        if (consumed) {
-            stack.shrink(1);
-            if (kind == TeamMagicItem.Kind.MANA_POTION || kind == TeamMagicItem.Kind.GREATER_MANA_POTION)
-                WorldVfx.player(player, WorldVfxPayload.Kind.MANA, 1.4F);
-            else if (kind == TeamMagicItem.Kind.MANA_APPLE) WorldVfx.player(player, WorldVfxPayload.Kind.MANA_GROWTH, 1.5F);
-            else if (kind == TeamMagicItem.Kind.SPELL_BOOK) WorldVfx.player(player, WorldVfxPayload.Kind.SPELL_LEARN, 1.5F);
-        }
-        if (consumed && !matchSession) { remember(player.getUUID()); save(); }
-        sync(player); return consumed;
+        if (!commit(player, rollback)) return false;
+        stack.shrink(1);
+        feedback.run();
+        if (kind == TeamMagicItem.Kind.MANA_POTION || kind == TeamMagicItem.Kind.GREATER_MANA_POTION)
+            WorldVfx.player(player, WorldVfxPayload.Kind.MANA, 1.4F);
+        else if (kind == TeamMagicItem.Kind.MANA_APPLE) WorldVfx.player(player, WorldVfxPayload.Kind.MANA_GROWTH, 1.5F);
+        else if (kind == TeamMagicItem.Kind.SPELL_BOOK) WorldVfx.player(player, WorldVfxPayload.Kind.SPELL_LEARN, 1.5F);
+        sync(player);
+        return true;
+    }
+    private boolean commit(ServerPlayer player, Runnable rollback) {
+        if (rollback == null || remember(player.getUUID())) return true;
+        rollback.run();
+        message(player, "magic.profile.unavailable");
+        sync(player);
+        return false;
     }
     private void give(ServerPlayer player, ItemStack stack) { if (!stack.isEmpty() && !player.getInventory().add(stack)) player.drop(stack, false, net.minecraft.util.Prediction.SERVER_ONLY); }
     public boolean recoverFocus(ServerPlayer player) {
@@ -228,9 +337,14 @@ public final class TeamMagicController {
     public boolean forgetSelected(ServerPlayer player) {
         if (!player.permissions().hasPermission(net.minecraft.server.permissions.Permissions.COMMANDS_GAMEMASTER)) return false;
         stopDeveloperTest(player, false);
-        restoreExploration(player);
+        if (!restoreExploration(player)) { message(player, "magic.profile.unavailable"); return false; }
+        Runnable rollback = matchSession ? null : state.rollbackPoint(player.getUUID());
         boolean forgotten = state.forget(player.getUUID(), state.snapshot(player.getUUID(), host.magicTick()).selectedSlot());
-        if (forgotten) { interrupt(player); message(player, "magic.forgotten"); if (!matchSession) { remember(player.getUUID()); save(); } }
+        if (forgotten) {
+            if (!commit(player, rollback)) return false;
+            interrupt(player, null);
+            message(player, "magic.forgotten");
+        }
         else message(player, "magic.no_spell");
         sync(player); return forgotten;
     }
@@ -240,19 +354,45 @@ public final class TeamMagicController {
         if (input.action() == MagicInputPayload.CANCEL) { interrupt(player); return; }
         if (input.slot() < 0 || input.slot() >= MagicState.MAX_LEARNED || input.action() < MagicInputPayload.SELECT || input.action() > MagicInputPayload.CAST) return;
         long now = host.magicTick();
-        if (lastInput.getOrDefault(player.getUUID(), -1L) == now) return;
-        if (lastInput.size() >= MagicState.MAX_PLAYERS && !lastInput.containsKey(player.getUUID())) return;
-        lastInput.put(player.getUUID(), now);
-        if (!allowed(player)) { cancel(player.getUUID()); message(player, "magic.unavailable"); return; }
-        restoreExploration(player);
-        if (!state.selectSlot(player.getUUID(), input.slot())) { message(player, "magic.no_spell"); sync(player); return; }
-        if (input.action() == MagicInputPayload.SELECT) { interruptCasting(player); sync(player); return; }
-        SpellDefinition spell = SpellCatalogue.byId(state.selected(player.getUUID()));
+        UUID id = player.getUUID();
+        if (inputs.size() >= MagicState.MAX_PLAYERS && !inputs.containsKey(id)) return;
+        Inputs frame = inputs.computeIfAbsent(id, ignored -> new Inputs());
+        boolean casting = input.action() == MagicInputPayload.CAST;
+        if (casting) {
+            if (frame.castTick == now) return;
+            frame.castTick = now;
+        }
+        if (!allowed(player)) { cancel(id); message(player, "magic.unavailable"); return; }
+        if (!restoreExploration(player)) { message(player, "magic.profile.unavailable"); return; }
+        // A rejected cast must not change the displayed spell under a running chant.
+        if (casting && pending.containsKey(id)) { message(player, "magic.reason.ALREADY_CASTING"); sync(player); return; }
+        int previous = state.snapshot(id, now).selectedSlot();
+        if (!state.selectSlot(id, input.slot())) { message(player, "magic.no_spell"); sync(player); return; }
+        if (!casting) {
+            if (previous == input.slot()) return;
+            // Apply every valid change in order. Bound replies when packets arrive together.
+            boolean replied = interrupt(player, "magic.cast.switched");
+            if (!replied && frame.selectTick == now) frame.selectionDirty = true;
+            else if (!replied) sync(player);
+            frame.selectTick = now;
+            return;
+        }
+        SpellDefinition spell = SpellCatalogue.byId(state.selected(id));
         if (spell == null) { message(player, "magic.no_spell"); return; }
-        if (!runtime.canLaunch(spell)) { message(player, "magic.reason.LIMIT_REACHED"); return; }
-        MagicState.CastResult result = state.beginCast(player.getUUID(), spell.id(), now, allowed(player));
-        if (!result.accepted()) { message(player, "magic.reason." + result.reason().name()); sync(player); return; }
-        pending.put(player.getUUID(), new Pending(result.token(), player.level(), player.position()));
+        if (!runtime.reserveCast(id, spell)) { message(player, "magic.reason.LIMIT_REACHED"); return; }
+        MagicState.CastResult result = state.beginCast(id, spell.id(), now, allowed(player));
+        if (!result.accepted()) {
+            runtime.releaseCast(id);
+            if (result.reason() == MagicState.Reason.NO_MANA) {
+                if (state.maxMana(id) < spell.manaCost()) message(player, "magic.mana.capacity_needed", spell.manaCost());
+                else message(player, "magic.mana.missing", spell.manaCost() - state.mana(id, now));
+            } else if (result.reason() == MagicState.Reason.COOLDOWN) {
+                message(player, "magic.cooldown.remaining", state.cooldownRemaining(id, spell.id(), now) / 20.0);
+            } else message(player, "magic.reason." + result.reason().name());
+            sync(player);
+            return;
+        }
+        pending.put(id, new Pending(result.token(), player.level(), player.position()));
         sync(player);
     }
     public void tick(MinecraftServer server) {
@@ -269,19 +409,37 @@ public final class TeamMagicController {
             Pending cast = pending.get(player.getUUID());
             if (cast != null) {
                 if (!allowed(player) || player.level() != cast.level) cancel(player.getUUID());
-                else if (player.position().distanceToSqr(cast.position) > 9) interruptCasting(player);
+                else if (player.position().distanceToSqr(cast.position) > 9) {
+                    interrupt(player, "magic.cast.moved");
+                }
                 else if (now >= cast.token.readyAt()) {
                     MagicState.CastResult result = state.completeCast(player.getUUID(), cast.token, now);
                     pending.remove(player.getUUID());
-                    if (result.accepted() && runtime.canLaunch(result.spell())) runtime.launch(player, result.spell());
-                } else if (now % 2 == 0) runtime.previewCast(player, SpellCatalogue.byId(cast.token.spellId()), (int) Math.max(0, now - cast.token.startedAt()));
+                    if (!result.accepted()) runtime.releaseCast(player.getUUID());
+                    else if (!runtime.launchReserved(player, result.spell())) {
+                        runtime.releaseCast(player.getUUID());
+                        message(player, "magic.reason.LIMIT_REACHED");
+                    } else {
+                        message(player, "magic.cast.released", local(player, "magic.spell.name", result.spell().zhName(), result.spell().enName()));
+                    }
+                    sync(player);
+                } else {
+                    var spell = SpellCatalogue.byId(cast.token.spellId());
+                    if (spell != null && spell.superTier() && cast.token.readyAt() - now == MagicSound.RITUAL_CHARGE_LEAD_TICKS)
+                        runtime.chargeRitual(player);
+                    if (now % 2 == 0) runtime.previewCast(player, spell, (int) Math.max(0, now - cast.token.startedAt()));
+                }
             }
             if (!allowed(player)) cancel(player.getUUID());
             state.tick(player.getUUID(), now);
-            if (now % 10 == 0 && (!state.learned(player.getUUID()).isEmpty() || holdsFocus(player))) sync(player);
+            Inputs frame = inputs.get(player.getUUID());
+            if ((frame != null && frame.selectionDirty)
+                    || (now % 10 == 0 && (!state.learned(player.getUUID()).isEmpty() || holdsFocus(player)))) sync(player);
         }
     }
     public void sync(ServerPlayer player) {
+        Inputs frame = inputs.get(player.getUUID());
+        if (frame != null) frame.selectionDirty = false;
         restoreExploration(player);
         MagicState.Snapshot snapshot = state.snapshot(player.getUUID(), host.magicTick());
         List<Integer> cooldowns = snapshot.learned().stream().map(id -> (int) Math.min(12000, state.cooldownRemaining(player.getUUID(), id, host.magicTick()))).toList();
@@ -291,8 +449,6 @@ public final class TeamMagicController {
     /** A new connection never resumes a temporary developer profile or its generated focus. */
     public void login(ServerPlayer player) {
         stopDeveloperTest(player, false);
-        StoredKnowledge reconnect = survivalPlayers.remove(player.getUUID());
-        if (survivalSession && reconnect != null) restoreStored(player, reconnect);
         for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
             ItemStack item = player.getInventory().getItem(slot);
             if (item.getItem() instanceof TeamMagicItem magic && magic.kind() == TeamMagicItem.Kind.GRIMOIRE
@@ -300,22 +456,33 @@ public final class TeamMagicController {
                 player.getInventory().setItem(slot, ItemStack.EMPTY);
             }
         }
+        refreshBooks(player);
+        if (!restoreExploration(player)) message(player, "magic.profile.unavailable");
         sync(player);
     }
     public void disconnect(UUID player) {
         stopDeveloperTest(player, loadedServer == null ? null : loadedServer.getPlayerList().getPlayer(player), false);
-        cancel(player); lastInput.remove(player); lastUse.remove(player); lastFocusRecovery.remove(player);
+        cancel(player); inputs.remove(player); lastUse.remove(player); lastFocusRecovery.remove(player);
         if (!matchSession) {
-            if (survivalSession && (survivalPlayers.size() < 4096 || survivalPlayers.containsKey(player)))
-                survivalPlayers.put(player, new StoredKnowledge(state.exportPlayer(player, host.magicTick()), System.currentTimeMillis()));
-            remember(player); state.remove(player); save();
+            if (profiles != null) profiles.saveAndRelease(player, host.magicTick(), survivalSession);
+            state.remove(player);
         }
     }
-    public void clearSession() { if (loadedServer != null) stopAllDeveloperTests(loadedServer); pending.clear(); lastInput.clear(); lastUse.clear(); lastFocusRecovery.clear(); survivalPlayers.clear(); natural.clear(); runtime.clear(); state.clearSession(); }
+    public void clearSession() {
+        if (loadedServer != null) stopAllDeveloperTests(loadedServer);
+        pending.clear(); inputs.clear(); lastUse.clear(); lastFocusRecovery.clear();
+        natural.clear(); runtime.clear(); state.clearSession();
+        if (profiles != null) profiles.clearSession();
+    }
     public void giveStarter(ServerPlayer player) { give(player, createBook(MagicLootRules.pickStarter(random), player)); }
     public ItemStack airdropBook() { return createBook(MagicLootRules.pickAirdrop(random), null); }
+    private boolean survivalLoot(ServerLevel level) {
+        return host.playMode() == PlayMode.SUR && host.survivalDimension(level.dimension());
+    }
+
     public void captureNatural(RandomizableContainer source, ResourceKey<LootTable> table) {
-        if (!(source instanceof BlockEntity block) || !(block.getLevel() instanceof ServerLevel)) return;
+        if (!(source instanceof BlockEntity block) || !(block.getLevel() instanceof ServerLevel level)
+                || !(ArenaDimensions.BATTLE.contains(level.dimension()) || survivalLoot(level))) return;
         NaturalCapture capture = natural.get(source);
         if (capture != null) { capture.depth++; return; }
         if (table != null && natural.size() < 128) natural.put(source, new NaturalCapture(table));
@@ -327,14 +494,25 @@ public final class TeamMagicController {
         if (source.getLootTable() == null) injectNatural(source, opener, capture.table);
     }
     public void injectNatural(RandomizableContainer source, net.minecraft.world.entity.player.Player opener, ResourceKey<LootTable> original) {
-        if (original == null || !original.identifier().getNamespace().equals("minecraft") || !original.identifier().getPath().startsWith("chests/") || !(source instanceof Container container) || !(source instanceof BlockEntity block) || !(block.getLevel() instanceof ServerLevel)) return;
+        if (original == null || !original.identifier().getNamespace().equals("minecraft") || !original.identifier().getPath().startsWith("chests/")
+                || !(source instanceof Container container) || !(source instanceof BlockEntity block) || !(block.getLevel() instanceof ServerLevel level)) return;
+        boolean battle = ArenaDimensions.BATTLE.contains(level.dimension());
+        boolean survival = survivalLoot(level);
+        if (!battle && !survival) return;
         ServerPlayer viewer = opener instanceof ServerPlayer player ? player : null;
+        if (survival && MagicLootRules.isSurvivalTreasure(original.identifier().getPath())) {
+            insertNatural(container, block, createBook(MagicLootRules.pickSurvivalTreasure(random), viewer));
+            ItemStack apples = createCompanion(TeamMagicItem.Kind.MANA_APPLE, viewer);
+            apples.setCount(MagicLootRules.SURVIVAL_TREASURE_APPLES);
+            insertNatural(container, block, apples);
+            return;
+        }
         SpellDefinition selected = MagicLootRules.pickNatural(random);
         if (selected != null) insertNatural(container, block, createBook(selected, viewer));
         int roll = random.nextInt(10000);
         TeamMagicItem.Kind companion = roll < 1600 ? TeamMagicItem.Kind.MANA_POTION : roll < 2100 ? TeamMagicItem.Kind.GREATER_MANA_POTION : roll < 2500 ? TeamMagicItem.Kind.MANA_APPLE : roll < 2530 ? TeamMagicItem.Kind.AMNESIA : null;
         if (companion != null) insertNatural(container, block, createCompanion(companion, viewer));
-        if (random.nextInt(5) == 0) insertNatural(container, block, com.teamlifebind.gear.GunModuleItem.randomPart(random));
+        if (battle && random.nextInt(5) == 0) insertNatural(container, block, com.teamlifebind.gear.GunModuleItem.randomPart(random));
     }
     private void insertNatural(Container container, BlockEntity block, ItemStack stack) { for (int slot = 0; slot < container.getContainerSize(); slot++) if (container.getItem(slot).isEmpty()) { container.setItem(slot, stack); block.setChanged(); return; } }
     public List<ItemStack> airdropLoot() {
@@ -346,24 +524,16 @@ public final class TeamMagicController {
     }
     public void load(MinecraftServer server) {
         if (loadedServer == server) return;
-        loadedServer = server; persistence = server.getServerDirectory().resolve("config/teamlifebind-magic.properties");
-        exploration.clear();
-        if (Files.isRegularFile(persistence)) try {
-            if (Files.size(persistence) > 2097152) throw new IOException("Magic knowledge file is too large");
-            Properties data = new Properties(); try (var input = Files.newInputStream(persistence)) { data.load(input); }
-            for (String key : data.stringPropertyNames()) {
-                if (exploration.size() >= 4096) break;
-                try { UUID id = UUID.fromString(key); StoredKnowledge knowledge = decodeStored(data.getProperty(key)); if (knowledge != null) exploration.put(id, knowledge); }
-                catch (IllegalArgumentException invalid) { TeamLifeBindNeoForge.LOGGER.debug("Ignoring invalid magic knowledge entry {}", key); }
-            }
-        } catch (IOException error) { TeamLifeBindNeoForge.LOGGER.error("Cannot read magic knowledge {}", persistence, error); }
+        if (loadedServer != null) shutdown(loadedServer);
+        loadedServer = server;
+        profiles = new MagicProfileStore(server.getWorldPath(LevelResource.ROOT), state, TeamLifeBindNeoForge.LOGGER::warn);
         for (ServerPlayer player : server.getPlayerList().getPlayers()) restoreExploration(player);
     }
     public void beginMatch(MinecraftServer server) {
         survivalSession = false;
         load(server);
         stopAllDeveloperTests(server);
-        if (!matchSession) { for (ServerPlayer player : server.getPlayerList().getPlayers()) remember(player.getUUID()); save(); }
+        if (!matchSession) for (ServerPlayer player : server.getPlayerList().getPlayers()) remember(player.getUUID());
         clearSession(); matchSession = true;
         for (ServerPlayer player : server.getPlayerList().getPlayers()) sync(player);
     }
@@ -371,7 +541,6 @@ public final class TeamMagicController {
         if (survivalSession) {
             stopAllDeveloperTests(server);
             for (ServerPlayer player : server.getPlayerList().getPlayers()) remember(player.getUUID());
-            save();
         }
         survivalSession = false;
         clearSession(); matchSession = false;
@@ -380,73 +549,23 @@ public final class TeamMagicController {
     public void shutdown(MinecraftServer server) {
         stopAllDeveloperTests(server);
         if (!matchSession) for (ServerPlayer player : server.getPlayerList().getPlayers()) remember(player.getUUID());
-        save(); clearSession(); survivalSession = false; loadedServer = null;
+        clearSession(); matchSession = false; survivalSession = false; loadedServer = null; profiles = null;
     }
     public void beginSurvival(MinecraftServer server) {
         load(server);
         stopAllDeveloperTests(server);
         matchSession = false;
-        survivalPlayers.clear();
+        profiles.clearReconnects();
         survivalSession = true;
         for (ServerPlayer player : server.getPlayerList().getPlayers()) sync(player);
     }
-    private void remember(UUID id) {
-        if (developerTesting(id)) return;
-        if (exploration.size() < 4096 || exploration.containsKey(id)) exploration.put(id, new StoredKnowledge(state.exportPlayer(id, host.magicTick()).withoutManaGrowth(), System.currentTimeMillis()));
+    private boolean remember(UUID id) {
+        return !matchSession && !developerTesting(id) && profiles != null && profiles.save(id, host.magicTick());
     }
-    private void restoreExploration(ServerPlayer player) {
-        if (matchSession) return;
-        StoredKnowledge stored = exploration.get(player.getUUID());
-        if (stored == null) return;
-        restoreStored(player, stored);
-    }
-    private void restoreStored(ServerPlayer player, StoredKnowledge stored) {
-        long elapsed = Math.max(0, System.currentTimeMillis() - stored.savedAt) / 50;
-        Map<String, Long> remaining = new HashMap<>(); stored.state.cooldownRemaining().forEach((id, ticks) -> remaining.put(id, Math.max(0, ticks - elapsed)));
-        state.restorePlayer(player.getUUID(), new MagicState.SavedPlayer(stored.state.learned(), stored.state.selectedSlot(), stored.state.mana(), stored.state.maxMana(), remaining), host.magicTick());
-    }
-    private void save() {
-        if (persistence == null) return;
-        try {
-            Files.createDirectories(persistence.getParent()); Properties data = new Properties();
-            exploration.forEach((id, knowledge) -> data.setProperty(id.toString(), encodeStored(knowledge)));
-            Path pendingFile = persistence.resolveSibling(persistence.getFileName() + ".tmp");
-            try (var output = Files.newOutputStream(pendingFile)) { data.store(output, "TeamLifeBind exploration magic knowledge; match knowledge is isolated"); }
-            replaceKnowledge(pendingFile, persistence);
-        } catch (IOException error) { TeamLifeBindNeoForge.LOGGER.error("Cannot save magic knowledge {}", persistence, error); }
-    }
-    /** Windows file scanners can briefly deny replacement after a valid staged write. */
-    private static void replaceKnowledge(Path staged, Path target) throws IOException {
-        for (int attempt = 0; ; attempt++) {
-            try {
-                try { Files.move(staged, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE); }
-                catch (java.nio.file.AtomicMoveNotSupportedException unsupported) { Files.move(staged, target, StandardCopyOption.REPLACE_EXISTING); }
-                return;
-            } catch (java.nio.file.AccessDeniedException denied) {
-                if (attempt >= 3) throw denied;
-                try { Thread.sleep(10L << attempt); }
-                catch (InterruptedException interrupted) {
-                    Thread.currentThread().interrupt();
-                    throw new IOException("Interrupted while retrying magic knowledge replacement", interrupted);
-                }
-            }
-        }
-    }
-    private String encodeStored(StoredKnowledge stored) {
-        MagicState.SavedPlayer value = stored.state;
-        String cooldown = value.cooldownRemaining().entrySet().stream().map(entry -> entry.getKey() + ":" + entry.getValue()).sorted().collect(java.util.stream.Collectors.joining(","));
-        return value.selectedSlot() + "|" + value.mana() + "|" + value.maxMana() + "|" + stored.savedAt + "|" + String.join(",", value.learned()) + "|" + cooldown;
-    }
-    private StoredKnowledge decodeStored(String raw) {
-        String[] parts = raw.split("\\|", -1); if (parts.length != 6) return null;
-        int selected = Integer.parseInt(parts[0]), mana = Integer.parseInt(parts[1]), maximum = Integer.parseInt(parts[2]); long savedAt = Long.parseLong(parts[3]);
-        List<String> learned = parts[4].isEmpty() ? List.of() : List.of(parts[4].split(",")); Map<String, Long> cooldowns = new HashMap<>();
-        if (!parts[5].isEmpty()) for (String entry : parts[5].split(",")) { String[] values = entry.split(":", -1); if (values.length != 2 || cooldowns.put(values[0], Long.parseLong(values[1])) != null) return null; }
-        MagicState.SavedPlayer value = new MagicState.SavedPlayer(learned, selected, mana, maximum, cooldowns);
-        MagicState validator = new MagicState(); return savedAt < 0 || !validator.restorePlayer(new UUID(0, 1), value, 0) ? null : new StoredKnowledge(value.withoutManaGrowth(), savedAt);
+    private boolean restoreExploration(ServerPlayer player) {
+        return matchSession || profiles != null && profiles.open(player.getUUID(), host.magicTick());
     }
     private record DeveloperTest(MagicState.SavedPlayer original, long started, long wallTime, UUID carrier) { }
     private record Pending(MagicState.CastToken token, ServerLevel level, net.minecraft.world.phys.Vec3 position) { }
     private static final class NaturalCapture { final ResourceKey<LootTable> table; int depth = 1; NaturalCapture(ResourceKey<LootTable> table) { this.table = table; } }
-    private record StoredKnowledge(MagicState.SavedPlayer state, long savedAt) { }
 }

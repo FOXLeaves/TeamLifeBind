@@ -1,6 +1,7 @@
 package com.teamlifebind.neoforge;
 
 import com.teamlifebind.gear.GunModule;
+import com.teamlifebind.gear.GunHitFeedback;
 import com.teamlifebind.gear.GunModuleItem;
 
 import com.teamlifebind.common.GunCombatState;
@@ -8,6 +9,7 @@ import com.teamlifebind.common.GunCombatState.Shot;
 import com.teamlifebind.common.GunCombatState.Snapshot;
 import com.teamlifebind.common.GunCombatState.WeaponRef;
 import com.teamlifebind.common.GunMath;
+import com.teamlifebind.common.GunEchoStreak;
 import com.teamlifebind.common.GunProfile;
 import com.teamlifebind.neoforge.mixin.GunDamageAccessor;
 import java.util.ArrayList;
@@ -27,6 +29,8 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
@@ -48,6 +52,8 @@ final class TeamGunController {
     private static final long INPUT_TIMEOUT_TICKS = 20L;
     private final TeamLifeBindNeoForgeManager host;
     private final GunCombatState state = new GunCombatState(true);
+    private final GunHitFeedback hitFeedback = new GunHitFeedback();
+    private final GunEchoStreak echoStreak = new GunEchoStreak();
     private final Map<UUID, UUID> reloadRequests = new HashMap<>();
     private final Map<UUID, UUID> heldSerials = new HashMap<>();
     private final Map<UUID, Input> inputs = new HashMap<>();
@@ -159,6 +165,8 @@ final class TeamGunController {
 
     void cancel(UUID playerId) {
         state.cancelPlayer(playerId);
+        hitFeedback.cancel(playerId);
+        echoStreak.cancel(playerId);
         reloadRequests.remove(playerId);
         UUID oldSerial = heldSerials.remove(playerId);
         inputs.remove(playerId);
@@ -176,6 +184,8 @@ final class TeamGunController {
     void clear() {
         for (UUID playerId : List.copyOf(heldSerials.keySet())) cancel(playerId);
         state.clear();
+        hitFeedback.clear();
+        echoStreak.clear();
         reloadRequests.clear();
         heldSerials.clear();
         inputs.clear();
@@ -231,6 +241,7 @@ final class TeamGunController {
             // Persistent ammo/reload/heat now uses the native HUD; action-bar interactions keep priority.
         }
         tickRockets(server);
+        hitFeedback.flush(server, tick, host::gunUserAllowed, host::text);
     }
 
     private void syncVisual(ServerPlayer player, WeaponRef weapon, GunCombatState.Update update, long tick) {
@@ -352,7 +363,7 @@ final class TeamGunController {
         if (profile.isLauncher()) {
             if (rockets.size() >= MAX_ROCKETS) return;
             Vec3 direction = scatter(shooter.getLookAngle(), shot, 0, spread);
-            rockets.add(new Rocket(shooter.getUUID(), level, shot, shooter.getEyePosition(), direction.scale(profile.rocketSpeed()), muzzle, trailWidth));
+            rockets.add(new Rocket(shooter.getUUID(), level, shot, shooter.getEyePosition(), direction.scale(profile.rocketSpeed()), muzzle, trailWidth, rune));
             return;
         }
         Map<Entity, Impact> damage = new LinkedHashMap<>();
@@ -371,7 +382,7 @@ final class TeamGunController {
             }
             if (collision.entity() != null) addBullet(damage, shooter, collision.entity(), profile, start.distanceTo(impact), head(collision.entity(), impact));
         }
-        applyDamage(shooter, damage);
+        applyDamage(shooter, damage, rune, shot.weaponSerial());
     }
 
     private Vec3 visualMuzzle(ServerPlayer shooter) {
@@ -428,14 +439,14 @@ final class TeamGunController {
         Entity owner = owner(target);
         if (owner instanceof ServerPlayer player && host.shouldCancelFriendlyFire(shooter, player)) return;
         double maxHealth = owner instanceof LivingEntity living ? living.getMaxHealth() : 20.0D;
-        add(damage, owner, target, GunMath.bulletDamage(profile, owner instanceof ServerPlayer, maxHealth, distance, head));
+        add(damage, owner, target, GunMath.bulletDamage(profile, owner instanceof ServerPlayer, maxHealth, distance, head), true, head);
     }
 
     private static boolean unscaledDragonPart(Entity target) {
         return target instanceof EnderDragonPart part && (part == part.parentMob.head || "neck".equals(part.name));
     }
 
-    private static void add(Map<Entity, Impact> damage, Entity owner, Entity target, double amount) {
+    private static void add(Map<Entity, Impact> damage, Entity owner, Entity target, double amount, boolean direct, boolean headshot) {
         if (!Double.isFinite(amount) || amount <= 0.0D) return;
         boolean body = target instanceof EnderDragonPart && !unscaledDragonPart(target);
         Impact previous = damage.get(owner);
@@ -443,35 +454,83 @@ final class TeamGunController {
                 ? target : previous.target();
         damage.put(owner, new Impact(representative,
                 (body ? 0.0D : amount) + (previous == null ? 0.0D : previous.damage()),
-                (body ? amount : 0.0D) + (previous == null ? 0.0D : previous.dragonBodyDamage())));
+                (body ? amount : 0.0D) + (previous == null ? 0.0D : previous.dragonBodyDamage()),
+                direct || previous != null && previous.direct(), headshot || previous != null && previous.headshot()));
     }
 
-    private void applyDamage(ServerPlayer shooter, Map<Entity, Impact> impacts) {
-        if (!host.gunUserAllowed(shooter)) return;
+    private void applyDamage(ServerPlayer shooter, Map<Entity, Impact> impacts, GunModule rune, UUID serial) {
+        boolean tracking = rune == GunModule.ECHO_RUNE && serial.equals(heldSerials.get(shooter.getUUID()));
+        boolean counted = false;
+        LivingEntity echoOrigin = null;
+        double echoDamage = 0;
         for (Map.Entry<Entity, Impact> entry : impacts.entrySet()) {
-            if (!host.gunUserAllowed(shooter)) return;
-            Entity owner = entry.getKey();
-            if (!owner.isAlive() || owner.level() != shooter.level()) continue;
-            if (owner instanceof ServerPlayer player && (!host.gunUserAllowed(player) || host.shouldCancelFriendlyFire(shooter, player))) continue;
-            host.recordCampaignAttack(shooter, owner);
+            if (!(entry.getKey() instanceof LivingEntity living)) continue;
             Impact impact = entry.getValue();
-            if (owner instanceof LivingEntity living) {
-                int invulnerability = living.damageCooldownTime;
-                GunDamageAccessor cooldown = (GunDamageAccessor) living;
-                float lastHurt = cooldown.tlb$getLastHurt();
-                try {
-                    living.damageCooldownTime = 0;
-                    // One ordinary damage call per owner. Body-only hits retain vanilla part reduction;
-                    // mixed head/neck hits include body reduction once before reaching an unscaled part.
-                    double amount = impact.damage() + (unscaledDragonPart(impact.target())
-                            ? GunMath.dragonBodyDamage(impact.dragonBodyDamage()) : impact.dragonBodyDamage());
-                    impact.target().hurtServer(shooter.level(), shooter.damageSources().playerAttack(shooter), (float) amount);
-                } finally {
-                    living.damageCooldownTime = invulnerability;
-                    cooldown.tlb$setLastHurt(lastHurt);
+            double lost = hurtImpact(shooter, living, impact, false);
+            if (lost <= 0 || !impact.direct()) continue;
+            if (rune == GunModule.COMET_RUNE && living.isAlive())
+                living.addEffect(new MobEffectInstance(MobEffects.GLOWING, GunModule.COMET_GLOW_TICKS, 0), shooter);
+            if (tracking && !counted) {
+                counted = true;
+                if (echoStreak.hit(shooter.getUUID(), serial, living.getUUID(), host.utilityTick())) {
+                    echoOrigin = living;
+                    echoDamage = Math.min(6, lost * 0.5);
                 }
             }
         }
+        if (tracking && !counted) echoStreak.cancel(shooter.getUUID());
+        if (echoOrigin != null) ricochet(shooter, echoOrigin, echoDamage);
+    }
+
+    private boolean canDamage(ServerPlayer shooter, LivingEntity target) {
+        return target != shooter && target.isAlive() && target.level() == shooter.level()
+                && (!(target instanceof ServerPlayer player) || host.gunUserAllowed(player) && !host.shouldCancelFriendlyFire(shooter, player));
+    }
+
+    private double hurtImpact(ServerPlayer shooter, LivingEntity living, Impact impact, boolean echo) {
+        if (!host.gunUserAllowed(shooter) || !canDamage(shooter, living)) return 0;
+        host.recordCampaignAttack(shooter, living);
+        int invulnerability = living.damageCooldownTime;
+        GunDamageAccessor cooldown = (GunDamageAccessor) living;
+        float lastHurt = cooldown.tlb$getLastHurt();
+        float health = living.getHealth(), absorption = living.getAbsorptionAmount();
+        boolean accepted;
+        try {
+            living.damageCooldownTime = 0;
+            // A mixed dragon hit applies the vanilla body reduction once before reaching the head.
+            double amount = impact.damage() + (unscaledDragonPart(impact.target())
+                    ? GunMath.dragonBodyDamage(impact.dragonBodyDamage()) : impact.dragonBodyDamage());
+            accepted = impact.target().hurtServer(shooter.level(), shooter.damageSources().playerAttack(shooter), (float) amount);
+        } finally {
+            living.damageCooldownTime = invulnerability;
+            cooldown.tlb$setLastHurt(lastHurt);
+        }
+        double lostHealth = Math.max(0, health - living.getHealth());
+        double lostShield = Math.max(0, absorption - living.getAbsorptionAmount());
+        if (!accepted || lostHealth + lostShield <= 0) return 0;
+        hitFeedback.record(shooter, living, host.utilityTick(), lostHealth, lostShield, impact.headshot(), echo);
+        return lostHealth + lostShield;
+    }
+
+    private void ricochet(ServerPlayer shooter, LivingEntity origin, double amount) {
+        ServerLevel level = shooter.level();
+        Vec3 start = origin.getBoundingBox().getCenter();
+        Entity nearest = null;
+        double range = GunEchoStreak.RADIUS;
+        double nearestDistance = range * range;
+        for (Entity candidate : targets(level, shooter, new AABB(start, start).inflate(range))) {
+            if (!(owner(candidate) instanceof LivingEntity living) || living == origin || !canDamage(shooter, living)) continue;
+            Vec3 end = candidate.getBoundingBox().getCenter();
+            double distance = start.distanceToSqr(end);
+            if (distance > nearestDistance || level.clip(new ClipContext(start, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, shooter)).getType() != HitResult.Type.MISS) continue;
+            nearest = candidate;
+            nearestDistance = distance;
+        }
+        if (nearest == null) return;
+        Impact echo = new Impact(nearest, amount, 0, false, false);
+        if (hurtImpact(shooter, (LivingEntity) owner(nearest), echo, true) <= 0) return;
+        trail(level, shooter.getUUID(), start, nearest.getBoundingBox().getCenter(), 0.18F);
+        level.playSound(null, start.x, start.y, start.z, SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 0.7F, 1.6F);
     }
 
     private void tickRockets(MinecraftServer server) {
@@ -515,12 +574,12 @@ final class TeamGunController {
             HitResult wall = rocket.level.clip(new ClipContext(blastOrigin, closest, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, shooter));
             if (wall.getType() != HitResult.Type.MISS && blastOrigin.distanceToSqr(wall.getLocation()) + 0.01D < blastOrigin.distanceToSqr(closest)) continue;
             double maxHealth = owner instanceof LivingEntity living ? living.getMaxHealth() : 20.0D;
-            add(damage, owner, target, GunMath.splashDamage(profile, owner instanceof ServerPlayer, maxHealth, radiusDistance));
+            add(damage, owner, target, GunMath.splashDamage(profile, owner instanceof ServerPlayer, maxHealth, radiusDistance), false, false);
             included.add(owner);
         }
         WorldVfx.at(rocket.level, WorldVfxPayload.Kind.EXPLOSION, blastOrigin, (float) profile.blastRadius());
         rocket.level.playSound(null, center.x, center.y, center.z, SoundEvents.GENERIC_EXPLODE, SoundSource.PLAYERS, 1.0F, 1.1F);
-        applyDamage(shooter, damage);
+        applyDamage(shooter, damage, rocket.rune, rocket.shot.weaponSerial());
     }
 
     private static Vec3 closest(AABB box, Vec3 point) {
@@ -534,7 +593,7 @@ final class TeamGunController {
     private void message(ServerPlayer player, String key, Object... args) { messageRaw(player, host.text(player, key, args)); }
     private void messageRaw(ServerPlayer player, String text) { if (!text.isEmpty()) player.sendSystemMessage(Component.literal(host.campaignOverlay(player, text)), true); }
     private record Collision(Entity entity, Vec3 position, boolean block) { }
-    private record Impact(Entity target, double damage, double dragonBodyDamage) { }
+    private record Impact(Entity target, double damage, double dragonBodyDamage, boolean direct, boolean headshot) { }
     private static final class Rocket {
         final UUID shooter;
         final ServerLevel level;
@@ -542,11 +601,13 @@ final class TeamGunController {
         Vec3 position;
         final Vec3 muzzle;
         final float trailWidth;
+        final GunModule rune;
         Vec3 velocity;
         double distance;
         int age;
-        Rocket(UUID shooter, ServerLevel level, Shot shot, Vec3 position, Vec3 velocity, Vec3 muzzle, float trailWidth) {
+        Rocket(UUID shooter, ServerLevel level, Shot shot, Vec3 position, Vec3 velocity, Vec3 muzzle, float trailWidth, GunModule rune) {
             this.muzzle = muzzle;
+            this.rune = rune;
             this.trailWidth = trailWidth;
             this.shooter = shooter; this.level = level; this.shot = shot; this.position = position; this.velocity = velocity;
         }

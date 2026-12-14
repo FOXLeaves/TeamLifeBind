@@ -1,0 +1,51 @@
+{
+  "description": {
+    "translate": "enchantment.teamlifebind.blazing_quarrel",
+    "fallback": "燃簇"
+  },
+  "supported_items": "#minecraft:enchantable/crossbow",
+  "weight": 1,
+  "max_level": 2,
+  "min_cost": {
+    "base": 9,
+    "per_level_above_first": 10
+  },
+  "max_cost": {
+    "base": 35,
+    "per_level_above_first": 10
+  },
+  "anvil_cost": 2,
+  "slots": [
+    "mainhand"
+  ],
+  "effects": {
+    "minecraft:post_attack": [
+      {
+        "enchanted": "attacker",
+        "affected": "victim",
+        "effect": {
+          "type": "minecraft:ignite",
+          "duration": {
+            "type": "minecraft:linear",
+            "base": 3,
+            "per_level_above_first": 3
+          }
+        },
+        "requirements": {
+          "type": "minecraft:entity_properties",
+          "entity": "direct_attacker",
+          "predicate": {
+            "minecraft:entity_type": "#minecraft:arrows"
+          }
+        }
+      }
+    ]
+  },
+  "exclusive_set": [
+    "teamlifebind:froststring",
+    "teamlifebind:suspension_bolt",
+    "teamlifebind:dimming_bolt",
+    "teamlifebind:hex_bolt",
+    "teamlifebind:web_bolt"
+  ]
+}

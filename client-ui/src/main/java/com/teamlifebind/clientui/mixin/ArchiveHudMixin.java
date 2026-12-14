@@ -2,7 +2,6 @@ package com.teamlifebind.clientui.mixin;
 import com.teamlifebind.clientui.ArchiveHud;
 import com.teamlifebind.clientui.ArchiveTheme;
 import net.minecraft.client.gui.Hud;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -14,11 +13,11 @@ public abstract class ArchiveHudMixin {
     @Shadow private net.minecraft.network.chat.Component overlayMessageString;
     @Shadow private int overlayMessageTime;
     @Inject(method="extractOverlayMessage",at=@At("HEAD"),cancellable=true)
-    private void tlb$countdown(GuiGraphicsExtractor graphics,DeltaTracker delta,CallbackInfo ci){if(com.teamlifebind.clientui.ArchiveCountdown.draw(graphics,overlayMessageString,overlayMessageTime,delta.getGameTimeDeltaPartialTick(false)))ci.cancel();}
+    private void tlb$countdown(GuiGraphicsExtractor graphics,CallbackInfo ci){if(com.teamlifebind.clientui.ArchiveCountdown.draw(graphics,overlayMessageString,overlayMessageTime,graphics.partialTicks()))ci.cancel();}
     @Inject(method={"extractHotbarAndDecorations","extractHotbar"},require=0,at=@At("HEAD"),cancellable=true)
-    private void tlb$hud(GuiGraphicsExtractor g,DeltaTracker delta,CallbackInfo ci){if(ArchiveHud.render(g)||ArchiveTheme.enabled()&&net.minecraft.client.Minecraft.getInstance().gui.screen()!=null)ci.cancel();}
+    private void tlb$hud(GuiGraphicsExtractor g,CallbackInfo ci){if(ArchiveHud.render(g)||ArchiveTheme.enabled()&&net.minecraft.client.Minecraft.getInstance().gui.screen()!=null)ci.cancel();}
     @Inject(method="extractEffects",at=@At("HEAD"),cancellable=true)
-    private void tlb$effects(GuiGraphicsExtractor g,DeltaTracker delta,CallbackInfo ci){if(ArchiveTheme.enabled())ci.cancel();}
+    private void tlb$effects(GuiGraphicsExtractor g,CallbackInfo ci){if(ArchiveTheme.enabled())ci.cancel();}
     @Inject(method="displayScoreboardSidebar",at=@At("HEAD"),cancellable=true)
     private void tlb$scoreboard(GuiGraphicsExtractor g,net.minecraft.world.scores.Objective objective,CallbackInfo ci){if(!objective.getName().equals("tlb_sidebar")&&com.teamlifebind.clientui.ArchiveOverlays.scoreboard(g,objective))ci.cancel();}
     // NeoForge splits decorations into registered layers rather than the vanilla composite method.

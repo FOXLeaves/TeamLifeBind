@@ -1,0 +1,89 @@
+{
+  "description": {
+    "translate": "enchantment.teamlifebind.frost_ferry",
+    "fallback": "霜渡"
+  },
+  "supported_items": [
+    "minecraft:leather_horse_armor",
+    "minecraft:copper_horse_armor",
+    "minecraft:iron_horse_armor",
+    "minecraft:golden_horse_armor",
+    "minecraft:diamond_horse_armor",
+    "minecraft:netherite_horse_armor"
+  ],
+  "weight": 3,
+  "max_level": 2,
+  "min_cost": {
+    "base": 11,
+    "per_level_above_first": 10
+  },
+  "max_cost": {
+    "base": 31,
+    "per_level_above_first": 10
+  },
+  "anvil_cost": 3,
+  "slots": [
+    "body"
+  ],
+  "effects": {
+    "minecraft:location_changed": [
+      {
+        "requirements": {
+          "type": "minecraft:entity_properties",
+          "entity": "this",
+          "predicate": {
+            "minecraft:flags": {
+              "is_on_ground": true
+            },
+            "minecraft:passenger": {
+              "minecraft:type_specific/player": {
+                "gamemode": [
+                  "survival",
+                  "creative"
+                ]
+              }
+            }
+          }
+        },
+        "effect": {
+          "type": "minecraft:replace_disk",
+          "radius": {
+            "type": "minecraft:linear",
+            "base": 2,
+            "per_level_above_first": 1
+          },
+          "height": 1,
+          "offset": [0, -1, 0],
+          "predicate": {
+            "type": "minecraft:all_of",
+            "predicates": [
+              {
+                "type": "minecraft:matching_block_tag",
+                "offset": [0, 1, 0],
+                "tag": "minecraft:air"
+              },
+              {
+                "type": "minecraft:matching_blocks",
+                "blocks": "minecraft:water"
+              },
+              {
+                "type": "minecraft:matching_fluids",
+                "fluids": "minecraft:water"
+              },
+              {
+                "type": "minecraft:unobstructed"
+              }
+            ]
+          },
+          "block_state": {
+            "id": "minecraft:frosted_ice",
+            "properties": {
+              "age": "0"
+            }
+          },
+          "trigger_game_event": "minecraft:block_place"
+        }
+      }
+    ]
+  }
+}

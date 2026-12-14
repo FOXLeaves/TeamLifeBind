@@ -1,0 +1,27 @@
+{
+  "criteria": {
+    "use": {
+      "trigger": "minecraft:item_durability_changed",
+      "conditions": {
+        "delta": {
+          "max": -1
+        },
+        "item": {
+          "predicates": {
+            "minecraft:enchantments": [
+              {
+                "enchantments": "teamlifebind:clear_guard",
+                "levels": {
+                  "min": 1
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  },
+  "rewards": {
+    "function": "teamlifebind:clear_guard"
+  }
+}

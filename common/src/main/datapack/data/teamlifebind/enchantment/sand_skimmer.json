@@ -1,0 +1,68 @@
+{
+  "description": {
+    "translate": "enchantment.teamlifebind.sand_skimmer",
+    "fallback": "踏沙"
+  },
+  "supported_items": "#minecraft:enchantable/foot_armor",
+  "weight": 1,
+  "max_level": 2,
+  "min_cost": {
+    "base": 9,
+    "per_level_above_first": 10
+  },
+  "max_cost": {
+    "base": 35,
+    "per_level_above_first": 10
+  },
+  "anvil_cost": 2,
+  "slots": [
+    "feet"
+  ],
+  "effects": {
+    "minecraft:location_changed": [
+      {
+        "effect": {
+          "type": "minecraft:attribute",
+          "id": "teamlifebind:enchantment.sand_skimmer",
+          "attribute": "minecraft:movement_speed",
+          "amount": {
+            "type": "minecraft:linear",
+            "base": 0.12,
+            "per_level_above_first": 0.12
+          },
+          "operation": "add_multiplied_total"
+        },
+        "requirements": {
+          "type": "minecraft:all_of",
+          "terms": [
+            {
+              "type": "minecraft:entity_properties",
+              "entity": "this",
+              "predicate": {
+                "minecraft:flags": {
+                  "is_on_ground": true
+                }
+              }
+            },
+            {
+              "type": "minecraft:entity_properties",
+              "entity": "this",
+              "predicate": {
+                "minecraft:movement_affected_by": {
+                  "block": {
+                    "blocks": "#minecraft:sand"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "exclusive_set": [
+    "teamlifebind:leaf_skip",
+    "teamlifebind:ice_skater",
+    "teamlifebind:roof_walker"
+  ]
+}

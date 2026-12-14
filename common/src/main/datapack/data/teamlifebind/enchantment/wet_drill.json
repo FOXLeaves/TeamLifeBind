@@ -1,0 +1,39 @@
+{
+  "description": {
+    "translate": "enchantment.teamlifebind.wet_drill",
+    "fallback": "潜凿"
+  },
+  "supported_items": "#minecraft:pickaxes",
+  "weight": 1,
+  "max_level": 2,
+  "min_cost": {
+    "base": 9,
+    "per_level_above_first": 10
+  },
+  "max_cost": {
+    "base": 35,
+    "per_level_above_first": 10
+  },
+  "anvil_cost": 2,
+  "slots": [
+    "mainhand"
+  ],
+  "effects": {
+    "minecraft:attributes": [
+      {
+        "attribute": "minecraft:submerged_mining_speed",
+        "amount": {
+          "type": "minecraft:linear",
+          "base": 1,
+          "per_level_above_first": 1
+        },
+        "operation": "add_multiplied_total",
+        "id": "teamlifebind:enchantment.wet_drill.submerged_mining_speed"
+      }
+    ]
+  },
+  "exclusive_set": [
+    "teamlifebind:deep_drill",
+    "teamlifebind:clear_stroke"
+  ]
+}

@@ -68,10 +68,10 @@ final class AuiSelfTest {
                     if (screen.kind.equals("lobby")) {
                         var lore = screen.page.document().getElementById("detail-scroll");
                         require(lore.scrollHeight > lore.getClientHeight() + 20, "Long rules are not scrollable: " + lore.scrollHeight + "/" + lore.getClientHeight());
-                        screen.page.key(new KeyEvent(InputConstants.KEY_DOWN, 0, 0));
+                        screen.page.key(new KeyEvent(InputConstants.KEY_DOWN, 0, 0, false));
                         require(lore.getTargetScrollTop() > 0, "Keyboard cannot scroll long rules");
                     }
-                    screen.page.key(new KeyEvent(InputConstants.KEY_ESCAPE, 0, 0));
+                    screen.page.key(new KeyEvent(InputConstants.KEY_ESCAPE, 0, 0, false));
                     require(mc.gui.screen() == screen, "Escape closed the menu instead of leaving details");
                     require(screen.ink.frame().effect(),"Keyboard detail dismissal skipped its exit animation");
                 }
@@ -166,17 +166,17 @@ final class AuiSelfTest {
         require("true".equals(browse.getAttribute("aria-expanded")), "Hover followed by click incorrectly closed navigation");
         navigation.dispatchEvent(new Event(navigation, "mouseleave", true));
         require("false".equals(browse.getAttribute("aria-expanded")), "Mouse exit did not close navigation");
-        page.key(new KeyEvent(InputConstants.KEY_M, 0, InputConstants.MOD_CONTROL));
+        page.key(new KeyEvent(InputConstants.KEY_M, 0, InputConstants.MOD_CONTROL, false));
         require("true".equals(browse.getAttribute("aria-expanded")), "Keyboard navigation did not open");
-        page.key(new KeyEvent(InputConstants.KEY_ESCAPE, 0, 0));
+        page.key(new KeyEvent(InputConstants.KEY_ESCAPE, 0, 0, false));
         require("false".equals(browse.getAttribute("aria-expanded")), "Escape did not leave navigation");
         require(doc.getElementById("navigation-menu").getAttribute("class").contains("closing"),"Keyboard navigation dismissal skipped its exit state");
         int old = page.selectedSlot();
-        page.key(new KeyEvent(InputConstants.KEY_RIGHT, 0, 0));
+        page.key(new KeyEvent(InputConstants.KEY_RIGHT, 0, 0, false));
         require("keyboard".equals(doc.body.getAttribute("data-input")), "Keyboard input kept mouse motion feedback");
         require(page.selectedSlot() != old, "Keyboard selection failed");
         int selected = page.selectedSlot();
-        page.key(new KeyEvent(InputConstants.KEY_RETURN, 0, 0));
+        page.key(new KeyEvent(InputConstants.KEY_RETURN, 0, 0, false));
         require(screen.lastSlot == selected && screen.lastButton == 0, "Enter dispatched wrong slot/button");
         var firstCard = doc.querySelector(".card");
         int firstSlot = Integer.parseInt(firstCard.getAttribute("id").substring("slot-".length()));
@@ -196,51 +196,51 @@ final class AuiSelfTest {
                 int before = page.selectedSlot();
                 var box = doc.getElementById("slot-" + before).getBoundingClientRect();
                 boolean booksBelow = doc.querySelectorAll(".card").stream().anyMatch(e -> e.getBoundingClientRect().top > box.top + 1);
-                page.key(new KeyEvent(InputConstants.KEY_DOWN, 0, 0));
+                page.key(new KeyEvent(InputConstants.KEY_DOWN, 0, 0, false));
                 if (!booksBelow) break;
                 require(page.selectedSlot() < 45 && page.selectedSlot() != before, "Down skipped offscreen books for the pinned footer");
             }
         }
         int total = page.visibleCount();
-        page.key(new KeyEvent(InputConstants.KEY_F,0,InputConstants.MOD_CONTROL));page.character('X');
+        page.key(new KeyEvent(InputConstants.KEY_F,0,InputConstants.MOD_CONTROL, false));page.character('X');
         require(page.visibleCount()==total,"Removed search shortcut or typed text still filters entries");
         page.update(List.of());
         require(page.visibleCount() == 0 && page.selectedSlot() == -1, "Empty catalog retained an actionable selection");
-        int clicks = screen.clicks; page.key(new KeyEvent(InputConstants.KEY_RETURN, 0, 0));
+        int clicks = screen.clicks; page.key(new KeyEvent(InputConstants.KEY_RETURN, 0, 0, false));
         require(screen.clicks == clicks, "Empty catalog dispatched a click");
         page.update(screen.entries);
         require(page.visibleCount()==total,"Catalog update lost entries");
         if (screen.kind.equals("lobby")) {
-            page.key(new KeyEvent(InputConstants.KEY_2, 0, InputConstants.MOD_CONTROL));
+            page.key(new KeyEvent(InputConstants.KEY_2, 0, InputConstants.MOD_CONTROL, false));
             require(page.visibleCount() > 0 && page.visibleCount() < total && doc.getElementById("slot-11") != null,
                 "Match group lost the real ready control");
             require(doc.getElementById("slot-21") == null, "Rules leaked into match group");
             var rules = doc.getElementById("group-rules"); rules.dispatchEvent(new Event(rules, "click", true));
             require(doc.getElementById("slot-21") != null && doc.getElementById("slot-11") == null, "Rules group is incorrect");
-            page.key(new KeyEvent(InputConstants.KEY_1, 0, InputConstants.MOD_CONTROL));
+            page.key(new KeyEvent(InputConstants.KEY_1, 0, InputConstants.MOD_CONTROL, false));
             require(page.visibleCount() == total, "All group lost an entry");
         }
         // Arrow movement must follow the rendered grid, not a hard-coded width threshold.
         var chosen = doc.getElementById("slot-" + page.selectedSlot()).getBoundingClientRect();
         boolean nextRow = doc.querySelectorAll(".card").stream().anyMatch(e -> e.getBoundingClientRect().top > chosen.top + 1);
         if (nextRow) {
-            page.key(new KeyEvent(InputConstants.KEY_DOWN, 0, 0));
+            page.key(new KeyEvent(InputConstants.KEY_DOWN, 0, 0, false));
             var moved = doc.getElementById("slot-" + page.selectedSlot()).getBoundingClientRect();
             require(moved.top > chosen.top + 1, "Down arrow did not follow the actual next row");
         }
         int target = screen.kind.equals("lobby") ? 4 : screen.kind.equals("magic") ? 0 : firstSlot;
         for (int i = 0; page.selectedSlot() != target && i < screen.entries.size() + 1; i++)
-            page.key(new KeyEvent(InputConstants.KEY_RIGHT, 0, 0));
+            page.key(new KeyEvent(InputConstants.KEY_RIGHT, 0, 0, false));
         require(page.selectedSlot() == target, "Cannot reach detail target with keyboard");
         inspectedSlot = target;
-        page.key(new KeyEvent(InputConstants.KEY_D, 0, 0));
+        page.key(new KeyEvent(InputConstants.KEY_D, 0, 0, false));
     }
     private static void closeInteractions() {
         var page = screen.page; var doc = page.document();
         require(doc.querySelector(".catalog").getBoundingClientRect().width > 100, "Catalog did not return after details");
-        page.key(new KeyEvent(InputConstants.KEY_F, 0, InputConstants.MOD_CONTROL));
+        page.key(new KeyEvent(InputConstants.KEY_F, 0, InputConstants.MOD_CONTROL, false));
         require(doc.getElementById("search")==null&&Minecraft.getInstance().gui.screen()==screen,"Removed search was reopened by Ctrl+F");
-        page.key(new KeyEvent(InputConstants.KEY_E, 0, 0));
+        page.key(new KeyEvent(InputConstants.KEY_E, 0, 0, false));
         require(Minecraft.getInstance().gui.screen() != screen, "Inventory key did not close menu");
         evidence.add("PASS " + screen.kind + " layout, keyboard rows, right-click, search removed, groups/navigation, details, empty-selection, inventory-key close");
     }
@@ -337,8 +337,8 @@ final class AuiSelfTest {
             stack.set(DataComponents.LORE, new ItemLore(java.util.Arrays.stream(lore).map(Component::literal).map(c -> (Component)c).toList()));
             entries.add(new AuiMenuPage.Entry(slot, stack)); return stack;
         }
-        @Override public void extractBackground(GuiGraphicsExtractor graphics, int x, int y, float tick) {}
-        @Override public void extractRenderState(GuiGraphicsExtractor graphics, int x, int y, float tick) { page.render(graphics, x, y); }
+        @Override public void extractBackground(GuiGraphicsExtractor graphics) {}
+        @Override public void extractRenderState(GuiGraphicsExtractor graphics) { page.render(graphics, graphics.mouseX(), graphics.mouseY()); }
         @Override public Document getLinkedDocument() { return page == null ? null : page.document(); }
         @Override public void removed() { if (page != null) { page.close(); page = null; } }
     }

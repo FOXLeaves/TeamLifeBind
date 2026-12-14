@@ -581,6 +581,178 @@ float journeyDetail(vec3 ro,vec3 rd,int kind,float age,float life,float limit) {
     }
     return min(light,2.5);
 }
+// Limit the antialiasing footprint when a projected plane approaches the
+// horizon. Its derivative can otherwise extend an engraving across the frame.
+float tightInk(float distance,float width) {
+    float aa=clamp(fwidth(distance),.00035,.009+width*.5);
+    return 1.0-smoothstep(width-aa,width+aa,abs(distance));
+}
+float ritualWire(vec3 ro,vec3 rd,vec3 a,vec3 b,float width,float limit) {
+    vec2 hit=segment(ro,rd,a,b);
+    return hit.y>.015&&hit.y<limit?tightInk(hit.x,width):0.0;
+}
+float ritualRing(vec3 ro,vec3 rd,vec3 center,vec3 normal,float radius,float width,float limit) {
+    float denom=dot(rd,normal);
+    if(abs(denom)<1e-6)return 0.0;
+    float t=dot(center-ro,normal)/denom;
+    if(t<.015||t>=limit)return 0.0;
+    return tightInk(length(ro+rd*t-center)-radius,width);
+}
+float ritualFacet(vec3 ro,vec3 rd,vec3 a,vec3 b,vec3 c,float limit) {
+    vec3 side=b-a,rise=c-a,p=cross(rd,rise);
+    float det=dot(side,p);
+    if(abs(det)<1e-6)return 0.0;
+    vec3 offset=ro-a,q=cross(offset,side);
+    float u=dot(offset,p)/det,v=dot(rd,q)/det,t=dot(rise,q)/det;
+    if(t<.015||t>=limit||u<0.0||v<0.0||u+v>1.0)return 0.0;
+    return .28+.72*smoothstep(0.0,.10,min(u,min(v,1.0-u-v)));
+}
+
+// Ground callout: the outer edge is the full meteor radius. The inner ring
+// advances towards it while the strike is falling.
+vec2 meteorWarning(vec3 ro,vec3 rd,float life,float motion,float limit) {
+    if(abs(rd.y)<1e-7)return vec2(0);
+    float t=-ro.y/rd.y;
+    if(t<.015||t>=limit)return vec2(0);
+    vec2 p=(ro+rd*t).xz;
+    float r=length(p),a=atan(p.y,p.x);
+    float markers=tightInk(r-.955,.035)*step(.91,abs(cos(a*24.0)));
+    float countdown=tightInk(r-mix(.54,mix(.18,.97,life),motion),.009);
+    return vec2(tightInk(r-1.0,.008)+markers*.55,countdown*.70+tightInk(r-.89,.003)*.35);
+}
+
+// Damage punches through along the incoming axis. Absorption shows a hollow
+// faceted rim with a distinct shape even when the colors are indistinguishable.
+vec2 confirmedContact(vec3 ro,vec3 rd,vec3 axis,int style,float tier,float age,float life,float motion,float limit) {
+    vec3 helper=abs(axis.y)>.95?vec3(1,0,0):vec3(0,1,0);
+    vec3 u=normalize(cross(axis,helper)),v=cross(axis,u);
+    float denom=dot(rd,axis);
+    if(abs(denom)<1e-7)return vec2(0);
+    float t=-dot(ro,axis)/denom;
+    if(t<.015||t>=limit)return vec2(0);
+    vec3 at=ro+rd*t;
+    vec2 p=vec2(dot(at,u),dot(at,v));
+    float r=length(p),a=atan(p.y,p.x);
+    float fade=1.0-smoothstep(.14,1.0,life);
+    float spread=mix(.63,.30+sqrt(life)*.64,motion);
+    if(style==2){
+        float edge=r*(.88+.12*cos(a*6.0));
+        float face=tightInk(edge-spread,.012),cut=step(.55,abs(sin(a*3.0)));
+        return vec2(face*(.40+.50*cut),tightInk(edge-spread*.79,.010)*.55)*fade;
+    }
+    float rays=tier>7.5?5.0:3.0;
+    float spokes=tightInk(sin(a*rays),.040)*smoothstep(.12,.23,r)*(1.0-smoothstep(spread*.66,spread,r));
+    float core=exp(-r*r*58.0)*exp(-age*13.0)*mix(.50,1.0,motion);
+    float rim=tightInk(r-spread,.011)*(.32+.40*abs(cos(a*rays)));
+    return vec2(spokes*.82+core*.85,rim)*fade;
+}
+
+// One gate per actual stage. Gates stand on a lower script ring and rise
+// into a connected crown, leaving the ground and the target visible between them.
+vec2 ritualCrown(vec3 ro,vec3 rd,int stage,int stages,int phase,int school,float seed,float age,float duration,float motion,float limit) {
+    float life=clamp(age/duration,0.0,1.0);
+    bool casting=phase==0,finishing=phase==3,release=casting&&duration<.65;
+    float build=finishing?1.0-smoothstep(.05,.58,life):casting&&!release?smoothstep(.0,.85,life):smoothstep(.0,.23,age);
+    float height=.21+.77*mix(.64,build,motion);
+    float openOut=finishing?motion*smoothstep(.02,.50,life):0.0;
+    float fade=finishing?1.0-smoothstep(.28,1.0,life):1.0-smoothstep(.82,1.0,life);
+    float hot=0.0,accent=0.0;
+    float sector=TAU/float(stages);
+    float rotation=seed*.081;
+    float direction=mod(float(school),2.0)<.5?-1.0:1.0;
+    float turning=age*.24*motion*direction;
+    if(abs(rd.y)>1e-7){
+        float t=-ro.y/rd.y;
+        if(t>.015&&t<limit){
+            vec2 p=(ro+rd*t).xz;
+            float r=length(p),a=atan(p.y,p.x)-rotation;
+            float ring=finishing?mix(1.0,.55+.76*sqrt(life),motion):1.0;
+            float cell=abs(fract(a/TAU*float(stages*12))-.5);
+            float ticks=tightInk(r-.935,.030)*tightInk(cell,.093);
+            float cut=step(.24,abs(sin(a*float(stages)*.5)));
+            hot+=tightInk(r-ring,.009)*(.55+.35*cut)+ticks*.65;
+            accent+=tightInk(r-.87,.005)*.72+tightInk(r-.68,.007)*.42;
+            if(r<.58)accent+=schoolMark(turn(turning)*p/.53,school,age*motion,seed)*.61;
+            if(finishing)hot+=tightInk(r-1.11*ring,.009)*(1.0-life)*.72;
+        }
+    }
+    for(int i=0;i<5;i++){
+        if(i>=stages)break;
+        float a=rotation+float(i)*sector;
+        float b=a+sector;
+        vec3 forward=vec3(cos(a),0,sin(a)),side=vec3(-sin(a),0,cos(a));
+        vec3 foot=forward*.87, shoulder=forward*(.70+.16*openOut)+vec3(0,height*.58,0);
+        vec3 tip=forward*(.53+.32*openOut)+vec3(0,height,0);
+        vec3 next=vec3(cos(b)*(.53+.32*openOut),height,sin(b)*(.53+.32*openOut));
+        float gate=casting&&!release?clamp(life*float(stages)-float(i),0.0,1.0):float(i<=stage||casting||finishing);
+        float glow=.22+.78*gate;
+        float wing=.08+float((school+i)%3)*.024;
+        vec3 left=shoulder-side*wing,right=shoulder+side*wing;
+        accent+=(ritualWire(ro,rd,foot-side*.082,left,.013,limit)
+            +ritualWire(ro,rd,foot+side*.082,right,.013,limit))*glow;
+        accent+=(ritualFacet(ro,rd,foot,left,right,limit)*.22+ritualFacet(ro,rd,tip,left,right,limit)*.30)*glow;
+        hot+=(ritualWire(ro,rd,left,tip,.010,limit)+ritualWire(ro,rd,right,tip,.010,limit))*glow*.76;
+        accent+=ritualWire(ro,rd,tip,next,.010,limit)*(.28+.54*gate)*(1.0-openOut);
+        vec3 diamond=tip+vec3(0,.085,0);
+        vec3 cap=tip+vec3(0,.17,0);
+        hot+=(ritualWire(ro,rd,tip,diamond-side*.054,.008,limit)+ritualWire(ro,rd,tip,diamond+side*.054,.008,limit)
+            +ritualWire(ro,rd,diamond-side*.054,cap,.008,limit)+ritualWire(ro,rd,diamond+side*.054,cap,.008,limit))*glow*.78;
+    }
+    vec3 tilt=normalize(vec3(cos(turning)*.44,1.0,sin(turning)*.44));
+    hot+=ritualRing(ro,rd,vec3(0,height*.34,0),tilt,.72,.008,limit)*.66;
+    accent+=ritualRing(ro,rd,vec3(0,height*.76,0),vec3(0,1,0),.52,.009,limit)*.55;
+    vec3 heart=vec3(0,.43+height*.34+openOut*.30,0);
+    float breadth=(.12+.09*build+.19*openOut)*(1.0-.47*life*float(finishing));
+    vec3 up=vec3(0,breadth*1.46,0);
+    float coreGlow=casting?(.37+.63*life):1.0;
+    for (int i=0;i<4;i++) {
+        float a=rotation+turning+float(i)*TAU*.25;
+        vec3 wing=vec3(cos(a),0,sin(a))*breadth;
+        vec3 next=vec3(-sin(a),0,cos(a))*breadth;
+        hot+=(ritualWire(ro,rd,heart+wing,heart+up,.010,limit)+ritualWire(ro,rd,heart+wing,heart-up,.009,limit))*coreGlow*.78;
+        accent+=(ritualFacet(ro,rd,heart+up,heart+wing,heart+next,limit)*.27
+            +ritualFacet(ro,rd,heart-up,heart+wing,heart+next,limit)*.16)*coreGlow;
+    }
+    if(finishing){
+        float flash=exp(-age*3.6)*mix(.45,1.0,motion);
+        hot+=ritualWire(ro,rd,vec3(0,.02,0),heart+up,.016,limit)*flash*1.8;
+        hot+=ritualRing(ro,rd,vec3(0,.23+openOut*.65,0),vec3(0,1,0),.61+openOut*.45,.013,limit)*flash*1.25;
+    }
+    float alignment=release?1.0-smoothstep(.20,.91,life)
+        : finishing?1.0-smoothstep(.12,.53,life)
+        : casting?smoothstep(.62,.94,life):0.0;
+    if(alignment>.01){
+        float high=1.03+.40*mix(.42,alignment,motion),sweep=rotation+turning*.7;
+        float intensity=alignment*mix(.48,1.0,motion);
+        if(school==8||school==10||school==11||school==2){
+            // Two intersecting orbits enclose the upper focus.
+            vec3 first=normalize(vec3(cos(sweep)*.86,.58,sin(sweep)*.86));
+            vec3 second=normalize(vec3(-sin(sweep)*.86,.58,cos(sweep)*.86));
+            vec3 center=vec3(0,high*.70,0);
+            hot+=ritualRing(ro,rd,center,first,.58,.012,limit)*intensity;
+            accent+=ritualRing(ro,rd,center,second,.70,.010,limit)*intensity;
+        }else{
+            for(int i=0;i<5;i++){
+                if(i>=stages)break;
+                float angle=sweep+float(i)*sector;
+                vec3 spoke=vec3(cos(angle),0,sin(angle)),side=vec3(-sin(angle),0,cos(angle));
+                vec3 bottom=spoke*.79+vec3(0,height*.48,0);
+                vec3 shoulder=spoke*.54+vec3(0,high*.73,0);
+                vec3 apex=spoke*.35+vec3(0,high,0);
+                if(school==1||school==3||school==5||school==13){
+                    shoulder+=side*.19;
+                    apex-=side*.17;
+                }
+                hot+=ritualWire(ro,rd,bottom,shoulder,.012,limit)*intensity*.68;
+                accent+=(ritualWire(ro,rd,shoulder,apex,.011,limit)
+                    +ritualWire(ro,rd,apex,vec3(0,high*.83,0),.009,limit)*.54)*intensity;
+            }
+        }
+        hot+=ritualWire(ro,rd,vec3(0,high-.13,0),vec3(0,high+.14,0),.019,limit)*intensity;
+    }
+    return min(vec2(hot,accent),vec2(2.5))*fade;
+}
+
 void main() {
     vec2 uv=gl_FragCoord.xy/ViewportTime.xy;
     bool zeroToOne=mod(ViewportTime.w,2.0)>0.5,reversedDepth=ViewportTime.w<1.5;
@@ -598,6 +770,35 @@ void main() {
     bool world=Identity.w>0.5;
     int kind=int(Identity.x+0.5),phase=int(Animation.z+0.5),mechanic=int(Animation.w+0.5);
     float seed=Identity.z,time=age+mod(seed*1.618,10.0),light=0.0,accent=0.0;
+    int style=int(Identity.y+0.5);
+    if(!world&&(style>0||(TintTier.w>7.5&&(phase==0||phase==3)))){
+        float motion=clamp(Identity.w+1.0,0.0,1.0);
+        vec2 accents;
+        if(style==1||style==2){
+            accents=confirmedContact(ro,rd,axis,style,TintTier.w,age,life,motion,limit);
+            if(style==2)tint=vec3(1.0,.69,.25);
+            hot=mix(tint,vec3(1.0),style==1?.88:.60);
+        }else if(style==3){
+            accents=meteorWarning(ro,rd,life,motion,limit);
+        }else if(style==9){
+            float ring=ritualRing(ro,rd,vec3(0),vec3(0,1,0),.86,.025,limit),brackets=0.0;
+            for(int i=0;i<4;i++){
+                float angle=float(i)*TAU*.25;
+                vec3 side=vec3(cos(angle),0,sin(angle)),tangent=vec3(-sin(angle),0,cos(angle));
+                brackets+=ritualWire(ro,rd,side*.63,side*.86+tangent*.12,.023,limit)
+                    +ritualWire(ro,rd,side*.63,side*.86-tangent*.12,.023,limit);
+            }
+            accents=vec2(brackets*.74,ring*.57);
+        }else{
+            accents=ritualCrown(ro,rd,style-4,clamp(int(AxisExtent.w+.5),3,5),phase,kind,seed,age,
+                max(Animation.y,.05),motion,limit);
+            hot=mix(tint,vec3(1.0,.90,.70),.72);
+        }
+        vec3 color=vec3(1)-exp(-(hot*accents.x+tint*accents.y)*.79);
+        if(max(color.r,max(color.g,color.b))<.0005)discard;
+        fragColor=vec4(color,0);
+        return;
+    }
     float fade=1.0-smoothstep(0.72,1.0,life);
     if(world&&kind<2)fade=pow(1.0-life,0.8);
     if(world && (kind==4||kind==16))fade=1.0;

@@ -27,7 +27,7 @@ public final class TeamMagicClient {
         event.register(com.teamlifebind.aui.client.gui.pip.ApricityUiPipRenderState.class, com.teamlifebind.aui.client.gui.pip.ApricityUiPipRenderer::new);
     }
     @SubscribeEvent public static void keys(RegisterKeyMappingsEvent event) { event.registerCategory(CATEGORY); event.register(CAST); event.register(WHEEL); event.register(SCROLL); event.register(HUD_EDITOR); }
-    @SubscribeEvent public static void payloads(RegisterClientPayloadHandlersEvent event) { event.register(MagicSyncPayload.TYPE, (payload, context) -> MagicClientPresentation.receive(payload)); event.register(MagicScenePayload.TYPE, (payload, context) -> MagicShaderRenderer.accept(payload)); event.register(WorldVfxPayload.TYPE, (payload, context) -> MagicShaderRenderer.acceptWorld(payload)); }
+    @SubscribeEvent public static void payloads(RegisterClientPayloadHandlersEvent event) { event.register(MagicSyncPayload.TYPE, (payload, context) -> MagicClientPresentation.receive(payload)); event.register(MagicScenePayload.TYPE, (payload, context) -> MagicClientPresentation.receiveScene(payload)); event.register(WorldVfxPayload.TYPE, (payload, context) -> MagicShaderRenderer.acceptWorld(payload)); }
     @SubscribeEvent public static void tick(ClientTickEvent.Post event) {
         com.teamlifebind.clientui.AuiClient.tick();
         Minecraft client = Minecraft.getInstance(); MagicShaderRenderer.tick(client); boolean channel = client.getConnection() != null && client.getConnection().hasChannel(MagicInputPayload.TYPE);

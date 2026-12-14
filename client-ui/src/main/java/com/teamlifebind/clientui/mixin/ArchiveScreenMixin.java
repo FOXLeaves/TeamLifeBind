@@ -12,9 +12,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(Screen.class)
 public abstract class ArchiveScreenMixin {
     @Inject(method="extractRenderStateWithTooltipAndSubtitles", at=@At("HEAD"), cancellable=true)
-    private void tlb$chrome(GuiGraphicsExtractor g, int x, int y, float dt, CallbackInfo ci) {
-        com.teamlifebind.clientui.ArchiveBackdrop.draw((Screen)(Object)this,g,x,y);
-        if (com.teamlifebind.clientui.ArchivePresenter.draw((Screen)(Object)this,g,x,y)) { ci.cancel(); return; }
+    private void tlb$chrome(GuiGraphicsExtractor g, CallbackInfo ci) {
+        com.teamlifebind.clientui.ArchiveBackdrop.draw((Screen)(Object)this,g);
+        if (com.teamlifebind.clientui.ArchivePresenter.draw((Screen)(Object)this,g,g.mouseX(),g.mouseY())) { ci.cancel(); return; }
         ArchiveChrome.draw((Screen)(Object)this, g);
     }
     @Inject(method={"extractBackground", "extractBlurredBackground", "extractPanorama", "extractMenuBackground", "extractTransparentBackground"}, at=@At("HEAD"), cancellable=true)

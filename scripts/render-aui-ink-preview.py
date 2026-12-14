@@ -43,7 +43,7 @@ subprocess.run([ffmpeg,'-hide_banner','-loglevel','error','-y','-f','concat','-s
 subprocess.run([ffmpeg,'-hide_banner','-loglevel','error','-y','-i',str(mp4),
     '-vf','fps=24,scale=960:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=128[p];[b][p]paletteuse=dither=bayer',
     '-loop','0',str(gif)],check=True)
-record={'source':'actual 26.3 AUI RenderPearl GPU readback','sourceEvidenceSha256':digest(folder/'evidence.json'),
+record={'source':'actual 26.4 AUI RenderPearl GPU readback','sourceEvidenceSha256':digest(folder/'evidence.json'),
         'alpha':'preserved in PNG; composited onto a dark viewing canvas for the video only',
         'frames':{p.name:digest(p) for p in frames},'mp4Sha256':digest(mp4),'gifSha256':digest(gif)}
 (ROOT/'.tools/aui-ink-preview-evidence.json').write_text(json.dumps(record,indent=2)+'\n',encoding='utf-8')

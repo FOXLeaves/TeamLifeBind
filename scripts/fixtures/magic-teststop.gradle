@@ -1,0 +1,23 @@
+// Loaded only by scripts/test-magic-teststop.py. No test code goes in release JARs.
+gradle.afterProject { project ->
+    if (project.path != ':fabric') return
+    def root = project.rootProject
+    def fixture = root.file(root.ext.devRunRoot)
+    if (!fixture.canonicalFile.toPath().startsWith(root.file('.tools/magic-teststop-regression').canonicalFile.toPath())) {
+        throw new GradleException('Magic profile probe requires an isolated test directory')
+    }
+    def compileProbe = project.tasks.register('compileMagicProfileProbe', JavaCompile) {
+        dependsOn(project.tasks.named('classes'))
+        source(root.file('scripts/probes/MagicTestStopProbe.java'))
+        classpath = project.sourceSets.main.output + project.sourceSets.main.compileClasspath
+        destinationDirectory = new File(fixture, 'classes')
+        options.compilerArgs += ['-proc:none']
+    }
+    def jarProbe = project.tasks.register('magicProfileProbeJar', Jar) {
+        from(compileProbe)
+        from(new File(fixture, 'fabric.mod.json'))
+        archiveFileName = 'tlb-magic-profile-probe.jar'
+        destinationDirectory = new File(fixture, 'fabric-server/mods')
+    }
+    project.tasks.named('runServer').configure { dependsOn(jarProbe) }
+}

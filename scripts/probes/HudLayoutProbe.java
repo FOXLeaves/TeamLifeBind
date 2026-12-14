@@ -19,17 +19,35 @@ public final class HudLayoutProbe {
             try(var ignored=Document.withContext(doc)){
                 var bar=doc.getElementById("quickbar");for(int i=0;i<9;i++){var slot=Element.init(doc.createElement("div"));slot.setAttribute("class","quick-slot");bar.appendChild(slot);}
                 doc.getElementById("arcana").setAttribute("style","");doc.getElementById("arcana-value").setTextContent("100 / 100");
+                doc.getElementById("combat").setAttribute("style","");
+                doc.getElementById("combat-name").setTextContent("Workshop rifle");
+                doc.getElementById("combat-value").setTextContent("24 / 30");
+                doc.getElementById("combat-copy").setTextContent("Reloading · Hold aim");
+                doc.getElementById("arcana-cast").setAttribute("style","");
+                doc.getElementById("arcana-cast-label").setTextContent("Casting 2.5s");
+                doc.getElementById("offhand").setAttribute("style","");
                 doc.flushPendingStyleUpdates();doc.commitRenderState();
                 var original=doc.getElementById("quickdock").getBoundingClientRect();var slots=doc.querySelectorAll(".quick-slot");
                 if(Math.abs((original.left+original.right)/2-size[0]/2.0)>1)throw new AssertionError("Default nine-slot hotbar is not centered");
                 if(Math.abs(original.width-(slots.getLast().getBoundingClientRect().right-slots.getFirst().getBoundingClientRect().left+10))>1)throw new AssertionError("Hotbar background extends beyond its nine cells: "+size[0]+" width="+original.width);
+                var weapon=doc.getElementById("combat").getBoundingClientRect();
+                var magic=doc.getElementById("arcana").getBoundingClientRect();
+                if(weapon.top<0||weapon.bottom>magic.top)throw new AssertionError("Weapon and casting panels do not fit as a stack at "+size[0]);
+                if(size[0]<=960){
+                    var offhand=doc.getElementById("offhand").getBoundingClientRect();
+                    var vitals=doc.getElementById("vitals").getBoundingClientRect();
+                    if(magic.bottom>offhand.top||vitals.bottom>original.top)throw new AssertionError("Compact HUD panels overlap the quickbar at "+size[0]);
+                }
                 double left=original.left,top=original.top;
                 for(String label:List.of("", "A very long selected item name ".repeat(5),"短名称")){
-                    doc.getElementById("quick-name").setTextContent(label);doc.getElementById("experience").setTextContent("LV. 99999");doc.flushPendingStyleUpdates();doc.commitRenderState();
+                    var name=doc.getElementById("quick-name");name.setTextContent(label);name.setAttribute("style",label.isEmpty()?"display:none":"");
+                    doc.getElementById("experience").setTextContent("LV. 99999");doc.flushPendingStyleUpdates();doc.commitRenderState();
                     var box=doc.getElementById("quickdock").getBoundingClientRect();if(Math.abs(left-box.left)>.1||Math.abs(top-box.top)>.1)throw new AssertionError("Hotbar moves when held-item or experience text changes");
                 }
                 preferences.put("quickdock",new HudLayoutPreferences.Placement(.6,.75,1.25));preferences.put("arcana",new HudLayoutPreferences.Placement(.12,.8,1.3));
                 HudLayout.apply(doc);doc.commitRenderState();var first=doc.getElementById("arcana").getBoundingClientRect();
+                if(Math.abs(first.left-.12*(size[0]-first.width))>1||Math.abs(first.top-.8*(size[1]-first.height))>1)
+                    throw new AssertionError("Custom magic position must be relative to the viewport at "+size[0]);
                 for(int frame=0;frame<20;frame++){
                     // Exactly what the live mana updater does before the layout override is applied again.
                     doc.getElementById("arcana").setAttribute("style","");doc.getElementById("arcana-value").setTextContent(frame+" / 300");

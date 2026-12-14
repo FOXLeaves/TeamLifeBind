@@ -1,0 +1,39 @@
+{
+  "description": {
+    "translate": "enchantment.teamlifebind.pack_fangs",
+    "fallback": "利齿"
+  },
+  "supported_items": "minecraft:wolf_armor",
+  "weight": 1,
+  "max_level": 2,
+  "min_cost": {
+    "base": 9,
+    "per_level_above_first": 10
+  },
+  "max_cost": {
+    "base": 35,
+    "per_level_above_first": 10
+  },
+  "anvil_cost": 2,
+  "slots": [
+    "body"
+  ],
+  "effects": {
+    "minecraft:attributes": [
+      {
+        "attribute": "minecraft:attack_damage",
+        "amount": {
+          "type": "minecraft:linear",
+          "base": 1,
+          "per_level_above_first": 1
+        },
+        "operation": "add_value",
+        "id": "teamlifebind:enchantment.pack_fangs.attack_damage"
+      }
+    ]
+  },
+  "exclusive_set": [
+    "teamlifebind:bloodhound",
+    "teamlifebind:trail_hound"
+  ]
+}

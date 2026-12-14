@@ -1,0 +1,1 @@
+execute if block ~ ~0 ~ minecraft:oxeye_daisy unless entity @s[gamemode=creative] if items entity @s weapon.offhand minecraft:oxeye_daisy run item modify entity @s weapon.offhand teamlifebind:consume_one

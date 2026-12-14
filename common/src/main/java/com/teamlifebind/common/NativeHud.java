@@ -25,10 +25,25 @@ public final class NativeHud {
     }
     public record Line(String text, int color) { }
     public record Slot(String name, String state, int color, int tier, int manaCost,
-                       int cooldown, int cooldownTotal, boolean learned, boolean affordable) { }
+                       int cooldown, int cooldownTotal, boolean learned, boolean affordable, String detail, int channelCost) {
+        public Slot(String name, String state, int color, int tier, int manaCost,
+                    int cooldown, int cooldownTotal, boolean learned, boolean affordable) {
+            this(name, state, color, tier, manaCost, cooldown, cooldownTotal, learned, affordable, "", 0);
+        }
+    }
     public record Magic(String title, String manaLabel, String footer, String castLabel,
-                        double mana, int maximum, int selected, List<Slot> slots, int castRemaining, int castTotal) {
+                        double mana, int maximum, int selected, List<Slot> slots, int castRemaining, int castTotal,
+                        int chantingSlot, int channelSlot) {
         public Magic { slots = List.copyOf(slots); }
+        public Magic(String title, String manaLabel, String footer, String castLabel,
+                     double mana, int maximum, int selected, List<Slot> slots, int castRemaining, int castTotal) {
+            this(title, manaLabel, footer, castLabel, mana, maximum, selected, slots, castRemaining, castTotal, -1, -1);
+        }
+        public int activeSlot() { return chantingSlot >= 0 ? chantingSlot : channelSlot; }
+        public double castProgress() {
+            double remaining = Math.clamp(castRemaining / (double) Math.max(1, castTotal), 0, 1);
+            return channelSlot >= 0 ? remaining : 1 - remaining;
+        }
     }
     public record Weapon(String name, String mode, String state, String hint, String reserve, String heatLabel,
                          int ammo, int capacity, int reloadRemaining, int reloadTotal, double heat,
@@ -89,16 +104,18 @@ public final class NativeHud {
             String name = slot == null ? "—" : slot.name;
             canvas.text(fit(canvas, name, right - left - 25 - stateWidth), left + 21, y + 1,
                 slot == null || !slot.learned ? QUIET : chosen ? TEXT : MUTED);
-            if (slot != null && slot.cooldown > 0) {
+            if (index == magic.channelSlot) {
+                bar(canvas, left + 21, y + (compact ? 11 : 13), right - left - 21, 1, magic.castProgress(), CYAN);
+            } else if (slot != null && slot.cooldown > 0) {
                 bar(canvas, left + 21, y + (compact ? 11 : 13), right - left - 21, 1,
                     1 - ratio(slot.cooldown, slot.cooldownTotal), accent);
             }
         }
         canvas.rect(left, top + (compact ? 73 : 94), right - left, 1, 0xFF2A3946);
-        String footer = magic.castRemaining > 0 ? magic.castLabel + "  " + seconds(magic.castRemaining) : magic.footer;
-        canvas.text(fit(canvas, footer, right - left), left, top + (compact ? 79 : 100), magic.castRemaining > 0 ? GOLD : MUTED);
-        if (magic.castRemaining > 0) bar(canvas, box.x + 2, top + box.height - 2, box.width - 4, 2,
-            1 - ratio(magic.castRemaining, magic.castTotal), GOLD);
+        int progressColor = magic.channelSlot >= 0 ? CYAN : GOLD;
+        String footer = magic.castRemaining > 0 ? magic.castLabel + (magic.channelSlot >= 0 ? " · " : "  ") + seconds(magic.castRemaining) : magic.footer;
+        canvas.text(fit(canvas, footer, right - left), left, top + (compact ? 79 : 100), magic.castRemaining > 0 ? progressColor : MUTED);
+        if (magic.castRemaining > 0) bar(canvas, box.x + 2, top + box.height - 2, box.width - 4, 2, magic.castProgress(), progressColor);
     }
 
     public static void weapon(Canvas canvas, int width, int height, Weapon weapon) {
@@ -223,7 +240,10 @@ public final class NativeHud {
                 box.y + box.height - 16, slot.cooldown > 0 ? GOLD : slot.affordable ? MUTED : WARNING);
             if (slot != null && slot.cooldown > 0) bar(canvas, box.x + 9, box.y + box.height - 5, box.width - 18, 2, 1 - ratio(slot.cooldown, slot.cooldownTotal), accent);
         }
-        if (!compact && focused != null) centered(canvas, fit(canvas, focused.name, width - 40), cx, height - 38, readable(focused.color));
+        if (!compact && focused != null) {
+            String summary = focused.detail.isEmpty() ? focused.name : focused.detail;
+            centered(canvas, fit(canvas, summary, width - 40), cx, height - 38, readable(focused.color));
+        }
         centered(canvas, fit(canvas, instruction, width - 16), cx, height - 15, MUTED);
     }
 

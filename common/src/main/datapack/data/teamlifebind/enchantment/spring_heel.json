@@ -1,0 +1,45 @@
+{
+  "description": {
+    "translate": "enchantment.teamlifebind.spring_heel",
+    "fallback": "弹步"
+  },
+  "supported_items": "#minecraft:enchantable/foot_armor",
+  "weight": 1,
+  "max_level": 2,
+  "min_cost": {
+    "base": 9,
+    "per_level_above_first": 10
+  },
+  "max_cost": {
+    "base": 35,
+    "per_level_above_first": 10
+  },
+  "anvil_cost": 2,
+  "slots": [
+    "feet"
+  ],
+  "effects": {
+    "minecraft:attributes": [
+      {
+        "attribute": "minecraft:jump_strength",
+        "amount": {
+          "type": "minecraft:linear",
+          "base": 0.08,
+          "per_level_above_first": 0.08
+        },
+        "operation": "add_multiplied_total",
+        "id": "teamlifebind:enchantment.spring_heel.jump_strength"
+      },
+      {
+        "attribute": "minecraft:safe_fall_distance",
+        "amount": 1,
+        "operation": "add_value",
+        "id": "teamlifebind:enchantment.spring_heel.safe_fall_distance"
+      }
+    ]
+  },
+  "exclusive_set": [
+    "teamlifebind:lunar_step",
+    "teamlifebind:soft_landing"
+  ]
+}

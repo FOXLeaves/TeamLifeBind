@@ -70,6 +70,10 @@ public final class SpellBehaviour {
                 throw new IllegalArgumentException("Invalid spell behaviour plan");
         }
         public Tracker tracker() { return new Tracker(this); }
+        public boolean hasAction(Action action) {
+            return rules.stream().anyMatch(rule -> rule.actions().contains(action))
+                || stages.stream().anyMatch(stage -> stage.opening().contains(action) || stage.closing().contains(action));
+        }
         public String fingerprint() {
             return rules.stream().map(Rule::fingerprint).toList() + "|" + stages.stream().map(Stage::fingerprint).toList();
         }

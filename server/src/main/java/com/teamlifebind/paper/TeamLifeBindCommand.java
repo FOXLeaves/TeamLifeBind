@@ -62,8 +62,10 @@ public final class TeamLifeBindCommand implements CommandExecutor, TabCompleter 
             case "rg" -> {
                 if (!(sender instanceof Player player)) { sender.sendMessage(plugin.text(sender, "command.player_only")); return true; }
                 if (args.length == 1) plugin.pve().rogue().open(player);
+                else if (args[1].equalsIgnoreCase("replay") && args.length <= 3)
+                    plugin.pve().rogue().replay(player, args.length == 3 ? args[2] : null);
                 else if (args.length == 2 && args[1].matches("[1-3]")) plugin.pve().rogue().chooseCurrent(player, Integer.parseInt(args[1]));
-                else sender.sendMessage("/tlb rg [1|2|3]");
+                else sender.sendMessage(isAdmin(sender) ? "/tlb rg [1|2|3|replay <code|random>]" : "/tlb rg [1|2|3]");
                 return true;
             }
             case "magic" -> { plugin.magic().command(sender, args); return true; }
@@ -144,6 +146,8 @@ public final class TeamLifeBindCommand implements CommandExecutor, TabCompleter 
 
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+        if (args.length == 2 && args[0].equalsIgnoreCase("rg")) return (isAdmin(sender) ? List.of("1", "2", "3", "replay") : List.of("1", "2", "3"))
+            .stream().filter(option -> option.startsWith(args[1].toLowerCase(Locale.ROOT))).toList();
         if (args.length > 1 && args[0].equalsIgnoreCase("magic")) return plugin.magic().completions(sender, args);
         if (args.length == 2 && args[0].equalsIgnoreCase("dev") && isAdmin(sender)) return List.of("magic");
         if (args.length == 3 && args[0].equalsIgnoreCase("dev") && args[1].equalsIgnoreCase("magic") && isAdmin(sender)) return List.of("1", "2", "3", "4", "5", "6", "7");
@@ -162,7 +166,6 @@ public final class TeamLifeBindCommand implements CommandExecutor, TabCompleter 
             }
             return Stream.of(HealthPreset.values()).map(Enum::name).toList();
         }
-        if (args.length == 2 && args[0].equalsIgnoreCase("rg")) return List.of("1", "2", "3");
         if (args.length == 2 && isAdmin(sender)) {
             switch (args[0].toLowerCase(Locale.ROOT)) {
                 case "mode": return java.util.stream.Stream.concat(java.util.stream.Stream.of("sur", "pve", "rg", "pvp"),

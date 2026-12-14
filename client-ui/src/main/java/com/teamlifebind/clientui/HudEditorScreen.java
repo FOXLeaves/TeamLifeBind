@@ -42,7 +42,7 @@ public final class HudEditorScreen extends Screen implements AuiLinkedScreen {
     }
     private Element node(String tag,String css,String value){var node=Element.init(page.createElement(tag));node.setAttribute("class",css);if(!value.isEmpty())node.setTextContent(value);return node;}
     private void text(String id,String value){var node=page.getElementById(id);if(!node.getTextContent().equals(value))node.setTextContent(value);}
-    @Override public void extractRenderState(GuiGraphicsExtractor graphics,int mouseX,int mouseY,float partialTick){
+    @Override public void extractRenderState(GuiGraphicsExtractor graphics){
         page.applyViewport(false);if(generation!=page.getRefreshGeneration())bind();
         if(AuiPageReadiness.placeholder(graphics,page))return;
         try(var ignored=Document.withContext(page)){

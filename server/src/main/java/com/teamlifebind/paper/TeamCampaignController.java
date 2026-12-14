@@ -230,16 +230,16 @@ final class TeamCampaignController {
         teamMessage(result.team(), "campaign.reconnect.returned", player.getName());
     }
 
-    void wipe(int team, boolean permanent) {
-        if (!state.isActive()) return;
+    RoundCampaignState.WipeResult wipe(int team, boolean permanent) {
         var result = state.applyWipe(team, permanent && rules().limitedRespawns(), plugin.utilityTick());
-        if (!result.applied()) return;
+        if (!result.applied()) return result;
         if (result.eliminated()) {
             plugin.campaignLockTeam(team);
             broadcast("campaign.lives.eliminated", plugin.campaignTeamLabel(null, team));
         } else if (rules().limitedRespawns()) {
             broadcast("campaign.lives.remaining", plugin.campaignTeamLabel(null, team), result.remainingRespawnCredits());
         }
+        return result;
     }
 
     void dragonDamage(Player attacker, EnderDragon dragon, double damage) {

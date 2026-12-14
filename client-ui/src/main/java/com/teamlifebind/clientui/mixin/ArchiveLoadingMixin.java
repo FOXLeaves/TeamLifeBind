@@ -20,11 +20,11 @@ public abstract class ArchiveLoadingMixin {
     @Shadow private long fadeInStart;
     @Shadow private long fadeOutStart;
     @Inject(method="extractRenderState",at=@At("HEAD"),cancellable=true)
-    private void tlb$loading(GuiGraphicsExtractor g,int x,int y,float dt,CallbackInfo ci) {
+    private void tlb$loading(GuiGraphicsExtractor g, CallbackInfo ci) {
         if(!ArchiveTheme.enabled())return;
         long now=Util.getMillis();if(fadeInStart<0)fadeInStart=now;
         float reveal=fadeOutStart<0?0:ArchiveLoading.revealProgress(now-fadeOutStart);
-        if(fadeOutStart>=0 && minecraft.gui.screen()!=null) minecraft.gui.screen().extractRenderStateWithTooltipAndSubtitles(g,x,y,dt);
+        if(fadeOutStart>=0 && minecraft.gui.screen()!=null) minecraft.gui.screen().extractRenderStateWithTooltipAndSubtitles(g);
         currentProgress=Math.max(currentProgress,Math.clamp(reload.getActualProgress(),0,1));
         var completion=reload.done();if(completion.isDone()&&!completion.isCompletedExceptionally()&&!completion.isCancelled())ArchiveLoading.resourceFontsReady();
         ArchiveLoading.draw(g,currentProgress,reveal,"TEAM LIFE BIND","RESOURCE RELOAD",true);

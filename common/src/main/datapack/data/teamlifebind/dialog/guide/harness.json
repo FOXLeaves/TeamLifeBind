@@ -1,0 +1,123 @@
+{
+  "type": "minecraft:notice",
+  "title": "附魔图鉴 · 快乐恶魂挽具",
+  "external_title": "快乐恶魂挽具  (3)",
+  "body": [
+    {
+      "type": "minecraft:plain_message",
+      "contents": {
+        "text": "",
+        "extra": [
+          "上格放 ",
+          {
+            "translate": "item.minecraft.ghast_tear",
+            "fallback": "恶魂之泪",
+            "color": "gold"
+          },
+          "，下格材料见各条。\n书居中，左右各一块青金石块，四角留空。\n同组只能选一种。用铁砧将书转移到装备。"
+        ]
+      },
+      "width": 246
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:feather"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.cloud_ferry",
+              "fallback": "云渡",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " I",
+              "color": "aqua"
+            },
+            "\n下格放 ",
+            {
+              "translate": "item.minecraft.feather",
+              "fallback": "羽毛",
+              "color": "gold"
+            },
+            "\n快乐恶魂每秒给背上的玩家乘客刷新 6 秒缓降，落地前可提前离座。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:wind_charge"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.trade_wind",
+              "fallback": "信风",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " II",
+              "color": "aqua"
+            },
+            "\n下格放 ",
+            {
+              "translate": "item.minecraft.wind_charge",
+              "fallback": "风弹",
+              "color": "gold"
+            },
+            "\n快乐恶魂的飞行速度提高 12%／24%。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:scaffolding"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.sky_crane",
+              "fallback": "云台",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " I",
+              "color": "aqua"
+            },
+            "\n下格放 ",
+            {
+              "translate": "block.minecraft.scaffolding",
+              "fallback": "脚手架",
+              "color": "gold"
+            },
+            "\n每秒给快乐恶魂正上方 4 格处、半径 4 格内的非旁观玩家刷新 3 秒急迫 II，便于高空施工。"
+          ]
+        },
+        "width": 246
+      }
+    }
+  ],
+  "action": {
+    "label": "返回装备目录",
+    "action": {
+      "type": "minecraft:show_dialog",
+      "dialog": "teamlifebind:field_guide"
+    }
+  }
+}

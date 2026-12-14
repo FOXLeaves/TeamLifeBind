@@ -1,10 +1,12 @@
 package com.teamlifebind.clientui;
 
+import com.teamlifebind.clientui.mixin.ArchiveCycleAccess;
 import net.minecraft.client.gui.components.*;
 import net.minecraft.client.gui.components.events.*;
 import net.minecraft.client.gui.layouts.LayoutElement;
 import net.minecraft.client.gui.narration.*;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import java.lang.reflect.Field;
 import java.util.*;
@@ -31,19 +33,20 @@ final class ArchiveModel {
                 try{field.setAccessible(true);if(field.get(screen)==edit)search=true;}catch(ReflectiveOperationException|RuntimeException ignored){}
             }
             if(!search)continue;
-            if(!edit.getValue().isEmpty())edit.setValue("");edit.setFocused(false);edit.visible=false;edit.active=false;
+            if(!edit.getValue().isEmpty())edit.setValue("");edit.setFocused(false);edit.setVisible(false);edit.active=false;
             if(screen.getFocused()==edit)screen.setFocused(null);iterator.remove();relays.remove(edit);
         }
     }
     private void visit(Object object,AbstractSelectionList<?> list){
         if(object==null||ArchivePolicy.hidden(object)||!seen.add(object)||seen.size()>5000)return;
+        if(object instanceof net.minecraft.client.gui.components.inventory.SlotGroup || object instanceof net.minecraft.client.gui.components.inventory.SlotWidget)return;
         if(object instanceof ArchiveRefreshable refreshable)refreshable.tlb$refreshArchiveData();
         if(object instanceof AbstractSelectionList<?> selection){
             for(Object entry:List.copyOf(selection.children())){
                 if(ArchivePolicy.hidden(entry))continue;
                 if(entry instanceof ArchiveRefreshable refreshable)refreshable.tlb$refreshArchiveData();
                 var nested=new ArrayList<GuiEventListener>();
-                // 26.3 options/keybind entries are event containers. LayoutElement.visitWidgets
+                // Options/keybind entries are event containers. LayoutElement.visitWidgets
                 // is deliberately empty on these wrappers; the actual labelled controls live in children().
                 if(entry instanceof ContainerEventHandler group)nested.addAll(group.children());
                 if(entry instanceof LayoutElement layout)layout.visitWidgets(widget->{if(!nested.contains(widget))nested.add(widget);});
@@ -58,16 +61,30 @@ final class ArchiveModel {
             }return;
         }
         if(object instanceof AbstractWidget widget){
-            if(!widget.visible)return;
+            if(!widget.isVisible())return;
             String type=widget instanceof TabButton?"tab":widget instanceof EditBox||widget instanceof MultiLineEditBox?"input":widget instanceof AbstractSliderButton?"slider":widget instanceof Checkbox?"check":widget instanceof CycleButton<?>?"cycle":widget instanceof AbstractButton||widget.getClass().getSimpleName().contains("Button")?"action":"label";
             String label=widget.getMessage().getString();if(label.isBlank())label=caption(widget);
             if(label.isBlank()&&type.equals("input"))label=ArchiveTheme.tr("control.input");
-            if(!label.isBlank())controls.add(new Control(widget,list,type,label,tooltip(widget),widget.active));
+            String detail=tooltip(widget);
+            if (widget instanceof CycleButton<?> cycle && cycle.getValue() instanceof Boolean enabled) {
+                // The world wizard draws the name beside value-only buttons. Narration retains both.
+                var keys = ArchiveNavigation.keys(((ArchiveCycleAccess) cycle).tlb$narrationMessage());
+                if (keys.contains("selectWorld.mapFeatures")) {
+                    label = CommonComponents.optionStatus(Component.translatable("selectWorld.mapFeatures"), enabled).getString();
+                    detail = ArchiveTheme.tr("world.structures.detail");
+                } else if (keys.contains("selectWorld.bonusItems")) {
+                    label = CommonComponents.optionStatus(Component.translatable("selectWorld.bonusItems"), enabled).getString();
+                    detail = ArchiveTheme.tr("world.bonus_chest.detail");
+                }
+            }
+            if(!label.isBlank() && !(widget instanceof net.minecraft.client.gui.screens.recipebook.RecipeBookComponent<?>)
+                    && !(widget instanceof net.minecraft.client.gui.screens.recipebook.RecipeBookPage))
+                controls.add(new Control(widget,list,type,label,detail,widget.active));
             if(relay!=null)relays.put(widget,relay);
             if(object instanceof ContainerEventHandler group){
                 var previous=relay;
                 // TabButton itself only accepts focus; TabNavigationBar.setFocused performs selection.
-                if(object instanceof net.minecraft.client.gui.components.tabs.TabNavigationBar)relay=group;
+                if(object instanceof net.minecraft.client.gui.components.tabs.TabNavigationBar || object instanceof net.minecraft.client.gui.screens.recipebook.RecipeBookComponent<?>)relay=group;
                 try{for(var child:group.children())visit(child,list);}finally{relay=previous;}
             }
             return;
@@ -141,13 +158,25 @@ final class ArchiveModel {
             try{method.setAccessible(true);method.invoke(control.list(),control.source());return;}catch(ReflectiveOperationException|RuntimeException ignored){}
         }
     }
+    /** 26.4 ignores synthetic widget clicks while keyboard focus is active. */
+    static void click(GuiEventListener target, net.minecraft.client.input.MouseButtonEvent event, boolean twice){
+        var client=net.minecraft.client.Minecraft.getInstance();
+        var previous=client.getLastInputType();
+        if(!previous.isMouse())client.setLastInputType(net.minecraft.client.InputType.MOUSE);
+        try {
+            target.mouseClicked(event,twice);
+            target.mouseReleased(event);
+        } finally {
+            if(!previous.isMouse())client.setLastInputType(previous);
+        }
+    }
     static void activateEntry(Control control,boolean confirm){
         if(!(control.source() instanceof GuiEventListener entry)||!(control.source() instanceof LayoutElement rect)||control.list()==null)return;
         select(control);control.list().setFocused(entry);
-        if(confirm&&entry.keyPressed(new net.minecraft.client.input.KeyEvent(com.mojang.blaze3d.platform.InputConstants.KEY_RETURN,0,0)))return;
+        if(confirm&&entry.keyPressed(new net.minecraft.client.input.KeyEvent(com.mojang.blaze3d.platform.InputConstants.KEY_RETURN,0,0, false)))return;
         // World/server icon quadrants have join/reorder actions. Selecting the HTML row must not hit them.
         if(entry instanceof SelectableEntry)return;
         var input=new net.minecraft.client.input.MouseButtonEvent(rect.getX()+Math.max(40,rect.getWidth()/2),rect.getY()+rect.getHeight()/2,new net.minecraft.client.input.MouseButtonInfo(0,0));
-        entry.mouseClicked(input,confirm);entry.mouseReleased(input);
+        click(entry,input,confirm);
     }
 }

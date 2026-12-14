@@ -82,10 +82,7 @@ public final class AuiMenuPage implements AutoCloseable {
         generation = document.getRefreshGeneration();
         document.body.setAttribute("data-kind", kind);
         document.body.setAttribute("data-input", "keyboard");
-        text("title", title.getString()); text("category", tr("category." + kind));
-        text("chapter-number", switch (kind) { case "lobby" -> "01"; case "campaign" -> "02"; case "dev" -> "03"; case "magic" -> "04"; case "routes" -> "05"; default -> "06"; });
-        text("chapter-name", tr("web.chapter." + kind));
-        text("subtitle", tr("web.subtitle." + kind));
+        text("title", kind.equals("lobby") ? tr("web.lobby") : title.getString()); text("category", tr("category." + kind));
         refreshMotion();
         text("inspect", tr(inspecting ? "web.back" : "web.inspect"));
         id("shell").setAttribute("class", inspecting ? "shell inspect" : "shell");
@@ -130,7 +127,14 @@ public final class AuiMenuPage implements AutoCloseable {
         navigation = entries.stream().filter(this::navigationEntry).toList();
         var next = new ArrayList<>(entries.stream().filter(e -> !navigationEntry(e))
             .filter(e -> !kind.equals("lobby") || group.equals("all") || groupOf(e).equals(group)).toList());
-        if (kind.equals("lobby")) next.sort(java.util.Comparator.comparingInt(e -> priority(action(e.stack()))));
+        if (kind.equals("lobby")) {
+            next.sort(java.util.Comparator.comparingInt(e -> priority(action(e.stack()))));
+            String mode = entries.stream().filter(e -> action(e.stack()).equals("campaign"))
+                .map(e -> e.stack().get(DataComponents.LORE)).filter(java.util.Objects::nonNull)
+                .flatMap(lore -> lore.lines().stream()).map(Component::getString)
+                .filter(line -> !line.isBlank()).findFirst().orElse(tr("category.lobby"));
+            text("category", mode);
+        }
         if (kind.equals("routes")) next.sort(java.util.Comparator.comparingInt(e -> switch (e.slot()) { case 10 -> 0; case 13 -> 1; case 16 -> 2; default -> 3; }));
         filtered = List.copyOf(next);
         if (filtered.stream().noneMatch(e -> e.slot() == selected)) selected = filtered.isEmpty() ? -1 : filtered.getFirst().slot();
@@ -145,6 +149,14 @@ public final class AuiMenuPage implements AutoCloseable {
             var lore = entry.stack().get(DataComponents.LORE);
             String caption = lore == null ? "" : String.join("\n", lore.lines().stream().map(Component::getString)
                 .filter(s -> !s.isBlank()).limit(routeEntry(entry) ? 3 : 1).toList());
+            if (kind.equals("lobby")) {
+                caption = switch (action(entry.stack())) {
+                    case "ready" -> tr("web.ready_hint");
+                    case "unready" -> tr("web.unready_hint");
+                    case "start" -> tr("web.start_hint");
+                    default -> caption;
+                };
+            }
             copy.appendChild(node("div", "card-caption", caption)); card.appendChild(copy);
             bindCard(card, entry);
             container.appendChild(card); cards.put(entry.slot(), card);
@@ -211,7 +223,7 @@ public final class AuiMenuPage implements AutoCloseable {
     }
     private static String groupOf(Entry entry) {
         return switch (action(entry.stack())) {
-            case "ready", "unready", "start", "stop", "campaign", "status", "teams" -> "match";
+            case "ready", "unready", "start", "stop", "campaign", "rg_replay", "status", "teams" -> "match";
             case "health", "special_health", "healthsync", "special_health_sync", "norespawn", "special_norespawn",
                  "match_pace", "totem_balance", "supply_drops", "supply_dynamic", "auto_portals", "special_auto_portals",
                  "stronghold_hints", "end_totems", "rules" -> "rules";

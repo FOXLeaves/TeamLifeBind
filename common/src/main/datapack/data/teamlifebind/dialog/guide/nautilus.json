@@ -1,0 +1,123 @@
+{
+  "type": "minecraft:notice",
+  "title": "附魔图鉴 · 鹦鹉螺铠",
+  "external_title": "鹦鹉螺铠  (3)",
+  "body": [
+    {
+      "type": "minecraft:plain_message",
+      "contents": {
+        "text": "",
+        "extra": [
+          "上格放 ",
+          {
+            "translate": "item.minecraft.nautilus_shell",
+            "fallback": "鹦鹉螺壳",
+            "color": "gold"
+          },
+          "，下格材料见各条。\n书居中，左右各一块青金石块，四角留空。\n同组只能选一种。用铁砧将书转移到装备。"
+        ]
+      },
+      "width": 246
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:sea_lantern"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.reef_lens",
+              "fallback": "礁灯",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " I",
+              "color": "aqua"
+            },
+            "\n下格放 ",
+            {
+              "translate": "block.minecraft.sea_lantern",
+              "fallback": "海晶灯",
+              "color": "gold"
+            },
+            "\n坐骑在水中时，每秒给骑手刷新 14 秒夜视。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:prismarine_crystals"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.divers_bell",
+              "fallback": "潜钟",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " I",
+              "color": "aqua"
+            },
+            "\n下格放 ",
+            {
+              "translate": "item.minecraft.prismarine_crystals",
+              "fallback": "海晶砂粒",
+              "color": "gold"
+            },
+            "\n坐骑在水中时，每秒给骑手刷新 12 秒潮涌能量，下骑后可继续水下开采。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:prismarine_shard"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.reef_sonar",
+              "fallback": "海哨",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " I",
+              "color": "aqua"
+            },
+            "\n下格放 ",
+            {
+              "translate": "item.minecraft.prismarine_shard",
+              "fallback": "海晶碎片",
+              "color": "gold"
+            },
+            "\n有玩家骑乘时，每 2 秒令 14 格内的守卫者、远古守卫者和溺尸发光 3 秒。"
+          ]
+        },
+        "width": 246
+      }
+    }
+  ],
+  "action": {
+    "label": "返回装备目录",
+    "action": {
+      "type": "minecraft:show_dialog",
+      "dialog": "teamlifebind:field_guide"
+    }
+  }
+}

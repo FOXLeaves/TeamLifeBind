@@ -14,7 +14,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class ArchiveLevelLoadingMixin {
     @Shadow private LevelLoadTracker loadTracker;
     @Inject(method="extractRenderState",at=@At("HEAD"),cancellable=true)
-    private void tlb$level(GuiGraphicsExtractor g,int x,int y,float dt,CallbackInfo ci) {
+    private void tlb$level(GuiGraphicsExtractor g, CallbackInfo ci) {
         if(!ArchiveTheme.enabled())return;
         ArchiveLoading.draw(g,loadTracker.hasProgress()?loadTracker.serverProgress():-1,0,ArchiveTheme.tr("loading.world"),ArchiveTheme.tr("loading.terrain"),Minecraft.getInstance().level==null);ci.cancel();
     }

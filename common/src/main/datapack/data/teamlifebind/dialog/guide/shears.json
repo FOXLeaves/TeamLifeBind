@@ -1,0 +1,185 @@
+{
+  "type": "minecraft:notice",
+  "title": "附魔图鉴 · 剪刀",
+  "external_title": "剪刀  (5)",
+  "body": [
+    {
+      "type": "minecraft:plain_message",
+      "contents": {
+        "text": "",
+        "extra": [
+          "上格放 ",
+          {
+            "translate": "block.minecraft.white_wool",
+            "fallback": "白色羊毛",
+            "color": "gold"
+          },
+          "，下格材料见各条。\n书居中，左右各一块青金石块，四角留空。\n同组只能选一种。用铁砧将书转移到装备。"
+        ]
+      },
+      "width": 246
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:sweet_berries"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.hedge_harvest",
+              "fallback": "采篱",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " I",
+              "color": "aqua"
+            },
+            "\n下格放 ",
+            {
+              "translate": "item.minecraft.sweet_berries",
+              "fallback": "甜浆果",
+              "color": "gold"
+            },
+            "\n主手持剪刀沿果篱潜行，每秒采收前后左右相邻的成熟甜浆果丛。每株通常掉落 2 至 3 个浆果，枝条回到生长阶段 1，可再次结果。从土径旁经过也能采收。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:cobweb"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.silk_path",
+              "fallback": "剪缚",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " I",
+              "color": "aqua"
+            },
+            "\n下格放 ",
+            {
+              "translate": "block.minecraft.cobweb",
+              "fallback": "蜘蛛网",
+              "color": "gold"
+            },
+            "\n主手持剪刀在蜘蛛网中按潜行，每半秒剪掉脚下的网并按主手工具掉落，消耗 1 点耐久。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:bell"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.meadow_loom",
+              "fallback": "牧铃",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " I",
+              "color": "aqua"
+            },
+            "\n下格放 ",
+            {
+              "translate": "block.minecraft.bell",
+              "fallback": "钟",
+              "color": "gold"
+            },
+            "\n主手持剪刀、副手拿小麦潜行，每 2 秒让 16 格内的羊发光 3 秒。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:oak_leaves"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.topiary",
+              "fallback": "修枝",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " II",
+              "color": "aqua"
+            },
+            "\n下格放 ",
+            {
+              "translate": "block.minecraft.oak_leaves",
+              "fallback": "橡树树叶",
+              "color": "gold"
+            },
+            "\n主手持剪刀时方块交互距离增加 0.75／1.5 格。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:poppy"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.garden_row",
+              "fallback": "花畦",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " I",
+              "color": "aqua"
+            },
+            "\n下格放 ",
+            {
+              "translate": "block.minecraft.poppy",
+              "fallback": "虞美人",
+              "color": "gold"
+            },
+            "\n在草方块或泥土上潜行，每 0.25 秒种下副手的虞美人、蒲公英、矢车菊或滨菊。"
+          ]
+        },
+        "width": 246
+      }
+    }
+  ],
+  "action": {
+    "label": "返回装备目录",
+    "action": {
+      "type": "minecraft:show_dialog",
+      "dialog": "teamlifebind:field_guide"
+    }
+  }
+}

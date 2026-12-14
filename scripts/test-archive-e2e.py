@@ -21,8 +21,13 @@ parser.add_argument('--shader-pack',choices=('fixture','complementary'),default=
 parser.add_argument('--render-only',action='store_true',help='Fast world rendering repro; skips the separate 22-container protocol cases')
 parser.add_argument('--chat-only',action='store_true',help='Actual native chat, resize and font checks; skips the separate 22-container protocol cases')
 parser.add_argument('--interaction-only',action='store_true',help='Actual spell selection, 3D preview, HUD editor, debug modes and contextual settings')
+parser.add_argument('--creative-inventory', action='store_true', help='Verify the native creative catalog, equipment and nine hotbar cells')
 parser.add_argument('--gun-workshop', action='store_true', help='Fit, swap, remove and fire a weapon in all three camera views')
+parser.add_argument('--gun-workshop-weapon', choices=('assault_rifle', 'tactical_smg'),
+                    default='assault_rifle', help='Select the weapon exercised by --gun-workshop')
+parser.add_argument('--arena-reset', action='store_true', help='Exercise two rounds in the isolated integrated server before the loopback UI checks')
 args=parser.parse_args();platform=args.platform
+if args.arena_reset or args.creative_inventory: args.interaction_only = True
 if args.render_mods and platform=='forge':parser.error('Official Sodium/Iris builds target Fabric and NeoForge')
 if args.shader_pack!='fixture' and args.render_mods!='iris':parser.error('--shader-pack=complementary requires --render-mods=iris')
 if args.gun_workshop:
@@ -32,16 +37,23 @@ if args.render_only and not args.render_mods:parser.error('--render-only require
 if sum((args.render_only,args.chat_only,args.interaction_only))>1:parser.error('Choose a single focused test mode')
 RUN = ROOT / '.tools/archive-e2e'
 OUT = ROOT / f'.tools/archive-e2e-evidence/{platform}'
+if args.arena_reset:
+    RUN=ROOT/'.tools/arena-client-fixture'
+    OUT=ROOT/f'.tools/arena-client-evidence/{platform}'
 if args.render_mods:
     label=args.render_mods+('-'+args.shader_pack if args.shader_pack!='fixture' else '')
     if args.render_only:label+='-render-only'
-    RUN=ROOT/f'.tools/archive-compat-world/{label}'
+    RUN=ROOT/f'.tools/archive-compat-world/26.4/{label}'
     OUT=ROOT/f'.tools/archive-compat-world-evidence/{label}/{platform}'
 SERVER = RUN / f'{platform}-server'
 CLIENT = RUN / f'{platform}-client'
 env = dict(os.environ)
 env['JAVA_TOOL_OPTIONS']=env.get('JAVA_TOOL_OPTIONS','')+f' -Dteamlifebind.archive.platform={platform}'
-if args.gun_workshop:env['JAVA_TOOL_OPTIONS']+=' -Dteamlifebind.gun.workshop.test=true'
+if args.creative_inventory:env['JAVA_TOOL_OPTIONS']+=' -Dteamlifebind.archive.creative.test=true'
+if args.arena_reset:env['JAVA_TOOL_OPTIONS']+=' -Dteamlifebind.archive.arena.test=true'
+if args.gun_workshop:
+    env['JAVA_TOOL_OPTIONS'] += ' -Dteamlifebind.gun.workshop.test=true'
+    env['JAVA_TOOL_OPTIONS'] += f' -Dteamlifebind.gun.workshop.weapon={args.gun_workshop_weapon}'
 if args.render_only:env['JAVA_TOOL_OPTIONS']=env.get('JAVA_TOOL_OPTIONS','')+' -Dteamlifebind.render.compat.only=true'
 if args.chat_only:env['JAVA_TOOL_OPTIONS']=env.get('JAVA_TOOL_OPTIONS','')+' -Dteamlifebind.archive.chat.only=true'
 if args.interaction_only:env['JAVA_TOOL_OPTIONS']=env.get('JAVA_TOOL_OPTIONS','')+' -Dteamlifebind.archive.interaction.only=true'
@@ -50,12 +62,14 @@ if local_jdk.is_dir():env['JAVA_HOME'] = str(local_jdk)
 env['GRADLE_USER_HOME'] = str(ROOT / '.tools/gradle-upgrade-home')
 gradle = str(ROOT / ('gradlew.bat' if os.name == 'nt' else 'gradlew'))
 base = [gradle, f'-Pplatforms={platform}', f'-Pdev_run_root={RUN.relative_to(ROOT).as_posix()}']
+if args.arena_reset:
+    base.append(f'-ParchiveEvidenceRoot={OUT.parent.relative_to(ROOT).as_posix()}')
 if args.render_mods:
     base.extend([f'-ParchiveEvidenceRoot={OUT.parent.relative_to(ROOT).as_posix()}',f'-PrenderCompatMode={args.render_mods}'])
 base.extend(['--max-workers=1','-Dorg.gradle.parallel=false','-Dorg.gradle.jvmargs=-Xms256m -Xmx2g -XX:ActiveProcessorCount=3'])
 if platform == 'neoforge' and os.getenv('TLB_NEOFORM_CACHED') == '1':
     cache=json.loads((ROOT/'.tools/archive-neoforge-cache-evidence.json').read_text())
-    artifact=ROOT/'neoforge/build/moddev/artifacts/minecraft-patched-26.3.0.71-beta-merged.jar'
+    artifact=ROOT/'neoforge/build/moddev/artifacts/minecraft-patched-26.4.0.21-beta-merged.jar'
     assert cache['membersIdentical'] and hashlib.sha256(artifact.read_bytes()).hexdigest()==cache['sha256'], 'Unverified NeoForm cache'
     base.extend(['-x', ':neoforge:createMinecraftArtifacts'])
 for folder in (OUT, SERVER, CLIENT, SERVER / 'config/teamlifebind'):
@@ -106,7 +120,7 @@ def sha(path):
 
 
 def sources():
-    files = [*ROOT.glob('client-ui/**/*.java'), *ROOT.glob(f'{platform}/src/main/java/**/*.java'),
+    files = [*ROOT.glob('client-ui/**/*.java'), *ROOT.glob('native-world/**/*.java'), *ROOT.glob(f'{platform}/src/main/java/**/*.java'),
              *(p for p in ROOT.glob(f'{platform}/src/main/resources/**/*') if p.is_file()),
              *(p for p in ROOT.glob('client-ui/src/main/resources/**/*') if p.is_file()),
              ROOT / 'gradle/aui.gradle']
@@ -236,6 +250,7 @@ try:
         report = result.read_text(encoding='utf-8')
         assert 'FAIL' not in report and 'PASS loopback server UI' in report, report
         assert 'PASS single-player:' in report and 'PASS multiplayer:' in report, 'Native world/server selector entry was not exercised'
+        if args.arena_reset:assert 'PASS INTEGRATED_ARENA_RESET' in report, 'Local arena round reset was not exercised'
         assert tested == sources(), 'Sources changed during protocol testing'
         captures = {p.name: sha(p) for p in OUT.glob('world-*.png') if p.stat().st_mtime >= started}
         assert len(captures) == (0 if args.render_only or args.chat_only or args.interaction_only else 22), f'Incomplete world captures: {captures.keys()}'
@@ -244,11 +259,15 @@ try:
             assert 'PASS CHAT_PREVIEW' in report and 'PASS CHAT_CARET' in report and len(chat_captures)==5, 'Missing actual HUD chat/font/history/caret checks'
         data={'platform':platform,'realClient': True, 'loopbackServer': True, 'world': 'isolated archive-ui-fixture',
             'survivalInventory': True, 'runnerSha256': sha(Path(__file__)), 'resultSha256': sha(result), 'sources': tested, 'captures': captures,'chatCaptures':chat_captures,'chatOnly':args.chat_only,'interactionOnly':args.interaction_only}
-        if args.gun_workshop:
+        if args.creative_inventory:
+            assert 'PASS CREATIVE_INVENTORY' in report, report
+            data['creativeCaptures']={p.name:sha(p) for p in OUT.glob('creative-*.png') if p.stat().st_mtime>=started}
+            assert len(data['creativeCaptures']) == 3, 'Missing creative picker captures'
+        elif args.gun_workshop:
             for marker in ('GUN_WORKSHOP','GUN_VIEW FIRST_PERSON','GUN_VIEW THIRD_PERSON_BACK','GUN_VIEW THIRD_PERSON_FRONT'):
                 assert 'PASS ' + marker in report, marker
         elif not args.render_only and not args.chat_only:
-            for marker in ('MAGIC_SELECTION','GAMEMODE','HUD_EDITOR','CAMPAIGN','COUNTDOWN','NOTIFICATION_LAYOUT'):assert f'PASS {marker}' in report, f'Missing interaction proof: {marker}'
+            for marker in ('MAGIC_SELECTION','MAGIC_CHANT','MAGIC_CHANNEL','GAMEMODE','HUD_EDITOR','CAMPAIGN','COUNTDOWN','NOTIFICATION_LAYOUT','EXPEDITION_GUIDES'):assert f'PASS {marker}' in report, f'Missing interaction proof: {marker}'
             data['interactionCaptures']={p.name:sha(p) for p in OUT.glob('interaction-*.png') if p.stat().st_mtime>=started}
         if args.render_mods:
             assert 'PASS RENDER_COMPAT_WORLD' in report,'Missing real world render compatibility check'
@@ -258,7 +277,7 @@ try:
         (OUT / 'evidence.json').write_text(json.dumps(data, ensure_ascii=False, indent=2)+'\n', encoding='utf-8')
         if not args.render_only and not args.chat_only and not args.interaction_only:
             assert 'PASS native Escape' in report and 'PASS workspace furnace' in report and 'PASS workspace brewing' in report
-        print(f'PASS {platform} loopback: '+('spell selection, GPU 3D preview, debug modes, HUD editor, contextual settings, countdown, notifications and chat caret' if args.interaction_only else 'chat, native history, real window resize, fonts and resource refresh; 5 chat captures' if args.chat_only else 'focused real-world render compatibility' if args.render_only else 'inventory protocol, recipes, named workspaces, live smelting/brewing, lectern, resource refresh and interactions; 22 captures'),flush=True)
+        print(f'PASS {platform} loopback: '+('creative inventory, native item operations and compact view' if args.creative_inventory else 'spell selection, GPU 3D preview, debug modes, HUD editor, contextual settings, countdown, notifications and chat caret' if args.interaction_only else 'chat, native history, real window resize, fonts and resource refresh; 5 chat captures' if args.chat_only else 'focused real-world render compatibility' if args.render_only else 'inventory protocol, recipes, named workspaces, live smelting/brewing, lectern, resource refresh and interactions; 22 captures'),flush=True)
 finally:
     stop(client_process)
     stop(server_process, server=True)

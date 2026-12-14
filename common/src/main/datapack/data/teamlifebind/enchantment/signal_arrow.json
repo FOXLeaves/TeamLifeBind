@@ -1,0 +1,49 @@
+{
+  "description": {
+    "translate": "enchantment.teamlifebind.signal_arrow",
+    "fallback": "鸣矢"
+  },
+  "supported_items": "#minecraft:enchantable/bow",
+  "weight": 3,
+  "max_level": 1,
+  "min_cost": {
+    "base": 10,
+    "per_level_above_first": 0
+  },
+  "max_cost": {
+    "base": 30,
+    "per_level_above_first": 0
+  },
+  "anvil_cost": 2,
+  "slots": [
+    "mainhand"
+  ],
+  "effects": {
+    "minecraft:hit_block": [
+      {
+        "requirements": {
+          "type": "minecraft:entity_properties",
+          "entity": "this",
+          "predicate": {
+            "minecraft:entity_type": "#minecraft:arrows"
+          }
+        },
+        "effect": {
+          "type": "minecraft:all_of",
+          "effects": [
+            {
+              "type": "minecraft:run_function",
+              "function": "teamlifebind:signal_arrow"
+            },
+            {
+              "type": "minecraft:play_sound",
+              "sound": "minecraft:block.note_block.bell",
+              "volume": 0.8,
+              "pitch": 1.4
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

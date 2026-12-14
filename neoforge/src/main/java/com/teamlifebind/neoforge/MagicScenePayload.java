@@ -16,6 +16,9 @@ public record MagicScenePayload(long sceneId, UUID caster, Identifier dimension,
         double originX, double originY, double originZ, double endX, double endY, double endZ, float radius)
         implements CustomPacketPayload {
     public static final int UPSERT = 0, REMOVE = 1, CLEAR_CASTER = 2, REMOVE_RUN = 3;
+    // Each cast reserves 256 scene IDs. Presentation offsets leave delivery scenes 1–135 intact.
+    public static final int HEALTH_IMPACT_OFFSET = 144, SHIELD_IMPACT_OFFSET = 160, IMPACT_SLOTS = 16;
+    public static final int TELEGRAPH_OFFSET = 192, RITUAL_OFFSET = 224, AIM_OFFSET = 240, STAGE_SLOTS = 5;
     public static final Type<MagicScenePayload> TYPE = new Type<>(Identifier.fromNamespaceAndPath("teamlifebind", "magic_scene"));
     public MagicScenePayload {
         Objects.requireNonNull(caster); Objects.requireNonNull(dimension); Objects.requireNonNull(spellId);

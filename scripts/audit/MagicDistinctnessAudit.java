@@ -13,12 +13,12 @@ public final class MagicDistinctnessAudit {
                 + family.stream().map(s -> s.behaviour().visual().motion()).distinct().count() + "\t"
                 + family.stream().map(s -> List.of(s.range(), s.radius(), s.damage(), (double)s.castTicks(), (double)s.cooldownTicks())).distinct().count());
         }
-        int suppressed = 0, checkedTargets = 0, globalIntervals = 0, pulse = 0, mobBlind = 0;
+        int suppressed = 0, checkedTargets = 0, globalIntervals = 0, pulse = 0, mobActionPlans = 0;
         for (SpellDefinition spell : ordinary) {
-            boolean playerOnly = false;
+            boolean silenceOrManaBurn = false;
             for (SpellBehaviour.Rule rule : spell.behaviour().rules()) {
                 if (rule.event() == SpellBehaviour.Event.PULSE) pulse++;
-                if (rule.actions().stream().anyMatch(a -> a == SpellBehaviour.Action.SILENCE || a == SpellBehaviour.Action.BURN_MANA)) playerOnly = true;
+                if (rule.actions().stream().anyMatch(a -> a == SpellBehaviour.Action.SILENCE || a == SpellBehaviour.Action.BURN_MANA)) silenceOrManaBurn = true;
                 if (rule.event() != SpellBehaviour.Event.EVERY_HIT || !instant.contains(spell.primaryMechanic())) continue;
                 // Self rewards and anchor bursts intentionally share a cast-wide interval.
                 if (rule.target() != SpellBehaviour.Target.HIT && rule.target() != SpellBehaviour.Target.LAST_HIT) {
@@ -44,11 +44,11 @@ public final class MagicDistinctnessAudit {
                     System.out.println("SUPPRESSED\t" + spell.id() + "\t" + rule.target() + "\t" + applied + "\t" + Math.min(4, rule.limit()));
                 }
             }
-            if (playerOnly) mobBlind++;
+            if (silenceOrManaBurn) mobActionPlans++;
         }
         System.out.println("METRIC\tordinary_count\t" + ordinary.size());
         System.out.println("METRIC\tordinary_pulse_rules\t" + pulse);
-        System.out.println("METRIC\tordinary_spells_with_player_only_actions\t" + mobBlind);
+        System.out.println("METRIC\tordinary_spells_with_silence_or_mana_burn\t" + mobActionPlans);
         System.out.println("METRIC\tsame_tick_target_rules_checked\t" + checkedTargets);
         System.out.println("METRIC\tsame_tick_global_interval_rules\t" + globalIntervals);
         System.out.println("METRIC\tsame_tick_target_rules_suppressed\t" + suppressed);

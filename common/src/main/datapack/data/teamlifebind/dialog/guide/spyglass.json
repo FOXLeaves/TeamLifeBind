@@ -1,0 +1,123 @@
+{
+  "type": "minecraft:notice",
+  "title": "附魔图鉴 · 望远镜",
+  "external_title": "望远镜  (3)",
+  "body": [
+    {
+      "type": "minecraft:plain_message",
+      "contents": {
+        "text": "",
+        "extra": [
+          "上格放 ",
+          {
+            "translate": "item.minecraft.amethyst_shard",
+            "fallback": "紫水晶碎片",
+            "color": "gold"
+          },
+          "，下格材料见各条。\n书居中，左右各一块青金石块，四角留空。\n同组只能选一种。用铁砧将书转移到装备。"
+        ]
+      },
+      "width": 246
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:glow_ink_sac"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.star_lens",
+              "fallback": "星镜",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " I",
+              "color": "aqua"
+            },
+            "\n下格放 ",
+            {
+              "translate": "item.minecraft.glow_ink_sac",
+              "fallback": "荧光墨囊",
+              "color": "gold"
+            },
+            "\n通过望远镜观察时，每秒刷新 14 秒夜视。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:redstone"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.range_marks",
+              "fallback": "测距",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " I",
+              "color": "aqua"
+            },
+            "\n下格放 ",
+            {
+              "translate": "item.minecraft.redstone",
+              "fallback": "红石粉",
+              "color": "gold"
+            },
+            "\n举镜时每秒沿视线逐格探测，显示 32 格内首次采到的非空气方块距离。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:spectral_arrow"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.scout_lens",
+              "fallback": "索敌",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " I",
+              "color": "aqua"
+            },
+            "\n下格放 ",
+            {
+              "translate": "item.minecraft.spectral_arrow",
+              "fallback": "光灵箭",
+              "color": "gold"
+            },
+            "\n举镜时每秒在视线前方 4、12、20、28 格处标记半径 5 格的常见怪物。透过障碍也能发光 2 秒。"
+          ]
+        },
+        "width": 246
+      }
+    }
+  ],
+  "action": {
+    "label": "返回装备目录",
+    "action": {
+      "type": "minecraft:show_dialog",
+      "dialog": "teamlifebind:field_guide"
+    }
+  }
+}

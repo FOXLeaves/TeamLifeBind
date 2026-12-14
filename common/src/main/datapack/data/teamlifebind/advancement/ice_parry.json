@@ -1,0 +1,27 @@
+{
+  "criteria": {
+    "use": {
+      "trigger": "minecraft:item_durability_changed",
+      "conditions": {
+        "delta": {
+          "max": -1
+        },
+        "item": {
+          "predicates": {
+            "minecraft:enchantments": [
+              {
+                "enchantments": "teamlifebind:ice_parry",
+                "levels": {
+                  "min": 1
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  },
+  "rewards": {
+    "function": "teamlifebind:ice_parry"
+  }
+}

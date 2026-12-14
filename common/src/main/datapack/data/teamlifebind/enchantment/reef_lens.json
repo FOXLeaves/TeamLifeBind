@@ -1,0 +1,67 @@
+{
+  "description": {
+    "translate": "enchantment.teamlifebind.reef_lens",
+    "fallback": "礁灯"
+  },
+  "supported_items": [
+    "minecraft:copper_nautilus_armor",
+    "minecraft:iron_nautilus_armor",
+    "minecraft:golden_nautilus_armor",
+    "minecraft:diamond_nautilus_armor",
+    "minecraft:netherite_nautilus_armor"
+  ],
+  "weight": 1,
+  "max_level": 1,
+  "min_cost": {
+    "base": 9,
+    "per_level_above_first": 0
+  },
+  "max_cost": {
+    "base": 35,
+    "per_level_above_first": 0
+  },
+  "anvil_cost": 2,
+  "slots": [
+    "body"
+  ],
+  "effects": {
+    "minecraft:tick": [
+      {
+        "effect": {
+          "type": "minecraft:run_function",
+          "function": "teamlifebind:reef_lens"
+        },
+        "requirements": {
+          "type": "minecraft:all_of",
+          "terms": [
+            {
+              "type": "minecraft:entity_properties",
+              "entity": "this",
+              "predicate": {
+                "minecraft:periodic_tick": 20
+              }
+            },
+            {
+              "type": "minecraft:entity_properties",
+              "entity": "this",
+              "predicate": {
+                "minecraft:passenger": {
+                  "minecraft:entity_type": "minecraft:player"
+                }
+              }
+            },
+            {
+              "type": "minecraft:entity_properties",
+              "entity": "this",
+              "predicate": {
+                "minecraft:flags": {
+                  "is_in_water": true
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

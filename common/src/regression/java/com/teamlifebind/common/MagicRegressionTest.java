@@ -24,16 +24,90 @@ public final class MagicRegressionTest {
         catalogue();
         lootBoundaries();
         learnAndSelection();
+        wheelAndScroll();
         manaAndTime();
         secondaryCostsAndAcceleration();
         paidChannelAndCancellation();
+        channelProgress();
+        liveCastReservations();
+        hitReadout();
+        impactSounds();
         allSpellsAreCastable();
         int beforeSaves = assertions;
         savesAndRestore();
+        assertions += MagicProfileRegressionTest.run();
         System.out.println("Magic knowledge save/restore scenarios passed (" + (assertions - beforeSaves) + " assertions).");
         capacityAndConcurrency();
         System.out.println("Magic catalogue, loot and state scenarios passed (" + assertions + " assertions).");
         return assertions;
+    }
+
+    private static void wheelAndScroll() {
+        var cursor = new MagicSelection();
+        cursor.sync(0, true);
+        cursor.select(0, 3);
+        equal(-1, cursor.flush());
+        cursor.scroll(-0.25, 3);
+        equal(-1, cursor.flush());
+        cursor.scroll(-0.75, 3);
+        cursor.scroll(-1, 3);
+        equal(2, cursor.selected());
+        equal(2, cursor.flush());
+        equal(-1, cursor.flush());
+        cursor.sync(0, false);
+        equal(2, cursor.selected()); // delayed periodic packet
+        cursor.scroll(-2, 3);
+        equal(1, cursor.flush());
+        cursor.sync(2, false);
+        equal(1, cursor.selected()); // old selection confirmed first
+        cursor.sync(1, false);
+        cursor.scroll(1, 3);
+        cursor.scroll(-1, 3);
+        equal(-1, cursor.flush()); // moved back in one frame
+        cursor.scroll(-0.9, 3);
+        cursor.scroll(0.8, 3);
+        cursor.tick(false);
+        cursor.scroll(0.3, 3);
+        equal(-1, cursor.flush());
+        cursor.select(2, 3);
+        cursor.sync(0, true);
+        equal(0, cursor.selected());
+        equal(-1, cursor.flush());
+        cursor.select(1, 3);
+        equal(1, cursor.flush());
+        for (int i = 0; i < 20; i++) cursor.tick(true);
+        equal(0, cursor.selected()); // rejected selection expires
+        cursor.scroll(-2, 3);
+        cursor.clearInput();
+        equal(-1, cursor.flush());
+        cursor.scroll(Double.NaN, 3);
+        cursor.scroll(1, 1);
+        cursor.select(2, 2);
+        equal(-1, cursor.flush());
+    }
+
+    private static void liveCastReservations() {
+        MagicCastCapacity capacity = new MagicCastCapacity();
+        SpellDefinition bolt = SpellCatalogue.byId("fire_bolt");
+        SpellDefinition ritual = SpellCatalogue.all().stream().filter(spell -> spell.mechanics().size() == 5).findFirst().orElseThrow();
+        UUID caster = UUID.randomUUID(), other = UUID.randomUUID();
+        int limit = MagicCastCapacity.MAX_EFFECTS;
+        truth(!capacity.reserve(caster, ritual, limit - 4, 1));
+        truth(capacity.reserve(caster, ritual, limit - 5, 1));
+        truth(!capacity.reserve(caster, bolt, limit - 6, 1));
+        truth(!capacity.reserve(other, bolt, limit - 5, 1));
+        truth(!capacity.claim(caster, bolt));
+        truth(capacity.claim(caster, ritual));
+        truth(!capacity.claim(caster, ritual));
+        truth(!capacity.canFit(bolt, limit, 2));
+
+        truth(capacity.reserve(caster, bolt, 0, limit - 1));
+        truth(!capacity.reserve(other, bolt, 0, limit - 1));
+        capacity.release(caster);
+        capacity.release(caster);
+        truth(capacity.reserve(other, bolt, 0, limit - 1));
+        capacity.clear();
+        truth(capacity.reserve(other, bolt, 0, limit - 1));
     }
 
     private static void catalogue() {
@@ -124,6 +198,16 @@ public final class MagicRegressionTest {
         truth(MagicLootRules.airdropProbability(8) > MagicLootRules.naturalProbability(8));
         near(0, MagicLootRules.naturalProbability(9));
         near(0, MagicLootRules.airdropProbability(0));
+        for (String chest : List.of("chests/ancient_city", "chests/bastion_treasure", "chests/end_city_treasure")) {
+            truth(MagicLootRules.isSurvivalTreasure(chest));
+        }
+        truth(!MagicLootRules.isSurvivalTreasure("chests/ancient_city_ice_box"));
+        truth(!MagicLootRules.isSurvivalTreasure("chests/bastion_other"));
+        int[] thresholds = {0, 3_500, 7_000, 9_000, 10_000};
+        for (int tier = 5; tier <= 8; tier++) {
+            equal(tier, MagicLootRules.pickSurvivalTreasure(new Rolls(thresholds[tier - 5], 0)).tier());
+            equal(tier, MagicLootRules.pickSurvivalTreasure(new Rolls(thresholds[tier - 4] - 1, 0)).tier());
+        }
         fails(() -> MagicLootRules.naturalWeights().clear());
         Random random = new Random(873465L);
         int naturalBooks = 0;
@@ -134,6 +218,118 @@ public final class MagicRegressionTest {
             equal(1, MagicLootRules.pickStarter(random).tier());
         }
         truth(naturalBooks > 2_200 && naturalBooks < 2_600);
+    }
+
+    private static void hitReadout() {
+        var feedback = new MagicHitFeedback<Object>();
+        var dimension = new Object();
+        var caster = UUID.randomUUID();
+        var target = UUID.randomUUID();
+        var reports = new ArrayList<MagicHitFeedback.Report<Object>>();
+        var bolt = SpellCatalogue.byId("fire_bolt");
+        feedback.record(caster, dimension, bolt, 0, target, 4, 3, 2);
+        feedback.record(caster, dimension, bolt, 0, target, 6, 2, 0);
+        feedback.flush(6, (ignored, report) -> reports.add(report));
+        equal(0, reports.size());
+        feedback.flush(7, (ignored, report) -> reports.add(report));
+        var single = reports.removeFirst();
+        equal(target, single.singleTarget());
+        equal(MagicHitFeedback.NO_STAGE, single.stageIndex());
+        equal("2.5", MagicHitFeedback.hearts(single.health()));
+        equal("1", MagicHitFeedback.hearts(single.absorption()));
+        equal("<0.1", MagicHitFeedback.hearts(0.04));
+        equal("盾".repeat(23) + "…", MagicHitFeedback.shortName("盾".repeat(30) + "\nextra"));
+
+        feedback.record(caster, dimension, bolt, 0, target, 8, 2, 0);
+        feedback.record(caster, dimension, bolt, 0, UUID.randomUUID(), 8, 2, 0);
+        feedback.flush(11, (ignored, report) -> reports.add(report));
+        var group = reports.removeFirst();
+        equal(2, group.targets());
+        equal(null, group.singleTarget());
+        equal("2", MagicHitFeedback.hearts(group.health()));
+
+        var ritual = SpellCatalogue.byId("astral_annihilation");
+        feedback.record(caster, dimension, ritual, 2, target, 12, 4, 1);
+        feedback.record(caster, dimension, ritual, 2, target, 14, 1, 0);
+        feedback.flush(15, (ignored, report) -> reports.add(report));
+        equal(3, reports.removeFirst().stageNumber());
+        feedback.record(caster, dimension, ritual, 2, target, 16, 2, 0);
+        feedback.record(caster, dimension, ritual, 3, target, 17, 2, 0);
+        feedback.record(caster, dimension, ritual, 2, target, 18, 2, 0);
+        feedback.flush(19, (ignored, report) -> reports.add(report));
+        var acrossStages = reports.removeFirst();
+        equal(ritual, acrossStages.spell());
+        equal(MagicHitFeedback.NO_STAGE, acrossStages.stageIndex());
+        equal(6.0, acrossStages.health());
+        equal(MagicReaction.CONDUCTION, MagicReaction.resolve(MagicSchool.LIGHTNING, true, 0, false, false));
+        equal(MagicReaction.NONE, MagicReaction.resolve(MagicSchool.ICE, true, 80, false, false));
+        equal(MagicReaction.SHATTER, MagicReaction.resolve(MagicSchool.ICE, false, 81, true, false));
+        equal(MagicReaction.NONE, MagicReaction.resolve(MagicSchool.SHADOW, true, 140, false, true));
+        equal(MagicReaction.ECLIPSE, MagicReaction.resolve(MagicSchool.SHADOW, false, 0, true, false));
+        equal(MagicReaction.NONE, MagicReaction.resolve(MagicSchool.FIRE, true, 0, false, false));
+        equal(MagicReaction.STEAM, MagicReaction.resolve(MagicSchool.FIRE, true, 0, false, true));
+        feedback.record(caster, dimension, ritual, 0, target, 20, 0, 0, MagicReaction.ECLIPSE);
+        feedback.record(caster, dimension, ritual, 0, target, 20, 0, 2, MagicReaction.SHATTER);
+        feedback.record(caster, dimension, ritual, 0, target, 21, 1, 0, MagicReaction.SHATTER);
+        feedback.flush(24, (ignored, report) -> reports.add(report));
+        equal(List.of(MagicReaction.SHATTER), reports.removeFirst().reactions());
+
+        feedback.record(caster, dimension, SpellCatalogue.byId("ice_channel"), 0, target, 30, 3, 2);
+        feedback.record(UUID.randomUUID(), dimension, bolt, 0, target, 30, 1, 0);
+        feedback.deferForChannelNotice(caster, 31);
+        feedback.flush(33, (ignored, report) -> reports.add(report));
+        equal(1, reports.size());
+        equal(bolt, reports.removeFirst().spell());
+        feedback.flush(46, (ignored, report) -> reports.add(report));
+        equal(0, reports.size());
+        feedback.flush(47, (ignored, report) -> reports.add(report));
+        equal(1, reports.size());
+        var held = reports.removeFirst();
+        equal(3.0, held.health());
+        equal(2.0, held.absorption());
+        equal(target, held.singleTarget());
+    }
+
+    private static void impactSounds() {
+        var impacts = new MagicSound.Impacts<Object, String>();
+        var gate = new MagicSound.ImpactGate();
+        var ritual = SpellCatalogue.byId("astral_annihilation");
+        var dimension = new Object();
+        var played = new ArrayList<String>();
+        MagicSound.Playback<Object, String> play = (world, point, cue) -> {
+            equal(dimension, world);
+            played.add(point + ":" + cue.event());
+        };
+        impacts.record(gate, 0, dimension, "miss", ritual, MagicMechanic.MARK, 0, 0);
+        impacts.flush(0, play);
+        equal(List.of(), played);
+        impacts.record(gate, 1, dimension, "ward", ritual, MagicMechanic.MARK, 0, 4);
+        impacts.flush(1, play);
+        equal(List.of("ward:minecraft:item.shield.block"), played);
+        impacts.record(gate, 2, dimension, "absorbed repeat", ritual, MagicMechanic.MARK, 0, 4);
+        impacts.flush(2, play);
+        equal(1, played.size());
+        impacts.record(gate, 3, dimension, "health", ritual, MagicMechanic.MARK, 4, 0);
+        impacts.flush(3, play);
+        equal(List.of("ward:minecraft:item.shield.block", "health:" + MagicSound.RITUAL_IMPACT.event()), played);
+        played.clear();
+        gate = new MagicSound.ImpactGate();
+        impacts.record(gate, 13, dimension, "ward", ritual, MagicMechanic.METEOR, 0, 80);
+        impacts.record(gate, 13, dimension, "contact", ritual, MagicMechanic.METEOR, 8, 0);
+        impacts.record(gate, 13, dimension, "other", ritual, MagicMechanic.METEOR, 5, 0);
+        impacts.flush(13, play);
+        equal(List.of("contact:minecraft:entity.generic.explode", "contact:" + MagicSound.RITUAL_IMPACT.event()), played);
+        impacts.record(gate, 25, dimension, "later", ritual, MagicMechanic.BEAM, 4, 0);
+        impacts.flush(25, play);
+        equal(3, played.size());
+        played.clear();
+        for (int i = 0; i < 20; i++)
+            impacts.record(new MagicSound.ImpactGate(), 26, dimension, "crowd", ritual, MagicMechanic.BEAM, 4, 0);
+        impacts.flush(26, play);
+        equal(8, played.size());
+        impacts.flush(27, play);
+        equal(8, played.size());
+        equal(14L, SpellCatalogue.all().stream().map(spell -> MagicSound.release(spell).event()).distinct().count());
     }
 
     private static void learnAndSelection() {
@@ -247,6 +443,75 @@ public final class MagicRegressionTest {
         equal(List.of(), state.learned(player));
         equal(100, state.mana(player, 300));
         equal(MagicState.Reason.CANCELLED, state.completeCast(player, third.token(), 300).reason());
+    }
+
+    private static void channelProgress() {
+        int count = 0;
+        truth(!MagicChannelProgress.paymentDue(0));
+        for (var spell : SpellCatalogue.all()) {
+            truth(MagicChannelProgress.at(spell, -1, 1) == null);
+            truth(MagicChannelProgress.at(spell, spell.mechanics().size(), 1) == null);
+            for (int i = 0; i < spell.mechanics().size(); i++) {
+                if (spell.mechanics().get(i) != MagicMechanic.CHANNEL) {
+                    truth(MagicChannelProgress.at(spell, i, 1) == null);
+                    continue;
+                }
+                count++;
+                int duration = spell.superTier() ? 50 : 40;
+                int cost = spell.superTier() ? 10 : 8;
+                truth(MagicChannelProgress.at(spell, i, 0) == null);
+                truth(MagicChannelProgress.at(spell, i, duration + 1) == null);
+                int paid = 0;
+                for (int age = 1; age <= duration; age++) {
+                    var progress = MagicChannelProgress.at(spell, i, age);
+                    equal(duration, progress.totalTicks());
+                    equal(duration - age + 1, progress.remainingTicks());
+                    equal(cost, progress.cost());
+                    if (MagicChannelProgress.paymentDue(age)) paid += progress.cost();
+                    equal(age / 10 * cost, paid);
+                }
+                equal(spell.superTier() ? 50 : 32, paid);
+            }
+        }
+        equal(16, count);
+        var charge = new NativeHud.Magic("", "", "", "", 10, 100, 0, List.of(), 30, 40, 0, -1);
+        var channel = new NativeHud.Magic("", "", "", "", 10, 100, 0, List.of(), 30, 40, -1, 0);
+        equal(0.25, charge.castProgress());
+        equal(0.75, channel.castProgress());
+        equal(0, channel.activeSlot());
+
+        // Local timers are keyed by cast and stage. A ritual preview, other cast or
+        // removed phase cannot restart, clear, or extend the active channel.
+        var timer = new MagicChannelProgress.Timer();
+        var ice = SpellCatalogue.byId("ice_channel");
+        var ritual = SpellCatalogue.byId("black_hole_requiem");
+        timer.update(256 + 224, ice, 1, 10);
+        timer.update(256 + 240, ice, 1, 10);
+        timer.update(256 + 1, ice, 0, 10);
+        truth(timer.current(10) == null);
+        timer.update(256 + 1, ice, 1, 10);
+        equal(40, timer.current(10).remainingTicks());
+        timer.update(256 + 1, ice, 9, 18);
+        timer.remove(256 + 224);
+        timer.removeRun(512);
+        equal(1, timer.current(49).remainingTicks());
+        truth(timer.current(50) == null);
+        timer.update(512 + 1, ritual, 1, 100);
+        truth(timer.current(100) == null);
+        timer.update(512 + 2, ritual, 1, 150);
+        timer.update(512 + 225, ritual, 1, 152);
+        timer.update(256 + 1, ice, 21, 152);
+        equal(48, timer.current(152).remainingTicks());
+        timer.removeRun(512);
+        truth(timer.current(153) == null);
+        timer.update(768 + 1, ice, 20, 200);
+        timer.remove(768 + 1);
+        truth(timer.current(200) == null);
+        timer.update(1024 + 1, ice, 20, 250);
+        timer.clear();
+        truth(timer.current(250) == null);
+        timer.update(1280 + 1, ice, 20, 300);
+        truth(timer.current(299) == null);
     }
 
     private static void secondaryCostsAndAcceleration() {

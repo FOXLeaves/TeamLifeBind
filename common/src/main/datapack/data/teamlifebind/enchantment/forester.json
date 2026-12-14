@@ -1,0 +1,341 @@
+{
+  "description": {
+    "translate": "enchantment.teamlifebind.forester",
+    "fallback": "植林"
+  },
+  "supported_items": "#minecraft:shovels",
+  "weight": 1,
+  "max_level": 1,
+  "min_cost": {
+    "base": 9,
+    "per_level_above_first": 0
+  },
+  "max_cost": {
+    "base": 35,
+    "per_level_above_first": 0
+  },
+  "anvil_cost": 2,
+  "slots": [
+    "mainhand"
+  ],
+  "effects": {
+    "minecraft:tick": [
+      {
+        "effect": {
+          "type": "minecraft:all_of",
+          "effects": [
+            {
+              "type": "minecraft:replace_block",
+              "offset": [
+                0,
+                0,
+                0
+              ],
+              "block_state": {
+                "id": "minecraft:oak_sapling"
+              },
+              "predicate": {
+                "type": "minecraft:would_survive",
+                "state": "minecraft:oak_sapling"
+              },
+              "trigger_game_event": "minecraft:block_place"
+            },
+            {
+              "type": "minecraft:run_function",
+              "function": "teamlifebind:plant/oak_sapling"
+            }
+          ]
+        },
+        "requirements": {
+          "type": "minecraft:all_of",
+          "terms": [
+            {
+              "type": "minecraft:entity_properties",
+              "entity": "this",
+              "predicate": {
+                "minecraft:periodic_tick": 5
+              }
+            },
+            {
+              "type": "minecraft:entity_properties",
+              "entity": "this",
+              "predicate": {
+                "minecraft:flags": {
+                  "is_sneaking": true
+                }
+              }
+            },
+            {
+              "type": "minecraft:entity_properties",
+              "entity": "this",
+              "predicate": {
+                "minecraft:flags": {
+                  "is_on_ground": true
+                }
+              }
+            },
+            {
+              "type": "minecraft:entity_properties",
+              "entity": "this",
+              "predicate": {
+                "minecraft:type_specific/player": {
+                  "gamemode": [
+                    "survival",
+                    "creative"
+                  ]
+                }
+              }
+            },
+            {
+              "type": "minecraft:entity_properties",
+              "entity": "this",
+              "predicate": {
+                "minecraft:equipment": {
+                  "offhand": {
+                    "items": "minecraft:oak_sapling"
+                  }
+                }
+              }
+            },
+            {
+              "type": "minecraft:location_check",
+              "offsetY": -1,
+              "predicate": {
+                "block": {
+                  "blocks": [
+                    "minecraft:grass_block",
+                    "minecraft:dirt",
+                    "minecraft:podzol"
+                  ],
+                  "state": {}
+                }
+              }
+            },
+            {
+              "type": "minecraft:location_check",
+              "offsetY": 0,
+              "predicate": {
+                "block": {
+                  "blocks": "#minecraft:air",
+                  "state": {}
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "effect": {
+          "type": "minecraft:all_of",
+          "effects": [
+            {
+              "type": "minecraft:replace_block",
+              "offset": [
+                0,
+                0,
+                0
+              ],
+              "block_state": {
+                "id": "minecraft:birch_sapling"
+              },
+              "predicate": {
+                "type": "minecraft:would_survive",
+                "state": "minecraft:birch_sapling"
+              },
+              "trigger_game_event": "minecraft:block_place"
+            },
+            {
+              "type": "minecraft:run_function",
+              "function": "teamlifebind:plant/birch_sapling"
+            }
+          ]
+        },
+        "requirements": {
+          "type": "minecraft:all_of",
+          "terms": [
+            {
+              "type": "minecraft:entity_properties",
+              "entity": "this",
+              "predicate": {
+                "minecraft:periodic_tick": 5
+              }
+            },
+            {
+              "type": "minecraft:entity_properties",
+              "entity": "this",
+              "predicate": {
+                "minecraft:flags": {
+                  "is_sneaking": true
+                }
+              }
+            },
+            {
+              "type": "minecraft:entity_properties",
+              "entity": "this",
+              "predicate": {
+                "minecraft:flags": {
+                  "is_on_ground": true
+                }
+              }
+            },
+            {
+              "type": "minecraft:entity_properties",
+              "entity": "this",
+              "predicate": {
+                "minecraft:type_specific/player": {
+                  "gamemode": [
+                    "survival",
+                    "creative"
+                  ]
+                }
+              }
+            },
+            {
+              "type": "minecraft:entity_properties",
+              "entity": "this",
+              "predicate": {
+                "minecraft:equipment": {
+                  "offhand": {
+                    "items": "minecraft:birch_sapling"
+                  }
+                }
+              }
+            },
+            {
+              "type": "minecraft:location_check",
+              "offsetY": -1,
+              "predicate": {
+                "block": {
+                  "blocks": [
+                    "minecraft:grass_block",
+                    "minecraft:dirt",
+                    "minecraft:podzol"
+                  ],
+                  "state": {}
+                }
+              }
+            },
+            {
+              "type": "minecraft:location_check",
+              "offsetY": 0,
+              "predicate": {
+                "block": {
+                  "blocks": "#minecraft:air",
+                  "state": {}
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "effect": {
+          "type": "minecraft:all_of",
+          "effects": [
+            {
+              "type": "minecraft:replace_block",
+              "offset": [
+                0,
+                0,
+                0
+              ],
+              "block_state": {
+                "id": "minecraft:spruce_sapling"
+              },
+              "predicate": {
+                "type": "minecraft:would_survive",
+                "state": "minecraft:spruce_sapling"
+              },
+              "trigger_game_event": "minecraft:block_place"
+            },
+            {
+              "type": "minecraft:run_function",
+              "function": "teamlifebind:plant/spruce_sapling"
+            }
+          ]
+        },
+        "requirements": {
+          "type": "minecraft:all_of",
+          "terms": [
+            {
+              "type": "minecraft:entity_properties",
+              "entity": "this",
+              "predicate": {
+                "minecraft:periodic_tick": 5
+              }
+            },
+            {
+              "type": "minecraft:entity_properties",
+              "entity": "this",
+              "predicate": {
+                "minecraft:flags": {
+                  "is_sneaking": true
+                }
+              }
+            },
+            {
+              "type": "minecraft:entity_properties",
+              "entity": "this",
+              "predicate": {
+                "minecraft:flags": {
+                  "is_on_ground": true
+                }
+              }
+            },
+            {
+              "type": "minecraft:entity_properties",
+              "entity": "this",
+              "predicate": {
+                "minecraft:type_specific/player": {
+                  "gamemode": [
+                    "survival",
+                    "creative"
+                  ]
+                }
+              }
+            },
+            {
+              "type": "minecraft:entity_properties",
+              "entity": "this",
+              "predicate": {
+                "minecraft:equipment": {
+                  "offhand": {
+                    "items": "minecraft:spruce_sapling"
+                  }
+                }
+              }
+            },
+            {
+              "type": "minecraft:location_check",
+              "offsetY": -1,
+              "predicate": {
+                "block": {
+                  "blocks": [
+                    "minecraft:grass_block",
+                    "minecraft:dirt",
+                    "minecraft:podzol"
+                  ],
+                  "state": {}
+                }
+              }
+            },
+            {
+              "type": "minecraft:location_check",
+              "offsetY": 0,
+              "predicate": {
+                "block": {
+                  "blocks": "#minecraft:air",
+                  "state": {}
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "exclusive_set": [
+    "teamlifebind:mud_mason",
+    "teamlifebind:snow_plow"
+  ]
+}

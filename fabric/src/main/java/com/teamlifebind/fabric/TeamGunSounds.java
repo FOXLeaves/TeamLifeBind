@@ -8,7 +8,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 
-/** Original short sound samples use direct holders, so the packet carries their resource IDs. */
+/** Short positional sound samples use direct holders, so the packet carries their resource IDs. */
 final class TeamGunSounds {
     private static final Map<GunProfile, SoundEvent> FIRE = new EnumMap<>(GunProfile.class);
     static final SoundEvent RELOAD_START = event("reload_start", 16);
@@ -36,7 +36,16 @@ final class TeamGunSounds {
         return SoundEvent.createFixedRangeEvent(Identifier.fromNamespaceAndPath("teamlifebind", "gun." + id), range);
     }
 
-    static void fire(ServerPlayer player, GunProfile profile) { play(player, FIRE.get(profile), profile.isLauncher() ? 1.2F : 0.8F); }
+    static void fire(ServerPlayer player, GunProfile profile) {
+        float gain = switch (profile) {
+            case TACTICAL_SMG, SUPPORT_MACHINE_GUN -> 0.75F;
+            case ASSAULT_RIFLE -> 0.82F;
+            case BATTLE_PISTOL -> 0.86F;
+            case BREACH_SHOTGUN, MARKSMAN_RIFLE -> 0.93F;
+            case SIEGE_LAUNCHER -> 0.97F;
+        };
+        play(player, FIRE.get(profile), gain);
+    }
 
     static void play(ServerPlayer player, SoundEvent event) { play(player, event, 0.65F); }
 

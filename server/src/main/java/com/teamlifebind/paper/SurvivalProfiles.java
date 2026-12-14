@@ -1,5 +1,6 @@
 package com.teamlifebind.paper;
 
+import com.teamlifebind.common.SurvivalRestoreResult;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -65,17 +66,16 @@ final class SurvivalProfiles {
         } catch (Exception error) { plugin.getLogger().warning("Cannot save survival profile " + player.getUniqueId() + ": " + error.getMessage()); return false; }
     }
 
-    /** Consuming the snapshot makes a later death unable to replay an earlier inventory. */
-    Location restore(Player player) {
-        if (!applyOfflineDeath(player)) return null;
+    SurvivalRestoreResult restore(Player player) {
+        if (!applyOfflineDeath(player)) return SurvivalRestoreResult.FAILED;
         Path target = path(player.getUniqueId());
-        if (!Files.isRegularFile(target)) return null;
+        if (Files.notExists(target)) return SurvivalRestoreResult.MISSING;
         try {
-            if (Files.size(target) > 2097152) throw new java.io.IOException("Survival profile exceeds 2 MiB");
+            if (!Files.isRegularFile(target) || Files.size(target) > 2097152) throw new java.io.IOException("Invalid survival profile file");
             YamlConfiguration data = new YamlConfiguration();
             data.loadFromString(Files.readString(target, StandardCharsets.UTF_8));
-            List<?> saved = data.getList("inventory", List.of());
-            if (saved.size() > player.getInventory().getSize()) throw new IllegalArgumentException("Invalid survival inventory size");
+            List<?> saved = data.getList("inventory");
+            if (saved == null || saved.size() > player.getInventory().getSize()) throw new IllegalArgumentException("Invalid survival inventory");
             ItemStack[] contents = new ItemStack[player.getInventory().getSize()];
             for (int index = 0; index < saved.size(); index++) {
                 Object item = saved.get(index);
@@ -86,7 +86,7 @@ final class SurvivalProfiles {
             World world = Bukkit.getWorld(worldName);
             if (world == null && (worldName.equals(WORLD_NAME + "_nether") || worldName.equals(WORLD_NAME + "_the_end")))
                 world = new org.bukkit.WorldCreator(worldName).environment(worldName.endsWith("_nether") ? World.Environment.NETHER : World.Environment.THE_END).createWorld();
-            double x = data.getDouble("x"), y = data.getDouble("y"), z = data.getDouble("z");
+            double x = data.getDouble("x", Double.NaN), y = data.getDouble("y", Double.NaN), z = data.getDouble("z", Double.NaN);
             float yaw = (float) data.getDouble("yaw"), pitch = (float) data.getDouble("pitch");
             if (!isSurvivalWorld(world) || !Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z)
                 || Math.abs(x) > 29999984 || Math.abs(z) > 29999984 || y < world.getMinHeight() || y >= world.getMaxHeight()
@@ -94,8 +94,8 @@ final class SurvivalProfiles {
             double experience = data.getDouble("experience"), saturation = data.getDouble("saturation", 5);
             if (!Double.isFinite(experience) || !Double.isFinite(saturation)) throw new IllegalArgumentException("Invalid survival experience/food");
             Location destination = new Location(world, x, y, z, yaw, pitch);
-            if (!player.teleport(destination, org.bukkit.event.player.PlayerTeleportEvent.TeleportCause.PLUGIN)) return null;
-            Files.delete(target);
+            if (!player.teleport(destination, org.bukkit.event.player.PlayerTeleportEvent.TeleportCause.PLUGIN)
+                    || !isSurvivalWorld(player.getWorld())) return SurvivalRestoreResult.FAILED;
             player.getInventory().setContents(contents);
             player.getInventory().setHeldItemSlot(Math.max(0, Math.min(8, data.getInt("held"))));
             player.setTotalExperience(Math.max(0, data.getInt("total-experience")));
@@ -103,11 +103,13 @@ final class SurvivalProfiles {
             player.setExp((float) Math.max(0, Math.min(0.999999, experience)));
             player.setFoodLevel(Math.max(0, Math.min(20, data.getInt("food", 20))));
             player.setSaturation((float) Math.max(0, Math.min(20, saturation)));
-            return destination;
         } catch (Exception error) {
             plugin.getLogger().warning("Cannot restore survival profile " + player.getUniqueId() + ": " + error.getMessage());
-            return null;
+            return SurvivalRestoreResult.FAILED;
         }
+        // Keep the snapshot until its contents are live. Failed cleanup leaves a recoverable copy.
+        forget(player.getUniqueId());
+        return SurvivalRestoreResult.RESTORED;
     }
 
     boolean forget(UUID player) {

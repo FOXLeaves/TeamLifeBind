@@ -7,8 +7,8 @@ import com.mojang.renderpearl.api.pipeline.BlendFactor;
 import com.mojang.renderpearl.api.pipeline.BlendFunction;
 import com.mojang.renderpearl.api.pipeline.ColorTargetState;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline.Snippet;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.blaze3d.pipeline.RenderPipeline.Snippet;
 import com.mojang.renderpearl.api.pipeline.UniformType;
 import net.minecraft.client.renderer.BindGroupLayouts;
 import net.minecraft.resources.Identifier;
@@ -131,7 +131,6 @@ public final class PipelineRegistry {
                 .withDepthStencilState(Optional.empty())
                 .withColorTargetState(new ColorTargetState(
                         blur ? Optional.<BlendFunction>empty() : Optional.of(BlendFunction.TRANSLUCENT),
-                        GpuFormat.RGBA8_UNORM,
                         ColorTargetState.WRITE_ALL))
                 .withCull(false)
                 .build();
@@ -152,8 +151,7 @@ public final class PipelineRegistry {
                 // The fragment shader writes the premultiplied source-over
                 // result directly; applying a second blend would double the
                 // alpha factors and break transparent layers.
-                .withColorTargetState(new ColorTargetState(Optional.empty(),
-                        GpuFormat.RGBA8_UNORM, ColorTargetState.WRITE_ALL))
+                .withColorTargetState(new ColorTargetState(Optional.empty(), ColorTargetState.WRITE_ALL))
                 .withCull(false)
                 .build();
     }
@@ -168,8 +166,7 @@ public final class PipelineRegistry {
                 .withVertexBinding(0, DefaultVertexFormat.POSITION_TEX)
                 .withPrimitiveTopology(PrimitiveTopology.QUADS)
                 .withDepthStencilState(Optional.empty())
-                .withColorTargetState(new ColorTargetState(Optional.empty(),
-                        GpuFormat.RGBA8_UNORM, ColorTargetState.WRITE_ALL))
+                .withColorTargetState(new ColorTargetState(Optional.empty(), ColorTargetState.WRITE_ALL))
                 .withCull(false)
                 .build();
     }
@@ -200,7 +197,6 @@ public final class PipelineRegistry {
                 .withDepthStencilState(Optional.empty())
                 .withColorTargetState(new ColorTargetState(
                         Optional.of(new BlendFunction(BlendFactor.ZERO, BlendFactor.SRC_ALPHA)),
-                        GpuFormat.RGBA8_UNORM,
                         ColorTargetState.WRITE_ALL))
                 .withCull(false)
                 .build();
@@ -232,7 +228,6 @@ public final class PipelineRegistry {
                 .withDepthStencilState(Optional.empty())
                 .withColorTargetState(new ColorTargetState(
                         Optional.of(new BlendFunction(BlendFactor.ZERO, BlendFactor.SRC_ALPHA)),
-                        GpuFormat.RGBA8_UNORM,
                         ColorTargetState.WRITE_ALL))
                 .withCull(false)
                 .build();
@@ -283,8 +278,7 @@ public final class PipelineRegistry {
                 .withVertexBinding(0, DefaultVertexFormat.POSITION_TEX)
                 .withPrimitiveTopology(PrimitiveTopology.QUADS)
                 .withDepthStencilState(Optional.empty())
-                .withColorTargetState(new ColorTargetState(Optional.of(blend),
-                        GpuFormat.RGBA8_UNORM, ColorTargetState.WRITE_ALL))
+                .withColorTargetState(new ColorTargetState(Optional.of(blend), ColorTargetState.WRITE_ALL))
                 .withCull(false)
                 .build();
     }

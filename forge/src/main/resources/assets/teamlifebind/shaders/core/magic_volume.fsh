@@ -8,12 +8,12 @@ layout(std140) uniform MagicFrame {
     mat4 InvViewProjection;
     vec4 ViewportTime; // framebuffer width,height,time, clip-range/forward-depth flags
     vec4 CenterRadius; // camera-relative effect center, radius in blocks
-    vec4 AxisExtent;   // normalized forward axis, axial half length in blocks
+    vec4 AxisExtent;   // normalized forward axis, axial half length or ritual stage count
     vec4 TintTier;     // school RGB, tier 1..8
     vec4 Animation;    // age seconds, lifetime seconds, phase, mechanic
     vec4 Profile;      // CAST/TRAVEL/IMPACT/FINISH shape ordinals
     vec4 Dynamics;     // motion ordinal, stable spell seed, intensity, march steps
-    vec4 Identity;     // school ordinal, original mechanic, catalogue index, reserved
+    vec4 Identity;     // school ordinal, presentation, catalogue index, world flag / reduced motion
 };
 uniform sampler2D SceneDepth;
 layout(location = 0) in vec2 screenUv;
@@ -484,7 +484,12 @@ vec2 magicField(vec3 p, vec3 q, float time, float life, int phase, int mechanic,
     // topology. Common beam/ball templates must not drown out that identity.
     body = body * 0.16 + signature.x;
     core = core * 0.10 + signature.y;
-    if (phase == 3) { body *= 1.0 - life; core *= 1.0 - life; }
+    if (phase == 3) {
+        float sustain = 1.0 - smoothstep(0.35, 1.0, life);
+        float trace = glyphField(p - vec3(0.0, life * 0.23, 0.0), shape, time, seed, tier);
+        body = body * sustain + trace * sustain * 0.42;
+        core *= sustain;
+    }
     float edge = elongated ? max(max(abs(q.x), abs(q.y)), abs(axial)) : max(max(abs(p.x), abs(p.y)), abs(p.z));
     float boundary = 1.0 - smoothstep(0.94, 1.06, edge);
     return max(vec2(body, core) * boundary, vec2(0.0));
@@ -779,6 +784,57 @@ vec3 worldEffect(vec3 ray, vec3 right, vec3 up, vec3 axis, float radius, float h
     return min(light*fade,vec3(10));
 }
 
+// Broad colored light for the native-resolution ritual, telegraph and contact edges.
+// Glyphs and gates stay thin in the detail pass, even when volumes downsample.
+vec3 combatReadability(vec3 ray, float radius, float start, float finish, int style, int phase, float age, float duration) {
+    vec3 ro=-CenterRadius.xyz/radius, rd=ray/radius;
+    float life=saturate(age/duration), motion=saturate(Identity.w+1.0);
+    vec3 tint=TintTier.rgb, pale=mix(tint,vec3(1.0,.89,.66),.50);
+    float fade=1.0-smoothstep(.65,1.0,life);
+    if(style==1||style==2){
+        float peak=mix(.40,1.0,motion)*exp(-age*10.0);
+        float front=mix(.53,.25+.65*sqrt(life),motion);
+        float ring=analyticRing(ro,rd,0,0,front,.043,start,finish);
+        float shell=analyticRing(ro,rd,1.57,age*motion,front,.028,start,finish);
+        vec2 hit=raySegment(ro,rd,vec3(0,-.16,0),vec3(0,.25,0));
+        float center=hit.y>=start&&hit.y<=finish?traceLine(hit.x,.095):0.0;
+        vec3 glow=style==2?vec3(1.0,.72,.27):pale;
+        return (glow*(ring*.30+shell*.55)+mix(glow,vec3(1),.58)*center*peak)*fade*.75;
+    }
+    if(style==3){
+        float edge=analyticRing(ro,rd,0,0,1.0,.025,start,finish);
+        float warning=analyticRing(ro,rd,0,0,mix(.58,mix(.18,.96,life),motion),.013,start,finish);
+        return (tint*edge*.55+pale*warning*(.25+.75*life))*.55;
+    }
+    if(style==9){
+        return pale * analyticRing(ro,rd,0,0,.86,.044,start,finish) * .53;
+    }
+    bool finishing=phase==3, casting=phase==0, release=casting&&duration<.65;
+    float rise=finishing?1.0-smoothstep(.05,.58,life):casting&&!release?smoothstep(.0,.88,life):smoothstep(.0,.24,age);
+    rise=mix(.63,rise,motion);
+    float swell=finishing?mix(.91,.45+.88*sqrt(life),motion):1.01;
+    float outer=analyticRing(ro,rd,0,0,swell,.026,start,finish);
+    float foundation=analyticRing(ro,rd,0,0,.72,.018,start,finish);
+    float canopy=analyticRing(ro-vec3(0,.86*rise,0),rd,.08,age*motion*.4,.49+.10*rise,.021,start,finish);
+    float lifted=analyticRing(ro-vec3(0,.36*rise,0),rd,.11+motion*.22,age*motion*.6,.69,.018,start,finish);
+    float onset=casting&&!release?mix(.40,1.0,life):mix(.65,1.0,rise);
+    float strength=finishing?1.0-smoothstep(.20,1.0,life):fade;
+    vec3 heart=vec3(0,.51+.27*rise+float(finishing)*sqrt(life)*.20*motion,0);
+    vec2 core=raySegment(ro,rd,heart-vec3(0,.14,0),heart+vec3(0,.19,0));
+    float jewel=core.y>=start&&core.y<=finish?traceLine(core.x,.066):0.0;
+    float releaseLight=0.0;
+    if(release){
+        float travel=mix(.54,.24+life*.88,motion);
+        releaseLight=analyticRing(ro-vec3(0,.55+travel*.44,0),rd,0,0,.36+travel*.39,.032,start,finish)
+            * (1.0-life)*1.55;
+    }
+    if(finishing){
+        vec2 beam=raySegment(ro,rd,vec3(0,0,0),heart+vec3(0,.31,0));
+        if(beam.y>=start&&beam.y<=finish)releaseLight=traceLine(beam.x,.045)*exp(-age*3.6)*mix(.40,1.0,motion);
+    }
+    return (tint*(outer*.55+foundation*.19+lifted*.35+jewel*.22)+pale*(canopy*.64+jewel*.23+releaseLight*.83))*onset*strength;
+}
+
 void main() {
     vec2 uv = gl_FragCoord.xy / max(ViewportTime.xy, vec2(1.0));
     bool zeroToOne = mod(ViewportTime.w, 2.0) > 0.5;
@@ -826,6 +882,14 @@ void main() {
     float tier = clamp(TintTier.w, 1.0, 8.0);
     float age = max(Animation.x, 0.0), duration = max(Animation.y, 0.05);
     float life = saturate(age / duration);
+    int presentation = int(Identity.y + 0.5);
+    bool ritualEdge = tier > 7.5 && (phase == 0 || phase == 3);
+    if (presentation >= 3) {
+        vec3 light = combatReadability(ray, radius, start, finish, presentation, phase, age, duration);
+        if (max(light.r, max(light.g, light.b)) < 0.0005) discard;
+        fragColor = vec4(light, 0.0);
+        return;
+    }
     float time = age + mod(seed * 1.618, 10.0);
     int steps = clamp(int(Dynamics.w + 0.5), 16, MAX_STEPS);
     float stepSize = (finish - start) / float(steps);
@@ -864,8 +928,8 @@ void main() {
     vec3 movedDirection = animatePoint((axisOrigin + axisDirection).xzy, time, motion).xzy - movedOrigin;
     bool rayBeam = mechanic == 0 || mechanic == 1 || mechanic == 5 || mechanic == 10 || mechanic == 16 || mechanic == 17;
     float halfSpan = lengthHalf / radius;
-    if (rayBeam && phase != 0) {
-        float deliveryAccent = 0.08;
+    if (rayBeam && phase == 1) {
+        float deliveryAccent = 0.18;
         vec2 closest = raySegment(movedOrigin, movedDirection, vec3(0, 0, -halfSpan * 0.96), vec3(0, 0, halfSpan * 0.96));
         if (closest.y >= start && closest.y <= finish) {
             float narrow = traceLine(closest.x, 0.024);
@@ -962,12 +1026,30 @@ void main() {
             if (mechanic == 14 || mechanic == 17 || mechanic == 18) weight += 0.45;
             if (mechanic == 19) weight += 0.8;
             if (tier > 7.5) weight += 0.35;
-            if (phase == 2) weight += 0.35;
-            if (phase == 3) weight = (weight + 0.35) * (1.0 - life);
+            if (phase == 2) {
+                weight += 0.62;
+                float wave = traceLine(abs(length(sealPoint.xz) - (0.18 + sqrt(life) * 0.77)), 0.032);
+                emission += (tint + hot * 0.38) * wave * (1.0 - life) * exposure * 0.68;
+            }
+            if (phase == 3) weight = (weight + 0.60) * (1.0 - smoothstep(0.30, 1.0, life));
             emission += (tint + hot * 0.18) * seal * weight * exposure * 0.55;
         }
     }
-    float envelope = smoothstep(0.0, min(0.12, duration * 0.18), age) * (1.0 - smoothstep(0.80, 1.0, life));
+    float onset = smoothstep(0.0, min(0.12, duration * 0.18), age);
+    if (phase != 0) onset = mix(0.48, 1.0, onset);
+    float envelope = onset * (1.0 - smoothstep(0.76, 1.0, life));
+    // Brief contact light signals the actual hit; the school material fades behind it.
+    if (ritualEdge) {
+        emission *= envelope * 0.32;
+        emission += combatReadability(ray, radius, start, finish, presentation, phase, age, duration);
+        envelope = 1.0;
+    } else if (presentation > 0) {
+        emission *= envelope * (0.35 + 0.40 * exp(-age * 7.5));
+        emission += combatReadability(ray, radius, start, finish, presentation, phase, age, duration);
+        envelope = 1.0;
+    } else if (phase == 1 && (mechanic == 1 || mechanic == 2 || mechanic == 5 || mechanic == 10 || mechanic == 16)) {
+        envelope *= mix(0.46, 1.0, exp(-age * 4.1));
+    }
     // The volume pass targets RGBA16F; retain highlights for the one shared
     // bloom/composite pass instead of clipping every event to display white.
     emission = min(emission * envelope, vec3(12.0));

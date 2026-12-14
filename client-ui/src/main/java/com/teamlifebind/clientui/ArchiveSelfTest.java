@@ -1,5 +1,6 @@
 package com.teamlifebind.clientui;
 
+import com.teamlifebind.clientui.mixin.ArchiveCycleAccess;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.teamlifebind.aui.init.Document;
 import com.teamlifebind.aui.screen.AuiLinkedScreen;
@@ -29,7 +30,8 @@ import java.util.concurrent.atomic.AtomicReference;
 /** Explicitly enabled, isolated full-client coverage. Does not create/open a world or connect. */
 final class ArchiveSelfTest {
     private static final boolean TITLE_ONLY=Boolean.getBoolean("teamlifebind.archive.titleOnly");
-    private static final String[] KINDS=TITLE_ONLY?new String[]{"title"}:java.util.stream.Stream.concat(Boolean.getBoolean("teamlifebind.render.compat.optionsOnly")?java.util.stream.Stream.of("title","options","video"):java.util.stream.Stream.of("title","pause","options","video","online","sound","mouse","controls","keybinds","accessibility","chat-options","skin","language","worlds","servers","create-game","create-world","create-more","confirm","book","widgets","widgets-reload","chest27","chest54","hopper","dispenser","magic","loading"),System.getProperty("teamlifebind.render.compat.test","").equals("iris")?java.util.stream.Stream.of("iris-options"):java.util.stream.Stream.empty()).toArray(String[]::new);
+    private static final boolean WIZARD_ONLY=Boolean.getBoolean("teamlifebind.archive.wizardOnly");
+    private static final String[] KINDS=TITLE_ONLY?new String[]{"title"}:WIZARD_ONLY?new String[]{"title","create-game","create-world","create-more"}:java.util.stream.Stream.concat(Boolean.getBoolean("teamlifebind.render.compat.optionsOnly")?java.util.stream.Stream.of("title","options","video"):java.util.stream.Stream.of("title","pause","options","video","online","sound","mouse","controls","keybinds","accessibility","chat-options","skin","language","worlds","servers","create-game","create-world","create-more","confirm","book","widgets","widgets-reload","chest27","chest54","hopper","dispenser","magic","loading"),System.getProperty("teamlifebind.render.compat.test","").equals("iris")?java.util.stream.Stream.of("iris-options"):java.util.stream.Stream.empty()).toArray(String[]::new);
     private static final int[][] SIZES={{1920,1080,2},{1440,900,2},{900,600,3}};
     private static final boolean MOTION_ONLY=Boolean.getBoolean("teamlifebind.archive.motionOnly");
     private static final Path OUTPUT=Path.of(System.getProperty(MOTION_ONLY?"teamlifebind.archive.motionOutput":"teamlifebind.archive.output","tlb-archive-selftest"));
@@ -37,7 +39,7 @@ final class ArchiveSelfTest {
     private static int ticks,ready,stage,opened;
     private static Screen first,current;
     private static net.minecraft.client.gui.screens.worldselection.CreateWorldScreen wizard;
-    private static int wizardStep;
+    private static int wizardStep, wizardToggleStep;
     private static EditBox wizardName,wizardSeed;
     private static boolean started,done,capturing;
     private static volatile boolean captured;
@@ -128,7 +130,7 @@ final class ArchiveSelfTest {
             case "magic"->new MagicFixture();default->new LoadingFixture();
         };
         if(current!=null)mc.gui.setScreen(current);
-        opened=ticks;pageReloaded=false;wizardStep=0;
+        opened=ticks;pageReloaded=false;wizardStep=0;wizardToggleStep=0;
     }
     /** Use the same window mouse callbacks as a player; directly selecting a native tab hid this regression. */
     private static boolean clickWizardTabs(){
@@ -152,17 +154,63 @@ final class ArchiveSelfTest {
                 }
             }else if(kind().equals("create-world")&&wizardStep==route.length){
                 require(doc.querySelector(".native-input").getValue().equals("31415926"),"Returning to World lost the edited seed");
+                if (!checkWorldToggles(doc)) return false;
             }
             if(wizardStep==route.length){results.add("PASS WIZARD_MOUSE "+kind()+" real window mouse events, native selection, HTML state and preserved name/seed");return true;}
-            var box=tabs.get(route[wizardStep]).getBoundingClientRect();
-            var point=doc.documentToScreenPosition(new com.teamlifebind.aui.layout.Position((box.left+box.right)/2,(box.top+box.bottom)/2));
-            var mc=Minecraft.getInstance();var window=mc.getWindow();
-            mc.mouseHandler.onMove(window.handle(),point.x*window.getScreenWidth()/window.getGuiScaledWidth(),point.y*window.getScreenHeight()/window.getGuiScaledHeight(),0,0);
-            mc.mouseHandler.onButton(window.handle(),new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT,0),InputConstants.PRESS);
-            mc.mouseHandler.onButton(window.handle(),new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT,0),InputConstants.RELEASE);
+            clickWizardControl(doc, tabs.get(route[wizardStep]));
             wizardStep++;opened=ticks;return false;
         }
     }
+
+    private static boolean checkWorldToggles(Document doc) {
+        var labels = java.util.List.of("selectWorld.mapFeatures", "selectWorld.bonusItems");
+        var descriptions = java.util.List.of("world.structures.detail", "world.bonus_chest.detail");
+        var controls = ArchiveModel.read(current).controls;
+        for (int i = 0; i < labels.size(); i++) {
+            String key = labels.get(i);
+            var toggle = controls.stream().map(ArchiveModel.Control::source)
+                .filter(widget -> widget instanceof CycleButton<?> cycle
+                    && ArchiveNavigation.keys(((ArchiveCycleAccess) cycle).tlb$narrationMessage()).contains(key))
+                .map(widget -> (CycleButton<?>) widget).findFirst().orElseThrow();
+            boolean expected = i == 0;
+            if (wizardToggleStep == 2 * i + 1) expected = !expected;
+            require(Boolean.valueOf(expected).equals(toggle.getValue()), "World toggle did not update native state: " + key);
+            String label = net.minecraft.network.chat.CommonComponents.optionStatus(Component.translatable(key), expected).getString();
+            var row = doc.querySelectorAll("#controls .control").stream()
+                .filter(element -> element.querySelector(".control-label").getTextContent().equals(label))
+                .findFirst().orElseThrow(() -> new IllegalStateException("Missing full world toggle label: " + label));
+            var detail = row.querySelector(".control-detail");
+            String explanation = ArchiveTheme.tr(descriptions.get(i));
+            require(detail != null && detail.getTextContent().equals(explanation) && !explanation.startsWith("ui.teamlifebind."),
+                "World toggle lacks a translated explanation: " + key);
+            if (wizardToggleStep / 2 == i) {
+                var scroll = doc.getElementById("control-scroll");
+                var viewport = scroll.getBoundingClientRect();
+                var card = row.getBoundingClientRect();
+                double center = (card.top + card.bottom) / 2;
+                if (center < viewport.top || center >= viewport.bottom) {
+                    scroll.scrollBy(0, center - (viewport.top + viewport.bottom) / 2);
+                    return false;
+                }
+                clickWizardControl(doc, row);
+                wizardToggleStep++;
+                opened=ticks;
+                return false;
+            }
+        }
+        results.add("PASS WORLD_TOGGLES native names, inline explanations and both live states");
+        return true;
+    }
+
+    private static void clickWizardControl(Document doc, com.teamlifebind.aui.init.Element element) {
+        var box=element.getBoundingClientRect();
+        var point=doc.documentToScreenPosition(new com.teamlifebind.aui.layout.Position((box.left+box.right)/2,(box.top+box.bottom)/2));
+        var mc=Minecraft.getInstance();var window=mc.getWindow();
+        mc.mouseHandler.onMove(window.handle(),point.x*window.getScreenWidth()/window.getGuiScaledWidth(),point.y*window.getScreenHeight()/window.getGuiScaledHeight(),0,0);
+        mc.mouseHandler.onButton(window.handle(),new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT,0),InputConstants.PRESS);
+        mc.mouseHandler.onButton(window.handle(),new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT,0),InputConstants.RELEASE);
+    }
+
     private static EditBox writeWizardInput(Document doc,String value){
         var edit=ArchiveModel.read(current).controls.stream().map(ArchiveModel.Control::source).filter(EditBox.class::isInstance).map(EditBox.class::cast).findFirst().orElseThrow();
         var input=doc.querySelector(".native-input");require(input!=null,"Wizard field missing");
@@ -238,11 +286,11 @@ final class ArchiveSelfTest {
                 var rail = doc.querySelector(".rail").getBoundingClientRect();
                 require(rail.top >= pane.bottom - 1, "Title utilities overlap the journey pane");
             }
-            var before=mcScreen();Minecraft.getInstance().gui.setScreen(new net.minecraft.client.gui.screens.friends.FriendsOverlayScreen(current));
+            var before=mcScreen();Minecraft.getInstance().gui.setScreen(new net.minecraft.client.gui.screens.friends.FriendsOverlayScreen(Minecraft.getInstance(),current));
             require(mcScreen()==before,"Friends screen remains reachable through navigation");
         }
         if(kind().equals("title")||kind().equals("pause")) {
-            var buttons=current.children().stream().filter(AbstractWidget.class::isInstance).map(AbstractWidget.class::cast).filter(b->b.visible).toList();
+            var buttons=current.children().stream().filter(AbstractWidget.class::isInstance).map(AbstractWidget.class::cast).filter(b->b.isVisible()).toList();
             require(!buttons.isEmpty(),"Main actions missing");int last=-1;
             for(var b:buttons)require(b.getX()>=0&&b.getRight()<=current.width&&b.getY()>=0&&b.getBottom()<=current.height,"Action exceeds viewport");
             for(int i=0;i<buttons.size();i++)for(int j=i+1;j<buttons.size();j++){
@@ -257,6 +305,12 @@ final class ArchiveSelfTest {
                 for(int i=1;i<3;i++){var next=doc.getElementById("magic-slot-"+i).getBoundingClientRect();require(next.left>=previous.right-1&&next.width>80,"Spell memories overlap");previous=next;}
                 require(previous.right<=doc.getViewportSize().width(),"Spell cards exceed viewport");
                 require(doc.getElementById("magic-value").getTextContent().equals("73 / 100"),"Live mana text incorrect");
+                var panel=doc.querySelector(".magic-panel").getBoundingClientRect();
+                var hint=doc.getElementById("magic-controls").getBoundingClientRect();
+                require(panel.top>=0&&panel.bottom<=doc.getViewportSize().height(),"Spell picker exceeds viewport height");
+                require(hint.height>0&&hint.top>=previous.bottom-1&&hint.bottom<=panel.bottom,"Spell selection controls are clipped");
+                if(doc.getViewportSize().height()<=540)
+                    require(doc.querySelector(".magic-sigil").getBoundingClientRect().width<=80,"Compact spell preview was not resized");
             }
         }
     }
@@ -302,8 +356,8 @@ final class ArchiveSelfTest {
             }
             before=new int[menu.slots.size()][2];for(int i=0;i<before.length;i++){before[i][0]=menu.getSlot(i).x;before[i][1]=menu.getSlot(i).y;}
         }
-        @Override public void extractBackground(GuiGraphicsExtractor g,int x,int y,float dt){}
-        @Override public void extractRenderState(GuiGraphicsExtractor g,int x,int y,float dt){}
+        @Override public void extractBackground(GuiGraphicsExtractor g){}
+        @Override public void extractRenderState(GuiGraphicsExtractor g){}
         @Override public AbstractContainerMenu getMenu(){return menu;}
         void check(){
             require(menu.slots.size()==size+36,"Storage slot mapping changed");
@@ -337,13 +391,13 @@ final class ArchiveSelfTest {
         private AuiMagicPage page;private int selected;
         MagicFixture(){super(Component.literal("奥术编织"));}
         @Override protected void init(){page=new AuiMagicPage();}
-        @Override public void extractBackground(GuiGraphicsExtractor g,int x,int y,float dt){}
-        @Override public void extractRenderState(GuiGraphicsExtractor g,int x,int y,float dt){
+        @Override public void extractBackground(GuiGraphicsExtractor g){}
+        @Override public void extractRenderState(GuiGraphicsExtractor g){
             var model=new NativeHud.Magic("", "", "", "",73,100,0,List.of(
                 new NativeHud.Slot("火焰风暴","准备就绪",ArchiveTheme.GOLD,4,45,0,100,true,true),
                 new NativeHud.Slot("星辉裁决","冷却 3.2s",ArchiveTheme.VIOLET,7,80,64,160,true,false),
                 new NativeHud.Slot("空白记忆","等待学习",ArchiveTheme.MUTED,0,0,0,0,false,false)),0,0);
-            selected=page.render(g,x,y,model,selected,"G 松开确认 · 1 / 2 / 3 选择 · V 施法");
+            selected=page.render(g,g.mouseX(),g.mouseY(),model,selected,"G 松开确认 · 1 / 2 / 3 选择 · V 施法");
         }
         @Override public Document getLinkedDocument(){return page==null?null:page.document();}
         @Override public void removed(){if(page!=null){page.close();page=null;}}
@@ -352,8 +406,8 @@ final class ArchiveSelfTest {
         float reveal;
         LoadingFixture(){super(Component.literal("世界加载"));}
         @Override public Document getLinkedDocument(){return null;}
-        @Override public void extractBackground(GuiGraphicsExtractor g,int x,int y,float dt){}
-        @Override public void extractRenderState(GuiGraphicsExtractor g,int x,int y,float dt){ArchiveLoading.draw(g,.63F,reveal,"正在编织世界","同步地形与世界数据",true);}
+        @Override public void extractBackground(GuiGraphicsExtractor g){}
+        @Override public void extractRenderState(GuiGraphicsExtractor g){ArchiveLoading.draw(g,.63F,reveal,"正在编织世界","同步地形与世界数据",true);}
     }
     private static final class WidgetFixture extends Screen {
         Button button;EditBox edit;CycleButton<Boolean> cycle;AbstractSliderButton slider;Checkbox checkbox;int clicks;
@@ -367,11 +421,12 @@ final class ArchiveSelfTest {
             checkbox=addRenderableWidget(Checkbox.builder(Component.literal("显示操作提示"),font).pos(x,y+110).selected(true).build());
         }
         void check(){
+            Minecraft.getInstance().setLastInputType(net.minecraft.client.InputType.MOUSE);
             var down=new MouseButtonEvent(button.getX()+5,button.getY()+5,new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT,0));button.mouseClicked(down,false);button.mouseReleased(down);require(clicks==1,"Themed button did not preserve click");
-            cycle.onPress(new KeyEvent(InputConstants.KEY_RETURN,0,0));require(cycle.getValue(),"Cycle setting did not change");
-            checkbox.onPress(new KeyEvent(InputConstants.KEY_RETURN,0,0));require(!checkbox.selected(),"Checkbox did not change");
+            cycle.onPress(new KeyEvent(InputConstants.KEY_RETURN,0,0, false));require(cycle.getValue(),"Cycle setting did not change");
+            checkbox.onPress(new KeyEvent(InputConstants.KEY_RETURN,0,0, false));require(!checkbox.selected(),"Checkbox did not change");
             edit.setFocused(true);edit.setCursorPosition(edit.getValue().length());edit.charTyped(new CharacterEvent('X'));require(edit.getValue().endsWith("X"),"Text input was lost");
-            slider.keyPressed(new KeyEvent(InputConstants.KEY_RIGHT,0,0));
+            slider.keyPressed(new KeyEvent(InputConstants.KEY_RIGHT,0,0, false));
             try(var ignored=Document.withContext(ArchivePresenter.document())){
                 var doc=ArchivePresenter.document();int oldClicks=clicks;var action=doc.getElementById("native-control-1");action.dispatchEvent(new com.teamlifebind.aui.event.Event(action,"click",true));
                 require(clicks==oldClicks+1,"HTML button did not reach native callback");
@@ -382,7 +437,7 @@ final class ArchiveSelfTest {
                 mc.mouseHandler.onButton(window.handle(),new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT,0),InputConstants.PRESS);
                 mc.mouseHandler.onButton(window.handle(),new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT,0),InputConstants.RELEASE);
                 require(clicks==before+1,"Native MouseHandler did not reach the HTML action exactly once");
-                doc.clearFocus();mc.keyboardHandler.keyPress(window.handle(),InputConstants.PRESS,new KeyEvent(InputConstants.KEY_RETURN,0,0));mc.keyboardHandler.keyPress(window.handle(),InputConstants.RELEASE,new KeyEvent(InputConstants.KEY_RETURN,0,0));
+                doc.clearFocus();mc.keyboardHandler.keyPress(window.handle(),InputConstants.PRESS,new KeyEvent(InputConstants.KEY_RETURN,0,0, false));mc.keyboardHandler.keyPress(window.handle(),InputConstants.RELEASE,new KeyEvent(InputConstants.KEY_RETURN,0,0, false));
                 require(clicks==before+2,"Native KeyboardHandler did not reach the HTML action exactly once");
                 input=doc.querySelector(".native-input");input.focus();String beforeInput=edit.getValue();mc.keyboardHandler.charTyped(window.handle(),new CharacterEvent('Z'));
                 require(edit.getValue().length()==beforeInput.length()+1&&edit.getValue().replace("Z","").equals(beforeInput),"Native character dispatch did not reach the HTML/native input bridge: "+edit.getValue());
@@ -394,7 +449,7 @@ final class ArchiveSelfTest {
                 var access=(com.teamlifebind.clientui.mixin.ArchiveSliderAccess)slider;
                 require(Math.abs(access.tlb$value()-.25)<.035,"HTML slider uses the row width instead of its visible track: "+access.tlb$value());
                 double sliderBefore=access.tlb$value();
-                mc.keyboardHandler.keyPress(window.handle(),InputConstants.PRESS,new KeyEvent(InputConstants.KEY_RIGHT,0,0));mc.keyboardHandler.keyPress(window.handle(),InputConstants.RELEASE,new KeyEvent(InputConstants.KEY_RIGHT,0,0));
+                mc.keyboardHandler.keyPress(window.handle(),InputConstants.PRESS,new KeyEvent(InputConstants.KEY_RIGHT,0,0, false));mc.keyboardHandler.keyPress(window.handle(),InputConstants.RELEASE,new KeyEvent(InputConstants.KEY_RIGHT,0,0, false));
                 require(access.tlb$value()>sliderBefore,"Focused HTML slider ignored the native right-arrow action");
                 results.add("PASS native slider pointer at 25 percent and right-arrow adjustment through HTML/native bridge");
                 results.add("PASS native mouse, key and character dispatch to HTML; exactly-once callbacks");
@@ -403,9 +458,9 @@ final class ArchiveSelfTest {
     }
     /** The native PauseScreen requires a connected player even during init. No world is opened for this fixture. */
     private static final class PauseFixture extends Screen {
-        PauseFixture(){super(Component.literal("旅途休憩"));}
+        PauseFixture(){super(Component.translatable("menu.game"));}
         @Override protected void init(){
-            for(String key:List.of("menu.returnToGame","gui.advancements","gui.stats","menu.sendFeedback","menu.reportBugs","menu.playerReporting","menu.options","menu.worldOptions","menu.returnToMenu"))addRenderableWidget(Button.builder(Component.translatable(key),b->{}).bounds(0,0,160,20).build());
+            for(String key:List.of("menu.returnToGame","gui.advancements","gui.stats","menu.sendFeedback","menu.reportBugs","menu.other_players","menu.options","options.worldOptions.button","menu.returnToMenu"))addRenderableWidget(Button.builder(Component.translatable(key),b->{}).bounds(0,0,160,20).build());
             ArchiveTheme.layoutActions(this);
         }
     }

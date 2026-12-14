@@ -1,0 +1,45 @@
+{
+  "description": {
+    "translate": "enchantment.teamlifebind.long_guard",
+    "fallback": "长锋"
+  },
+  "supported_items": "#minecraft:swords",
+  "weight": 1,
+  "max_level": 2,
+  "min_cost": {
+    "base": 9,
+    "per_level_above_first": 10
+  },
+  "max_cost": {
+    "base": 35,
+    "per_level_above_first": 10
+  },
+  "anvil_cost": 2,
+  "slots": [
+    "mainhand"
+  ],
+  "effects": {
+    "minecraft:attributes": [
+      {
+        "attribute": "minecraft:entity_interaction_range",
+        "amount": {
+          "type": "minecraft:linear",
+          "base": 0.25,
+          "per_level_above_first": 0.25
+        },
+        "operation": "add_value",
+        "id": "teamlifebind:enchantment.long_guard.entity_interaction_range"
+      },
+      {
+        "attribute": "minecraft:attack_speed",
+        "amount": -0.1,
+        "operation": "add_multiplied_total",
+        "id": "teamlifebind:enchantment.long_guard.attack_speed"
+      }
+    ]
+  },
+  "exclusive_set": [
+    "teamlifebind:duelist",
+    "teamlifebind:paired_guard"
+  ]
+}

@@ -1,0 +1,105 @@
+{
+  "description": {
+    "translate": "enchantment.teamlifebind.trailblazer",
+    "fallback": "拓径"
+  },
+  "supported_items": "#minecraft:shovels",
+  "weight": 4,
+  "max_level": 1,
+  "min_cost": {
+    "base": 11,
+    "per_level_above_first": 0
+  },
+  "max_cost": {
+    "base": 31,
+    "per_level_above_first": 0
+  },
+  "anvil_cost": 2,
+  "slots": [
+    "mainhand"
+  ],
+  "effects": {
+    "minecraft:tick": [
+      {
+        "requirements": {
+          "type": "minecraft:all_of",
+          "terms": [
+            {
+              "type": "minecraft:entity_properties",
+              "entity": "this",
+              "predicate": {
+                "minecraft:periodic_tick": 10,
+                "minecraft:flags": {
+                  "is_sneaking": true,
+                  "is_on_ground": true
+                },
+                "minecraft:type_specific/player": {
+                  "gamemode": [
+                    "survival",
+                    "creative"
+                  ]
+                }
+              }
+            },
+            {
+              "type": "minecraft:location_check",
+              "offsetY": -1,
+              "predicate": {
+                "block": {
+                  "blocks": "#teamlifebind:path_soils"
+                }
+              }
+            },
+            {
+              "type": "minecraft:location_check",
+              "predicate": {
+                "block": {
+                  "blocks": "#minecraft:air"
+                }
+              }
+            }
+          ]
+        },
+        "effect": {
+          "type": "minecraft:all_of",
+          "effects": [
+            {
+              "type": "minecraft:replace_disk",
+              "offset": [0, -1, 0],
+              "radius": 2,
+              "height": 1,
+              "predicate": {
+                "type": "minecraft:all_of",
+                "predicates": [
+                  {
+                    "type": "minecraft:matching_block_tag",
+                    "tag": "teamlifebind:path_soils"
+                  },
+                  {
+                    "type": "minecraft:matching_block_tag",
+                    "offset": [0, 1, 0],
+                    "tag": "minecraft:air"
+                  }
+                ]
+              },
+              "block_state": {
+                "id": "minecraft:dirt_path"
+              },
+              "trigger_game_event": "minecraft:block_change"
+            },
+            {
+              "type": "minecraft:change_item_damage",
+              "amount": 1
+            },
+            {
+              "type": "minecraft:play_sound",
+              "sound": "minecraft:item.shovel.flatten",
+              "volume": 0.6,
+              "pitch": 1
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

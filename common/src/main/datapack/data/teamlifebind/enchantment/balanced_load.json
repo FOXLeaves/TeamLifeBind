@@ -1,0 +1,46 @@
+{
+  "description": {
+    "translate": "enchantment.teamlifebind.balanced_load",
+    "fallback": "稳骑"
+  },
+  "supported_items": "#minecraft:enchantable/leg_armor",
+  "weight": 1,
+  "max_level": 2,
+  "min_cost": {
+    "base": 9,
+    "per_level_above_first": 10
+  },
+  "max_cost": {
+    "base": 35,
+    "per_level_above_first": 10
+  },
+  "anvil_cost": 2,
+  "slots": [
+    "legs"
+  ],
+  "effects": {
+    "minecraft:damage_protection": [
+      {
+        "effect": {
+          "type": "minecraft:add",
+          "value": {
+            "type": "minecraft:linear",
+            "base": 2,
+            "per_level_above_first": 2
+          }
+        },
+        "requirements": {
+          "type": "minecraft:entity_properties",
+          "entity": "this",
+          "predicate": {
+            "minecraft:vehicle": {}
+          }
+        }
+      }
+    ]
+  },
+  "exclusive_set": [
+    "teamlifebind:flank_guard",
+    "teamlifebind:briar_patch"
+  ]
+}

@@ -1,5 +1,36 @@
 # 安装 0.1.2（构建 0.7.0）
 
+## Minecraft 26.4 升级
+
+游戏、加载器和客户端／服务端模组需一起升级。先备份原存档和配置，再在 26.4 实例中替换对应 JAR。显示版本仍为 0.1.2，请按压缩包名中的 `mc26.4` 区分新旧构建。启动器和服务端均使用 **Java 26**。
+
+- **Fabric** 使用 Loader 0.20.1 和 Fabric API 0.169.3+26.4。
+- **Forge** 使用 26.4-67.0.4。Java 启动参数见下方的加载器安装说明。
+- **NeoForge** 使用 26.4.0.21-beta。
+- **Bukkit、Spigot、Paper** 插件使用 26.4 API 编译。独立资源包采用 104.0 格式，附魔数据包采用 129.0 格式。请移走旧版附魔 ZIP，避免新旧两份同时启用。
+
+主菜单加入像素营地和双心图标。界面资源已内置，玩模组版无需单独下载。旧版自定义界面包需要同步更新页面、样式和 `art/` 目录。见[界面预览与操作](archive-ui.md)。
+
+## 魔法操作更新
+
+模组客户端和服务端请同时更新。按住 **G** 查看轮盘，按 **Esc** 退出时保留原法术。轮盘单独列出引导法术每半秒消耗的魔力。吟唱或引导中改选其他法术会中断施法。按住 **左 Alt** 滚动切槽后可立即按 **V** 施放。Paper 使用 **F** 选槽，**潜行＋F** 施放。详见[魔法操作](magic-system.md#平台操作)。
+
+## 升级时保留探索魔法
+
+**想继承旧进度，请在新版本首次学习魔法前完成导入。** 先退出世界或停服，备份存档和旧文件，再把旧版模组的 `config/teamlifebind-magic.properties` 或 Paper 的 `plugins/TeamLifeBind/magic-players.properties` **复制**到目标世界的 `data/teamlifebind-magic.properties`。Paper 的目标世界为 `tlb_survival`。旧文件没有世界标记，请只选需要继承进度的世界。
+
+已有新版个人记录的玩家无需导入。首次游玩也无需创建文件。完整示例和恢复步骤见[魔法存档与恢复](magic-profiles.md)。
+
+## 历史更新
+
+以下批次中的版本号和测试结果仅适用于当时的构建，当前依赖以上方的 26.4 清单为准。
+
+**2026-12-05 生存附魔更新**。三模组更新客户端和服务器 JAR 即可使用全部 200 种生存附魔。纯原版和 Paper 将发布包内 `datapacks/TeamLifeBind-enchantments-0.7.0-mc26.3.zip` 放入主世界的 `datapacks/` 目录并重启。旧世界可直接替换同名 ZIP。通过「快捷操作 → 附魔图鉴」查阅配方。拿起一个青金石块即可解锁 200 本 I 级书的工作台配方。Paper 的魔法功能由插件 JAR 提供。[附魔、配方与组合](survival-enchantments.md)
+
+**2026-11-21 模组界面语言**。在 Minecraft 的「选项 → 语言」切换即可。模组界面会跟随设置，缺少对应翻译时显示英文。
+
+**2026-11-21 比赛场地重置**。单人和本地开房替换所用加载器的模组并重启。连接独立模组服务器时需更新服务器上的模组。每次开局时，PVE、RG、PVP 使用新的比赛主世界、下界和末地。SUR 延续存档原有的三个维度及其世界规则。
+
 **2026-11-20 直接进入合作生存**。单人替换对应模组，联机更新模组服务器和客户端。Paper 服更新插件。缺少游玩模式配置时，登录后直接进入 SUR。需要切换玩法时，管理员先执行 `/tlb stop`，选择模式后再用 `/tlb start` 开始。
 
 **2026-11-20 主菜单视觉更新**。替换对应加载器的客户端模组并重启，即可使用新版首页。若从枪械改装之前的版本升级，请同时参照下方的联机更新说明。
@@ -62,7 +93,7 @@
 
 **2026-10-18 修复批次**包含三模组着色器不可见修复、14 学派几何和领域脉冲。显示版本与文件名沿用原编号，更新时请替换本批 JAR；客户端与模组服务端同时更新。管理员可用 `/tlb dev magic` 选择法术测试，见[修复记录](magic-fixes-2026-10-18.md)。
 
-游戏内与四端元数据的显示版本均为 **0.1.2**，发行文件保留内部构建编号 **0.7.0**。当前面向 Minecraft **26.3**、**Java 26**，平台 JAR 使用 Java 26 字节码。Fabric Loader 0.19.5 / API 0.162.0+26.3、Forge 26.3-66.0.10、NeoForge 26.3.0.71-beta 保持已有固定版本；Paper 运行目标为 26.3 stable build 175。游戏与加载器依赖沿用原组合，来源见[升级研究](upgrade-research.md)。本轮 JDK 与重跑结果见 [Java 26 验证](java26-validation.md)，迁移前的玩法检查见 [原验证记录](gameplay-validation-0.7.0.md)。
+当前发行包为 `TeamLifeBind-0.7.0-mc26.4.zip`。平台版本由项目根目录 `gradle.properties` 固定。
 
 构建时将 `JAVA_HOME` 与 IDE 的 Gradle JVM 设为 JDK 26；运行服务端和所有模组客户端时也选择 Java 26。启动器自带的 Java 25 不满足当前平台 JAR 的字节码要求。`common` 不需要单独安装；其 Java 21 字节码只是共享模块的编译目标，不代表平台可用 Java 21 启动。
 
@@ -73,7 +104,7 @@
 3. 替换资源包为 `resourcepack/TeamLifeBind-resourcepack-0.7.0.zip`，托管新 ZIP，更新 `resource-pack.url`、ZIP 的 SHA-1 与 `resource-pack.enabled`。本批资源包保留八阶魔法书、五件魔法伴生物品与协作道具，移除枪械模型、材质及音效。文件名相同也需替换。
 4. 管理员用 `/tlb dev` 查看 **12 类**基础测试物品，通过魔法入口或 `/tlb dev magic` 选择分类、具体物品及详情。“领取一件”只发选中的魔法物品，背包满则拒绝；法术可直接装入临时测试槽。Paper 不再提供枪械，旧枪在玩家背包、末影箱、光标或打开的容器中转换为普通铁马铠。学会魔法后无需持魔典，F 切槽、潜行＋F 施放；没有已学魔法时保留副手交换，改键跟随原版设置。见[开发者目录](dev-item-menu.md)、[魔法玩法](magic-system.md)与[玩法说明](gameplay-update-0.7.0.md)。
 
-本次资源包 `TeamLifeBind-resourcepack-0.7.0.zip` 的 SHA-1 为 `8938bdf37765a360da65ccfa8e645b610fbfcf28`，填写到 `resource-pack.sha1`。若自行修改或重新打包资源，使用修改后 ZIP 的 SHA-1。
+本次资源包 `TeamLifeBind-resourcepack-0.7.0.zip` 的 SHA-1 为 `6b6745221b98838a008d3df135cf3edd9d4f8237`，填写到 `resource-pack.sha1`。若自行修改或重新打包资源，使用修改后 ZIP 的 SHA-1。
 
 新赛制设置在开局保存快照；在大厅调整后再开下一局。配置示例（把新键并入已有 `gameplay`，不要重复创建同名段）：
 
@@ -92,7 +123,7 @@ gameplay:
 
 `play-mode: SUR|PVE|RG|PVP` 控制游玩模式；`pve-difficulty: EASY|NORMAL|HARD` 控制闯关怪物强度，不修改原版世界难度和奖励概率。启用限命设 `match-mode: LIMITED_LIVES`；PVP 贡献屠龙设 `dragon-victory: CONTRIBUTION`；据点与收圈设相应布尔值为 `true`。`team-lives: 3` 表示三次重生额度，第三次普通团灭仍可复活，第四次才淘汰。默认据点和收圈关闭。文件修改应在大厅完成，再使用 `/tlb reload`。
 
-随机魔典开局设 `match-mode: RANDOM_GRIMOIRE`，或在大厅执行 `/tlb mode RANDOM_GRIMOIRE`；下一局每人获得一本一阶书，仍需潜行右键学习。新老世界只有尚未生成战利品的自然箱会抽取魔法物资，已经开过的箱子不会重新填充。探索魔法记录保存在 `plugins/TeamLifeBind/magic-players.properties`，比赛学习与其分离。
+随机魔典开局设 `match-mode: RANDOM_GRIMOIRE`，或在大厅执行 `/tlb mode RANDOM_GRIMOIRE`；下一局每人获得一本一阶书，仍需潜行右键学习。新老世界只有尚未生成战利品的自然箱会抽取魔法物资，已经开过的箱子不会重新填充。探索魔法记录保存在世界目录下的 `tlb_survival/data/teamlifebind-magic/`，比赛学习与其分离。
 
 大型建筑默认启用，仅在插件启动后生成的主世界类新区块中出现，配置的大厅世界除外；已生成区块不补建，物资取走后不补货。每个 512×512 区域有一个候选位置，不合适的水域、陡坡或已有建筑会跳过；并非每个区域都能生成。可在配置中设 `world-landmarks.enabled: false` 关闭后续生成，重启生效，已有建筑保留。新版本每局创建的比赛世界会自动采用该生成器。
 
@@ -104,21 +135,21 @@ gameplay:
 
 | 平台 | 依赖 | 发行包内文件 |
 | --- | --- | --- |
-| Fabric | Loader 0.19.5；Fabric API 0.162.0+26.3 | `mods/fabric/TeamLifeBind-0.7.0-fabric.jar` |
-| Forge | Forge 26.3-66.0.10 | `mods/forge/TeamLifeBind-0.7.0-forge.jar` |
-| NeoForge | NeoForge 26.3.0.71-beta | `mods/neoforge/TeamLifeBind-0.7.0-neoforge.jar` |
+| Fabric | Loader 0.20.1；Fabric API 0.169.3+26.4 | `mods/fabric/TeamLifeBind-0.7.0-fabric.jar` |
+| Forge | Forge 26.4-67.0.4 | `mods/forge/TeamLifeBind-0.7.0-forge.jar` |
+| NeoForge | NeoForge 26.4.0.21-beta | `mods/neoforge/TeamLifeBind-0.7.0-neoforge.jar` |
 
 停止实例后替换旧 TeamLifeBind JAR，保留 `config/teamlifebind/settings.properties`；不用另装 common JAR 或插件资源包，模组已经内置生产材质与模型。NeoForge 当前固定发行仍为 beta。Fabric、Forge、NeoForge 的模组元数据均声明最低 Java 26，服务端 JVM 与所有玩家启动器都应选择 Java 26。
 
-大型建筑同时接入普通主世界与每局种子主世界生成流程，专用大厅维度排除。请探索新区块；旧区块不追补建筑。每座建筑六个物资点，使用自然箱的魔法书稀有度，建筑物资不含枪械。
+模组的大型建筑在每局比赛主世界生成。SUR 的原版主世界使用原有地形和建筑生成。请探索新区块；旧区块不追补建筑。每座建筑六个物资点，使用自然箱的魔法书稀有度，建筑物资不含枪械。
 
 模组端默认左键开火、右键瞄准、R 换弹。在 **选项 → 控制 → 按键绑定 → TeamLifeBind → 枪械换弹** 中修改换弹键；开火和瞄准跟随原版攻击、使用物品键。F 保留原版副手交换。正常对局枪械只从空投获取，管理员可用 `/tlb dev` 领取七把测试枪。没有活动比赛时，存活非观察者玩家无需分队即可在大厅测试；进入投票或倒计时后暂停枪械使用，正式比赛仅存活参赛者可用。专用大厅的玩家 PvP 保护保留，可用生物测试命中。备弹无限，Minigun 使用无限供弹与过热限制，其他枪械仍需装填弹匣。目录见[开发者物品目录](dev-item-menu.md)，规则详见[空投枪械说明](airdrop-weapons.md)。
 
-魔法书通过潜行右键学习，最多三种，学会后无需持魔典。模组默认 **V 施法 / 按住 G 轮盘 / 左 Alt + 滚轮切槽**，三个键均可在 TeamLifeBind 魔法分类修改；G 松开只选槽，F8 可编辑各 HUD 组件。服务端与客户端须同时更新，避免缺少魔法物品、同步包或输入注册。模组魔法现在使用内置 GLSL 着色器，包含法阵、连续光束、球形格盾、旋涡和超位星环，依世界深度遮挡并叠加独立辉光，不创建 Minecraft 魔法粒子；无需额外光影包或 Shooting Star JAR，Paper 保留粒子。实现与离屏预览见[着色器说明](magic-shader-rendering.md)。探索记录保存为服务端 `config/teamlifebind-magic.properties`，更新时保留该文件；总魔典遗失可用 `/tlb magic focus` 按条件补领。
+魔法书通过潜行右键学习，最多三种，学会后无需持魔典。模组默认 **V 施法 / 按住 G 轮盘 / 左 Alt + 滚轮切槽**，三个键均可在 TeamLifeBind 魔法分类修改；G 松开只选槽，F8 可编辑各 HUD 组件。服务端与客户端须同时更新，避免缺少魔法物品、同步包或输入注册。模组魔法现在使用内置 GLSL 着色器，包含法阵、连续光束、球形格盾、旋涡和超位星环，依世界深度遮挡并叠加独立辉光，不创建 Minecraft 魔法粒子；无需额外光影包或 Shooting Star JAR，Paper 保留粒子。实现与离屏预览见[着色器说明](magic-shader-rendering.md)。探索记录保存在当前存档的 `data/teamlifebind-magic/`，每名玩家独立保存。总魔典遗失可用 `/tlb magic focus` 按条件补领。
 
 四端管理员魔法测试统一使用 `/tlb dev magic` 的分类与详情选择器，也可直接 `/tlb magic test <法术ID> [1–3]`。临时槽最多三种、300 魔力上限，每次装入清理临时冷却；需要总魔典时仅在空格加入一本临时载体。`/tlb magic teststop` 或详情内结束按钮恢复原知识、魔力与随经过时间衰减的冷却，并清理临时载体；退出、撤权或开局也会恢复。临时测试不改变探索存档；测试普通学习或消耗流程前先结束临时会话。完整步骤见[开发者目录](dev-item-menu.md)。
 
-**Forge 26.3-66.0.10 使用 Java 26 时，服务端和所有玩家客户端都需追加以下 JVM 参数：**
+**Forge 26.4-67.0.4 使用 Java 26 时，服务端和所有玩家客户端都需追加以下 JVM 参数：**
 
 ```text
 --add-exports=jdk.naming.dns/com.sun.jndi.dns=java.naming

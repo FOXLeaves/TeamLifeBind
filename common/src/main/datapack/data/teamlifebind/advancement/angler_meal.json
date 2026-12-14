@@ -1,0 +1,30 @@
+{
+  "criteria": {
+    "use": {
+      "trigger": "minecraft:fishing_rod_hooked",
+      "conditions": {
+        "item": {
+          "items": [
+            "minecraft:cod",
+            "minecraft:salmon"
+          ]
+        },
+        "rod": {
+          "predicates": {
+            "minecraft:enchantments": [
+              {
+                "enchantments": "teamlifebind:angler_meal",
+                "levels": {
+                  "min": 1
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  },
+  "rewards": {
+    "function": "teamlifebind:angler_meal"
+  }
+}

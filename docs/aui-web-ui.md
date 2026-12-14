@@ -2,7 +2,9 @@
 
 2026-11-13 后续重构已将标准窗口、容器、魔法选择、HUD 与加载画面纳入共享界面，见[新布局实机预览与范围](archive-ui.md)。本页继续记录六类 TLB 专用菜单的操作。
 
-Fabric、Forge、NeoForge 共用一套 **HTML/CSS** 菜单，运行在 Minecraft 26.3 / Java 26 上，显示版本仍为 **0.1.2**。引擎基于 [ApricityUI / AUI](https://github.com/Tower-of-Sighs/AUI/tree/be952f74299115d33af5aff74927f64570ffa569)，固定版本 1.3.0.1，并适配三种加载器的 RenderPearl 渲染与 SDL 输入。
+Fabric、Forge、NeoForge 共用一套 **HTML/CSS** 菜单，运行在 Minecraft 26.4 / Java 26 上，显示版本仍为 **0.1.2**。引擎基于 [ApricityUI / AUI](https://github.com/Tower-of-Sighs/AUI/tree/be952f74299115d33af5aff74927f64570ffa569)，固定版本 1.3.0.1，并适配三种加载器的 RenderPearl 渲染与 SDL 输入。
+
+2026-12-12 的 26.4 版改用营地背景和双心标志。大厅合并标题和数量，准备与开始用青绿色标出，金色标出当前选择。下文记录旧版交互的演变。
 
 2026-11-13 根据《白银之城》的实际代码重做交互与布局。页面底层透明，局部控件使用半透明阅读底板；标题改用内置宋体，银金刻线标识选择。菜单开合、分类切换和详情展开使用前后 UI 帧的波纹擦除。源码研究见[滚动与导航](silver-palace-scroll-study.md)及[波纹合成](silver-palace-render-study.md)。
 
@@ -12,11 +14,11 @@ Fabric、Forge、NeoForge 共用一套 **HTML/CSS** 菜单，运行在 Minecraft
 
 [播放高清转场录像](images/aui-ink-transition.mp4)。演示由 Minecraft 实际 UI 渲染目标的 34 张逐帧读回图像编码，深色底板仅用于观看透明画面；游戏内不绘制这张底板。包含开场和分类切换，正式菜单的键盘操作即时响应。
 
-![AUI 宽窗口实机截图](images/aui-web-ui.png)
+![26.4 大厅实机截图](images/camp-lobby-26.4.png)
 
-![AUI 小窗口实机截图](images/aui-web-ui-compact.png)
+![26.4 小窗口大厅实机截图](images/camp-lobby-compact-26.4.png)
 
-以上为隔离的 Minecraft 客户端直接截帧，大厅内容来自实际服务端菜单的 54 槽快照，去掉装饰后保留 24 项。宽窗口使用 1920×1080／GUI 2，小窗口使用 900×600／GUI 3；测试也覆盖 1440×900／GUI 2。系统 DPI 为 125%，页面按实际 CSS 视口计算布局。
+以上为隔离的 Minecraft 客户端直接截帧，大厅内容来自实际服务端菜单的 54 槽快照，去掉装饰后保留 24 项。图中两个窗口分别为 1440×900 和 900×600。测试也覆盖 1920×1080。系统 DPI 为 125%，页面按实际 CSS 视口计算布局。
 
 ![RG 三路线实机截图](images/aui-web-ui-routes.png)
 

@@ -1,0 +1,105 @@
+{
+  "description": {
+    "translate": "enchantment.teamlifebind.relic_echo",
+    "fallback": "探遗"
+  },
+  "supported_items": "minecraft:brush",
+  "weight": 4,
+  "max_level": 1,
+  "min_cost": {
+    "base": 10,
+    "per_level_above_first": 0
+  },
+  "max_cost": {
+    "base": 30,
+    "per_level_above_first": 0
+  },
+  "anvil_cost": 2,
+  "slots": [
+    "mainhand"
+  ],
+  "effects": {
+    "minecraft:tick": [
+      {
+        "requirements": {
+          "type": "minecraft:all_of",
+          "terms": [
+            {
+              "type": "minecraft:entity_properties",
+              "entity": "this",
+              "predicate": {
+                "minecraft:periodic_tick": 40,
+                "minecraft:flags": {
+                  "is_sneaking": true,
+                  "is_on_ground": true
+                },
+                "minecraft:type_specific/player": {}
+              }
+            },
+            {
+              "type": "minecraft:any_of",
+              "terms": [
+                {
+                  "type": "minecraft:location_check",
+                  "offsetY": -1,
+                  "predicate": {
+                    "block": {
+                      "blocks": "#teamlifebind:buried_relics"
+                    }
+                  }
+                },
+                {
+                  "type": "minecraft:location_check",
+                  "offsetY": -2,
+                  "predicate": {
+                    "block": {
+                      "blocks": "#teamlifebind:buried_relics"
+                    }
+                  }
+                },
+                {
+                  "type": "minecraft:location_check",
+                  "offsetY": -3,
+                  "predicate": {
+                    "block": {
+                      "blocks": "#teamlifebind:buried_relics"
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "effect": {
+          "type": "minecraft:all_of",
+          "effects": [
+            {
+              "type": "minecraft:play_sound",
+              "sound": "minecraft:block.amethyst_block.chime",
+              "volume": 0.6,
+              "pitch": 1.25
+            },
+            {
+              "type": "minecraft:spawn_particles",
+              "particle": {
+                "type": "minecraft:wax_on"
+              },
+              "horizontal_position": {
+                "type": "in_bounding_box"
+              },
+              "vertical_position": {
+                "type": "entity_position",
+                "offset": 0.15
+              },
+              "horizontal_velocity": {},
+              "vertical_velocity": {
+                "base": 0.06
+              },
+              "speed": 1
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

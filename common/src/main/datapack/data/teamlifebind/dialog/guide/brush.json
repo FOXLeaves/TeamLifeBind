@@ -1,0 +1,193 @@
+{
+  "type": "minecraft:notice",
+  "title": "附魔图鉴 · 刷子",
+  "external_title": "刷子  (5)",
+  "body": [
+    {
+      "type": "minecraft:plain_message",
+      "contents": {
+        "text": "",
+        "extra": [
+          "上格放 ",
+          {
+            "translate": "item.minecraft.feather",
+            "fallback": "羽毛",
+            "color": "gold"
+          },
+          "，下格材料见各条。\n书居中，左右各一块青金石块，四角留空。\n同组只能选一种。用铁砧将书转移到装备。"
+        ]
+      },
+      "width": 246
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:sand"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.relic_echo",
+              "fallback": "探遗",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " I",
+              "color": "aqua"
+            },
+            "\n下格放 ",
+            {
+              "translate": "block.minecraft.sand",
+              "fallback": "沙子",
+              "color": "gold"
+            },
+            "\n主手持刷在地面潜行。脚下正下方一到三格内有可疑的沙子或可疑的沙砾时，每两秒响起晶声，并在脚边闪出微粒。遗物保留在原位，可继续手动刷取。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:trial_key"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.vault_whisper",
+              "fallback": "探库",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " I",
+              "color": "aqua"
+            },
+            {
+              "text": "  [探针]",
+              "color": "light_purple"
+            },
+            "\n下格放 ",
+            {
+              "translate": "item.minecraft.trial_key",
+              "fallback": "试炼钥匙",
+              "color": "gold"
+            },
+            "\n主手持刷潜行，每秒沿视线探测 8 格，提示最近的宝库距离。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:mossy_cobblestone"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.spawner_echo",
+              "fallback": "辨笼",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " I",
+              "color": "aqua"
+            },
+            {
+              "text": "  [探针]",
+              "color": "light_purple"
+            },
+            "\n下格放 ",
+            {
+              "translate": "block.minecraft.mossy_cobblestone",
+              "fallback": "苔石",
+              "color": "gold"
+            },
+            "\n主手持刷潜行，每秒沿视线探测 6 格，提示普通刷怪笼的距离。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:nautilus_shell"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.tidal_sift",
+              "fallback": "潜淘",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " I",
+              "color": "aqua"
+            },
+            "\n下格放 ",
+            {
+              "translate": "item.minecraft.nautilus_shell",
+              "fallback": "鹦鹉螺壳",
+              "color": "gold"
+            },
+            "\n持刷在水中实际刷取时，每秒获得 8 秒水下呼吸。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:armadillo_scute"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.armadillo_trail",
+              "fallback": "寻甲",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " I",
+              "color": "aqua"
+            },
+            "\n下格放 ",
+            {
+              "translate": "item.minecraft.armadillo_scute",
+              "fallback": "犰狳鳞甲",
+              "color": "gold"
+            },
+            "\n主手持刷站稳潜行，每 2 秒标记 12 格内的犰狳，使其发光 3 秒。"
+          ]
+        },
+        "width": 246
+      }
+    }
+  ],
+  "action": {
+    "label": "返回装备目录",
+    "action": {
+      "type": "minecraft:show_dialog",
+      "dialog": "teamlifebind:field_guide"
+    }
+  }
+}

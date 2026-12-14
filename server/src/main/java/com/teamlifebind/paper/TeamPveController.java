@@ -34,6 +34,7 @@ final class TeamPveController {
     private final java.util.Random random = new java.util.Random();
     private final Map<UUID, BossBar> bossBars = new HashMap<>();
     private UUID bossId;
+    private PaperSiegeBeast siege;
     private World world;
     private Location anchor;
     private Boolean previousMobGriefing;
@@ -74,6 +75,7 @@ final class TeamPveController {
 
     void tick(long tick) {
         if (world == null || !plugin.isMatchRunning() || !plugin.playMode().encounter()) return;
+        if (siege != null) siege.update(tick);
         rogue.tick(tick);
         updateBossBars();
         List<Player> present = participants();
@@ -95,6 +97,7 @@ final class TeamPveController {
             Mob mob = entry.getValue();
             // Removal/unload is not death credit. The missing slot is recreated below.
             if (!mob.isValid() || mob.isDead()) {
+                if (entry.getKey().equals(bossId)) { clearSiege(); bossId = null; }
                 enemies.remove(entry.getKey());
                 attackScales.remove(entry.getKey());
                 state.missing(epoch, entry.getKey());
@@ -172,6 +175,9 @@ final class TeamPveController {
         enemies.put(mob.getUniqueId(), mob);
         attackScales.put(mob.getUniqueId(), planned.damageMultiplier());
         if (planned.boss()) bossId = mob.getUniqueId();
+        if (planned.boss() && state.wave() == 5 && plugin.playMode() == PlayMode.PVE) {
+            siege = new PaperSiegeBeast(mob, plugin::isUtilityParticipant, this::broadcast, plugin.utilityTick());
+        }
         mob.setTarget(present.get(planned.slot() % present.size()));
         return true;
     }
@@ -199,7 +205,7 @@ final class TeamPveController {
 
     void died(LivingEntity entity) {
         attackScales.remove(entity.getUniqueId());
-        if (entity.getUniqueId().equals(bossId)) { bossId = null; clearBossBars(); }
+        if (entity.getUniqueId().equals(bossId)) { clearSiege(); bossId = null; clearBossBars(); }
         if (enemies.remove(entity.getUniqueId()) != null) {
             state.defeated(state.epoch(), entity.getUniqueId(), plugin.utilityTick());
             if (state.completed() && extractionAt < 0) extractionAt = deadline(plugin.utilityTick());
@@ -242,6 +248,7 @@ final class TeamPveController {
     }
 
     void clear() {
+        clearSiege();
         rogue.clear();
         clearBossBars(); bossId = null;
         state.clear();
@@ -265,7 +272,7 @@ final class TeamPveController {
         var summary = state.summary(plugin.utilityTick());
         for (Player viewer : viewers()) viewer.sendMessage(ChatColor.GOLD + plugin.text(viewer, "play.pve.summary",
             plugin.text(viewer, summary.difficulty().languageKey()), summary.clearedWaves(), PveWaves.TOTAL_WAVES, summary.defeats(), summary.elapsedLabel()));
-        if (plugin.playMode() == PlayMode.RG) broadcast("rg.result", Long.toUnsignedString(rogue.state().seed(), 16), rogue.state().totalRelics());
+        if (plugin.playMode() == PlayMode.RG) viewers().forEach(rogue::result);
     }
     private String stageKey(int wave) {
         var route = rogue.state().selected();
@@ -297,6 +304,9 @@ final class TeamPveController {
         bossBars.entrySet().removeIf(entry -> { if (visible.contains(entry.getKey())) return false; entry.getValue().removeAll(); return true; });
     }
     private void clearBossBars() { bossBars.values().forEach(BossBar::removeAll); bossBars.clear(); }
+    private void clearSiege() {
+        if (siege != null) { siege.clear(); siege = null; }
+    }
     private void broadcast(String key, Object... args) {
         for (Player player : Bukkit.getOnlinePlayers()) if (plugin.utilityTeam(player) != null) player.sendMessage(ChatColor.GOLD + plugin.text(player, key, args));
     }

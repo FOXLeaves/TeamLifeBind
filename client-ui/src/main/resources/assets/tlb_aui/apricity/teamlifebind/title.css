@@ -1,14 +1,11 @@
-/* A quiet navigation column leaves the orbital scene room to breathe. */
+/* A quiet navigation column leaves the landscape room to breathe. */
 body[data-family="title"] {
     --title-inset: 6vw;
-    --title-ink: #f5ecda;
-    --title-muted: #bccbd4;
-    --title-accent: #d9c28e;
-    --title-line: #536171;
-    --title-panel: rgba(13, 24, 36, .94);
+    --title-line: #536775;
 }
 
 body[data-family="title"] .interface-frame,
+body[data-family="title"] .brand,
 body[data-family="title"] .chapter .eyebrow,
 body[data-family="title"] #context,
 body[data-family="title"] .surface-toolbar,
@@ -18,8 +15,7 @@ body[data-family="title"] #rail-name,
 body[data-family="title"] #prose,
 body[data-family="title"] .rail-rule,
 body[data-family="title"] #completions,
-body[data-family="title"] .action-dock,
-body[data-family="title"] footer > span:last-child { display: none; }
+body[data-family="title"] .action-dock { display: none; }
 
 body[data-family="title"] .topbar {
     left: var(--title-inset);
@@ -27,25 +23,19 @@ body[data-family="title"] .topbar {
     top: 22px;
     height: 34px;
     padding: 0;
-    justify-content: space-between;
+    justify-content: flex-end;
     border: 0;
     background: transparent;
-}
-body[data-family="title"] .brand { font-size: 0; }
-body[data-family="title"] .brand span {
-    margin: 0;
-    font-size: 11px;
-    color: var(--title-muted);
 }
 body[data-family="title"] .topbar .quiet-button {
     height: 30px;
     min-width: 80px;
-    border-radius: 8px;
-    background: var(--title-panel);
+    border-radius: 4px;
+    background: var(--archive-panel);
     border-color: var(--title-line);
 }
 body[data-family="title"] .topbar .quiet-button:hover {
-    border-color: var(--title-accent);
+    border-color: var(--archive-gold);
     background: #273544;
 }
 
@@ -59,7 +49,7 @@ body[data-family="title"] .surface {
     display: flex;
     flex-direction: column;
     justify-content: center;
-    gap: 22px;
+    gap: 32px;
     border: 0;
     background: transparent;
 }
@@ -68,67 +58,66 @@ body[data-family="title"] .chapter {
     border: 0;
     background: transparent;
 }
+body[data-family="title"] .chapter::before {
+    content: "";
+    display: block;
+    width: 93px;
+    height: 36px;
+    margin-bottom: 12px;
+    background-image: url("art/bond.png");
+    background-size: 100% 100%;
+    background-repeat: no-repeat;
+}
 body[data-family="title"] h1 {
     margin: 0;
-    font-size: clamp(32px, 4.15vw, 72px);
-    font-weight: 600;
-    letter-spacing: .025em;
-    line-height: 1.12;
-    color: var(--title-ink);
+    width: min(37.8vw, 504px);
+    height: min(5.85vw, 78px);
+    color: transparent;
+    background-image: url("art/wordmark.png");
+    background-size: 100% 100%;
+    background-repeat: no-repeat;
 }
-body[data-family="title"] #page-subtitle {
-    margin: 12px 0 0;
-    font-size: 14px;
-    color: var(--title-muted);
-    line-height: 1.5;
-}
+body[data-family="title"] #page-subtitle,
+body[data-family="title"] .control-detail { display: none; }
 body[data-family="title"] #control-scroll {
     width: 100%;
-    max-width: 385px;
+    max-width: 310px;
     flex: 0 1 auto;
     min-height: 0;
-    padding: 2px 3px 3px 0;
+    padding: 3px 3px 3px 0;
     overflow-y: auto;
 }
-body[data-family="title"] .controls { display: flex; flex-direction: column; gap: 8px; }
+body[data-family="title"] .controls { display: flex; flex-direction: column; gap: 7px; }
 body[data-family="title"] .control {
-    min-height: 64px;
-    padding: 11px 14px;
-    gap: 14px;
+    min-height: 57px;
+    padding: 10px 18px;
+    gap: 17px;
     align-items: center;
-    background: var(--title-panel);
-    border: 1px solid var(--title-line);
-    border-radius: 11px;
+    background: linear-gradient(90deg, rgba(18, 36, 43, .95), rgba(16, 29, 42, .60));
+    border: 1px solid rgba(190, 214, 205, .18);
+    border-left: 3px solid #557b78;
+    border-radius: 3px;
 }
-body[data-family="title"] .control[data-journey="singleplayer"] {
-    background: linear-gradient(105deg, #3d3830, #1e2a36);
-    border-color: #9d8760;
-}
-body[data-family="title"] .control[data-journey="realms"] {
-    min-height: 39px;
-    background: rgba(9, 17, 28, .65);
-    border-color: transparent;
-}
-body[data-family="title"] .control-copy { gap: 1px; }
-body[data-family="title"] .control-label {
-    font-family: "TLBArchive", serif;
-    font-size: 22px;
-    line-height: 1.26;
-    color: var(--title-ink);
-}
-body[data-family="title"] .control-detail { color: var(--title-muted); font-size: 11px; line-height: 1.4; }
-body[data-family="title"] .control[data-journey="realms"] .control-label { font-size: 15px; }
-body[data-family="title"] .control[data-journey="realms"] .control-detail { display: none; }
-body[data-family="title"] .control-arrow { font-size: 21px; color: var(--title-accent); }
-body[data-family="title"] .control:hover,
-body[data-family="title"][data-input="keyboard"] .control.focused {
-    background: #303c49;
-    border-color: var(--title-accent);
+body[data-family="title"] .control[data-journey="realms"] { min-height: 46px; padding-top: 6px; padding-bottom: 6px; }
+body[data-family="title"] .journey-icon { width: 29px; height: 29px; flex-shrink: 0; pointer-events: none; background-size: 100% 100%; background-repeat: no-repeat; }
+body[data-family="title"] [data-journey="singleplayer"] .journey-icon { background-image: url("art/tent.png"); }
+body[data-family="title"] [data-journey="multiplayer"] .journey-icon { background-image: url("art/party.png"); }
+body[data-family="title"] [data-journey="realms"] .journey-icon { background-image: url("art/gate.png"); }
+body[data-family="title"] .control-label { font-size: 19px; font-weight: 600; line-height: 1.3; color: var(--archive-ink); }
+body[data-family="title"] [data-journey="realms"] .control-label { font-size: 15px; font-weight: 400; }
+body[data-family="title"] .control-arrow { font-size: 22px; color: var(--archive-gold); }
+body[data-family="title"] .control.focused,
+body[data-family="title"] .control:hover {
+    background: linear-gradient(90deg, #ffe3a7, #ebae66);
+    border-color: #ffdc8b;
+    border-left-color: #fff2c7;
     transform: none;
 }
-body[data-family="title"][data-motion="on"] .control-arrow {
-    transition: transform 150ms cubic-bezier(.22,1,.36,1);
-}
+body[data-family="title"] .control:hover .control-arrow,
+body[data-family="title"] .control.focused .control-arrow,
+body[data-family="title"] .control:hover .control-label,
+body[data-family="title"] .control.focused .control-label { color: #2c1b18; }
+body[data-family="title"][data-motion="on"] .control-arrow { transition: transform 150ms cubic-bezier(.22,1,.36,1); }
 body[data-family="title"][data-motion="on"] .control:hover .control-arrow { transform: translateX(3px); }
 
 body[data-family="title"] .rail {
@@ -161,7 +150,7 @@ body[data-family="title"] footer { left: var(--title-inset); right: var(--title-
 body[data-family="title"] #interface-hint { padding: 0; color: #a9b9c4; background: transparent; }
 
 @media (max-width: 800px) {
-    body[data-family="title"] .surface { width: 72vw; bottom: 144px; }
+    body[data-family="title"] .surface { width: 54vw; bottom: 144px; }
     body[data-family="title"] .legal-link { margin-left: 0; }
     body[data-family="title"] .rail-link { font-size: 11px; }
 }
@@ -173,11 +162,12 @@ body[data-family="title"] #interface-hint { padding: 0; color: #a9b9c4; backgrou
 @media (max-height: 560px) {
     body[data-family="title"] .topbar { top: 12px; }
     body[data-family="title"] .surface { top: 49px; bottom: 102px; gap: 12px; }
-    body[data-family="title"] h1 { font-size: clamp(28px, 4vw, 48px); }
-    body[data-family="title"] #page-subtitle { margin-top: 7px; font-size: 12px; }
+    body[data-family="title"] .chapter::before { margin-bottom: 6px; width: 62px; height: 24px; }
+    body[data-family="title"] h1 { width: 252px; height: 39px; }
+    body[data-family="title"] .journey-icon { width: 22px; height: 22px; }
     body[data-family="title"] .control { min-height: 45px; padding: 7px 12px; }
     body[data-family="title"] .control-label { font-size: 18px; }
-    body[data-family="title"] .control[data-journey="realms"] { min-height: 34px; }
+    body[data-family="title"] .control[data-journey="realms"] { min-height: 34px; padding: 3px 12px; }
     body[data-family="title"] .controls { gap: 5px; }
     body[data-family="title"] .rail { bottom: 25px; }
     body[data-family="title"] footer { bottom: 9px; }

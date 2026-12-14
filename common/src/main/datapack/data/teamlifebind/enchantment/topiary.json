@@ -1,0 +1,35 @@
+{
+  "description": {
+    "translate": "enchantment.teamlifebind.topiary",
+    "fallback": "修枝"
+  },
+  "supported_items": "minecraft:shears",
+  "weight": 1,
+  "max_level": 2,
+  "min_cost": {
+    "base": 9,
+    "per_level_above_first": 10
+  },
+  "max_cost": {
+    "base": 35,
+    "per_level_above_first": 10
+  },
+  "anvil_cost": 2,
+  "slots": [
+    "mainhand"
+  ],
+  "effects": {
+    "minecraft:attributes": [
+      {
+        "attribute": "minecraft:block_interaction_range",
+        "amount": {
+          "type": "minecraft:linear",
+          "base": 0.75,
+          "per_level_above_first": 0.75
+        },
+        "operation": "add_value",
+        "id": "teamlifebind:enchantment.topiary.block_interaction_range"
+      }
+    ]
+  }
+}

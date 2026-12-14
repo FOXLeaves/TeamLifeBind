@@ -31,7 +31,7 @@ public final class NativeUiProbe {
         Field field = object.getClass().getDeclaredField(name); field.setAccessible(true); return field.get(object);
     }
     private static MouseButtonEvent mouse(double x, double y, int button) { return new MouseButtonEvent(x, y, new MouseButtonInfo(button, 0)); }
-    private static KeyEvent key(int key) { return new KeyEvent(key, 0, 0); }
+    private static KeyEvent key(int key) { return new KeyEvent(key, 0, 0, false); }
     private static final class InputSink extends MultiPlayerGameMode {
         InputSink(Minecraft client) { super(client, null); }
         @Override public void handleContainerInput(int id, int slot, int button, ContainerInput input, Player player) {

@@ -1,0 +1,49 @@
+{
+  "description": {
+    "translate": "enchantment.teamlifebind.river_mail",
+    "fallback": "水甲"
+  },
+  "supported_items": "#minecraft:enchantable/chest_armor",
+  "weight": 1,
+  "max_level": 2,
+  "min_cost": {
+    "base": 9,
+    "per_level_above_first": 10
+  },
+  "max_cost": {
+    "base": 35,
+    "per_level_above_first": 10
+  },
+  "anvil_cost": 2,
+  "slots": [
+    "chest"
+  ],
+  "effects": {
+    "minecraft:damage_protection": [
+      {
+        "effect": {
+          "type": "minecraft:add",
+          "value": {
+            "type": "minecraft:linear",
+            "base": 2,
+            "per_level_above_first": 2
+          }
+        },
+        "requirements": {
+          "type": "minecraft:entity_properties",
+          "entity": "this",
+          "predicate": {
+            "minecraft:flags": {
+              "is_in_water": true
+            }
+          }
+        }
+      }
+    ]
+  },
+  "exclusive_set": [
+    "teamlifebind:iron_heart",
+    "teamlifebind:laminate",
+    "teamlifebind:cinder_mail"
+  ]
+}

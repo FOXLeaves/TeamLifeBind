@@ -18,10 +18,10 @@ for platform in sys.argv[1:] or ['fabric', 'forge', 'neoforge']:
     paths = [p for p in paths if 'client-gun-mixin-probe/classes' not in p.replace('\\', '/')]
     classes = out / platform
     classes.mkdir(parents=True, exist_ok=True)
-    vanilla = root / '.tools/gradle-upgrade-home/caches/fabric-loom/minecraftMaven/net/minecraft/minecraft-merged-deobf/26.3/minecraft-merged-deobf-26.3.jar'
+    vanilla = root / '.tools/gradle-upgrade-home/caches/fabric-loom/minecraftMaven/net/minecraft/minecraft-merged-deobf/26.4/minecraft-merged-deobf-26.4.jar'
     # Forge's recompiled classes omit vanilla language assets. Append those resources after
     # its actual patched classes so the API under test is still Forge's implementation.
-    cp = os.pathsep.join(map(str, [classes, *(root / '.tools/smoke-26.3/server/libraries').rglob('*.jar'), *paths, vanilla]))
+    cp = os.pathsep.join(map(str, [classes, *(root / '.tools/smoke-26.4/server/libraries').rglob('*.jar'), *paths, vanilla]))
     runtime = cp
     if platform == 'neoforge':
         runtime = os.pathsep.join([str(classes), str(vanilla), cp])
@@ -41,6 +41,6 @@ for platform in sys.argv[1:] or ['fabric', 'forge', 'neoforge']:
     for folder, prefix in [(root / platform / 'build/classes/java/main', f'com/teamlifebind/{platform}'), (root / 'common/build/classes/java/main', 'com/teamlifebind/common')]:
         for path in (folder / prefix).glob('Native*.class'):
             hashes[path.relative_to(folder).as_posix()] = hashlib.sha256(path.read_bytes()).hexdigest()
-    evidence['platforms'][platform] = {'classes': hashes, 'runtime': 'vanilla26.3-api-fixture' if platform == 'neoforge' else 'actual-platform-minecraft-classes'}
+    evidence['platforms'][platform] = {'classes': hashes, 'runtime': 'vanilla26.4-api-fixture' if platform == 'neoforge' else 'actual-platform-minecraft-classes'}
 (out / 'tested-classes.json').write_text(json.dumps(evidence, indent=2) + '\n', encoding='utf-8')
 print('Native client input checks passed; NeoForge standalone API fixture does not claim a live FML client.')

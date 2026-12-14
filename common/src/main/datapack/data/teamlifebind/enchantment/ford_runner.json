@@ -1,0 +1,39 @@
+{
+  "description": {
+    "translate": "enchantment.teamlifebind.ford_runner",
+    "fallback": "涉水"
+  },
+  "supported_items": "#minecraft:enchantable/leg_armor",
+  "weight": 1,
+  "max_level": 2,
+  "min_cost": {
+    "base": 9,
+    "per_level_above_first": 10
+  },
+  "max_cost": {
+    "base": 35,
+    "per_level_above_first": 10
+  },
+  "anvil_cost": 2,
+  "slots": [
+    "legs"
+  ],
+  "effects": {
+    "minecraft:attributes": [
+      {
+        "attribute": "minecraft:water_movement_efficiency",
+        "amount": {
+          "type": "minecraft:linear",
+          "base": 0.15,
+          "per_level_above_first": 0.15
+        },
+        "operation": "add_value",
+        "id": "teamlifebind:enchantment.ford_runner.water_movement_efficiency"
+      }
+    ]
+  },
+  "exclusive_set": [
+    "teamlifebind:marsh_runner",
+    "teamlifebind:relay_runner"
+  ]
+}

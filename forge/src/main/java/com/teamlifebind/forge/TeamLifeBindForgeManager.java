@@ -1,7 +1,14 @@
 package com.teamlifebind.forge;
 
+import com.teamlifebind.arena.ArenaDimensions;
+import com.teamlifebind.arena.ArenaGameRules;
+import com.teamlifebind.arena.BattleWorlds;
+import com.teamlifebind.forge.mixin.ArenaServerAccess;
+import net.minecraft.world.level.dimension.LevelStem;
+
 import com.teamlifebind.common.DeathResult;
 import com.teamlifebind.common.PlayMode;
+import com.teamlifebind.common.SurvivalRestoreResult;
 import com.teamlifebind.common.SupplyDropRules;
 import com.teamlifebind.common.GameOptions;
 import com.teamlifebind.common.HealthPreset;
@@ -37,9 +44,6 @@ import java.util.UUID;
 import java.util.function.Function;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.SimpleFileVisitor;
-import java.nio.file.FileVisitResult;
-import java.nio.file.attribute.BasicFileAttributes;
 import net.minecraftforge.fml.loading.FMLPaths;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
@@ -268,13 +272,14 @@ final class TeamLifeBindForgeManager {
     private static final String MENU_ACTION_START = "start";
     private static final String MENU_ACTION_STOP = "stop";
     private static final String MENU_ACTION_RELOAD = "reload";
-    private static final ResourceKey<Level> LOBBY_OVERWORLD_KEY = ResourceKey.create(Registries.DIMENSION, Identifier.parse(TeamLifeBindForge.MOD_ID + ":lobby_overworld"));
-    private static final ResourceKey<Level> BATTLE_OVERWORLD_KEY = ResourceKey.create(Registries.DIMENSION, Identifier.parse(TeamLifeBindForge.MOD_ID + ":battle_overworld"));
-    private static final ResourceKey<Level> BATTLE_NETHER_KEY = ResourceKey.create(Registries.DIMENSION, Identifier.parse(TeamLifeBindForge.MOD_ID + ":battle_nether"));
-    private static final ResourceKey<Level> BATTLE_END_KEY = ResourceKey.create(Registries.DIMENSION, Identifier.parse(TeamLifeBindForge.MOD_ID + ":battle_end"));
+    private static final ResourceKey<Level> LOBBY_OVERWORLD_KEY = ArenaDimensions.LOBBY;
+    private static final ResourceKey<Level> BATTLE_OVERWORLD_KEY = ArenaDimensions.OVERWORLD;
+    private static final ResourceKey<Level> BATTLE_NETHER_KEY = ArenaDimensions.NETHER;
+    private static final ResourceKey<Level> BATTLE_END_KEY = ArenaDimensions.END;
     private static final BlockPos LOBBY_SPAWN_POS = new BlockPos(0, LOBBY_PLATFORM_Y + 1, 0);
-    private static final Set<ResourceKey<Level>> BATTLE_DIMENSIONS = Set.of(BATTLE_OVERWORLD_KEY, BATTLE_NETHER_KEY, BATTLE_END_KEY);
+    private static final Set<ResourceKey<Level>> BATTLE_DIMENSIONS = ArenaDimensions.BATTLE;
 
+    private final BattleWorlds battleWorlds = new BattleWorlds();
     private final TeamLifeBindEngine engine = new TeamLifeBindEngine();
     private final TeamTotemCooldown teamTotemCooldown = new TeamTotemCooldown();
     private final Map<Integer, SpawnPoint> teamSpawns = new HashMap<>();
@@ -298,7 +303,6 @@ final class TeamLifeBindForgeManager {
     private final Map<UUID, Boolean> specialNoRespawnVotes = new HashMap<>();
     private final Map<UUID, Boolean> specialHealthSyncVotes = new HashMap<>();
     private final Map<UUID, Boolean> specialAutoPortalVotes = new HashMap<>();
-    private final Map<UUID, String> playerLanguageCodes = new HashMap<>();
     private final Map<String, TeamLifeBindLanguage> languageCache = new HashMap<>();
     private final Map<UUID, Long> lifeCurseUntil = new HashMap<>();
     private final Map<Integer, Long> lifeCurseTeamImmunityUntil = new HashMap<>();
@@ -387,8 +391,6 @@ final class TeamLifeBindForgeManager {
         loadPersistentSettings();
         startSurvivalOnJoin = playMode() == PlayMode.SUR;
         clearRoundState();
-        resetBattleDimensionData(server);
-        applyBattleSeed(server);
         reloadLanguage();
         applyManagedWorldRules(server);
         if (playMode() != PlayMode.SUR) teleportAllToLobby(server);
@@ -405,8 +407,8 @@ final class TeamLifeBindForgeManager {
             sendPlayerMessage(player, Component.literal(text(player, "play.sur.save_failed")), false);
             return;
         }
-        if (engine.isRunning() && playMode() == PlayMode.SUR && campaign.survivalAdmission()) engine.addCooperativePlayer(player.getUUID());
-        campaign.join(player);
+        // New SUR players join the campaign only after their inventory can be restored.
+        if (playMode() != PlayMode.SUR || engine.teamForPlayer(player.getUUID()) != null) campaign.join(player);
         magic.login(player);
         readyPlayers.remove(player.getUUID());
         importantNotices.remove(player.getUUID());
@@ -461,6 +463,7 @@ final class TeamLifeBindForgeManager {
 
     @SuppressWarnings("resource")
     public void onPlayerWorldChange(ServerPlayer player, ResourceKey<Level> from, ResourceKey<Level> to) {
+        if (ArenaDimensions.managed(from) != ArenaDimensions.managed(to)) ArenaGameRules.syncRespawn(player);
         campaign.enterEnd(player, to);
         guns.cancel(player.getUUID());
         magic.cancel(player.getUUID());
@@ -616,7 +619,7 @@ final class TeamLifeBindForgeManager {
             ItemStack droppedStack = itemEntity.getItem().copy();
             itemEntity.discard();
             giveLobbyItemBack(player, droppedStack);
-            sendOverlay(player, text("lobby.item_locked"));
+            sendOverlay(player, text(player, "lobby.item_locked"));
             return;
         }
         if (itemEntity.getItem().is(TeamLifeBindForge.TEAM_BED_ITEM.get())) {
@@ -784,18 +787,6 @@ final class TeamLifeBindForgeManager {
         activeRoundAutoNetherPortalsEnabled = null;
     }
 
-    public boolean cycleLanguage(ServerPlayer player, boolean previous) {
-        if (availableLanguageCodes.isEmpty()) {
-            return false;
-        }
-        int currentIndex = availableLanguageCodes.indexOf(effectiveLanguageCode(player));
-        if (currentIndex < 0) {
-            currentIndex = 0;
-        }
-        int nextIndex = Math.floorMod(currentIndex + (previous ? -1 : 1), availableLanguageCodes.size());
-        return setPlayerLanguageCode(player, availableLanguageCodes.get(nextIndex));
-    }
-
     @SuppressWarnings("unused")
     public boolean isAnnounceTeamAssignmentEnabled() {
         return announceTeamAssignment;
@@ -865,38 +856,24 @@ final class TeamLifeBindForgeManager {
         return text(viewer, "command.language.current", effectiveLanguageCode(viewer), String.join(", ", availableLanguageCodes));
     }
 
-    public boolean setPlayerLanguageCode(ServerPlayer player, String rawLanguageCode) {
-        if (player == null) {
-            return false;
-        }
-        String normalized = normalizeLanguageCode(rawLanguageCode);
-        if (normalized == null || !availableLanguageCodes.contains(normalized)) {
-            return false;
-        }
-        if (normalized.equals(configuredLanguageCode)) {
-            playerLanguageCodes.remove(player.getUUID());
-        } else {
-            playerLanguageCodes.put(player.getUUID(), normalized);
-        }
-        savePlayerLanguageCodes();
-        refreshLocalizedUiState(player);
-        return true;
-    }
-
-    public String availableLanguageSummary() {
-        return String.join(", ", availableLanguageCodes);
-    }
-
-    public List<String> availableLanguageCodes() {
-        return List.copyOf(availableLanguageCodes);
-    }
-
     public String effectiveLanguageCode(ServerPlayer player) {
         if (player == null) {
             return configuredLanguageCode != null ? configuredLanguageCode : TeamLifeBindLanguage.DEFAULT_LANGUAGE;
         }
-        String override = playerLanguageCodes.get(player.getUUID());
-        return override != null ? override : (configuredLanguageCode != null ? configuredLanguageCode : TeamLifeBindLanguage.DEFAULT_LANGUAGE);
+        return resolveClientLanguage(player.clientInformation().language());
+    }
+
+    private String resolveClientLanguage(String requested) {
+        String normalized = normalizeLanguageCode(requested);
+        return normalized != null && availableLanguageCodes.contains(normalized)
+                ? normalized : TeamLifeBindLanguage.DEFAULT_LANGUAGE;
+    }
+
+    void onClientLanguageChanged(ServerPlayer player, String previous) {
+        if (activeServer == null || player.connection == null
+                || effectiveLanguageCode(player).equals(resolveClientLanguage(previous))) return;
+        refreshLocalizedUiState(player);
+        magic.sync(player);
     }
 
     public String teamJoinStatusText(ServerPlayer player) {
@@ -992,12 +969,12 @@ final class TeamLifeBindForgeManager {
 
     public void markReady(ServerPlayer player) {
         if (engine.isRunning()) {
-            sendOverlay(player, text("ready.in_match"));
+            sendOverlay(player, text(player, "ready.in_match"));
             return;
         }
 
         if (!readyPlayers.add(player.getUUID())) {
-            sendOverlay(player, text("ready.already"));
+            sendOverlay(player, text(player, "ready.already"));
             return;
         }
 
@@ -1006,13 +983,13 @@ final class TeamLifeBindForgeManager {
             return;
         }
 
-        broadcastOverlay(server, text("ready.marked", player.getName().getString()));
+        broadcastOverlay(server, "ready.marked", player.getName().getString());
         evaluateReadyCountdown(server);
     }
 
     public void unready(ServerPlayer player) {
         if (!readyPlayers.remove(player.getUUID())) {
-            sendOverlay(player, text("ready.not_marked"));
+            sendOverlay(player, text(player, "ready.not_marked"));
             return;
         }
 
@@ -1021,7 +998,7 @@ final class TeamLifeBindForgeManager {
             return;
         }
 
-        broadcastOverlay(server, text("ready.unmarked", player.getName().getString()));
+        broadcastOverlay(server, "ready.unmarked", player.getName().getString());
         evaluateReadyCountdown(server);
     }
 
@@ -1251,10 +1228,16 @@ final class TeamLifeBindForgeManager {
         if (players.size() < roundTeams) {
             return text("match.need_players", roundTeams);
         }
-        if (playMode() != PlayMode.SUR) {
+        if (playMode() == PlayMode.SUR) {
+            SpawnPoint spawn = survivalSpawn(server);
+            players = players.stream().filter(player -> enterSurvival(player, spawn)).toList();
+            if (players.isEmpty()) return text("play.sur.restore_failed");
+        } else {
             for (ServerPlayer player : players) {
                 if (!saveBeforeLeavingSurvival(player)) return text("play.sur.save_failed");
             }
+            if (!resetBattleWorlds(server)) return text("match.arena_reset_failed");
+            matchWorld = resolveBattleOverworld(server);
         }
 
         cancelCountdown();
@@ -1266,7 +1249,6 @@ final class TeamLifeBindForgeManager {
         clearSpecialMatchVotes();
         clearRoundState();
         clearRoundOptions();
-        if (playMode() != PlayMode.SUR) rotateBattleSeed(server);
 
         activeMatchCenter = playMode() == PlayMode.SUR ? matchWorld.getRespawnData().pos() : selectMatchCenter(matchWorld);
         previousMatchCenter = activeMatchCenter;
@@ -1307,8 +1289,7 @@ final class TeamLifeBindForgeManager {
                 continue;
             }
             SpawnPoint randomized = playMode() == PlayMode.SUR ? base : randomizeAround(base, server);
-            if (playMode() == PlayMode.SUR) enterSurvival(player, randomized);
-            else preparePlayerForMatch(player);
+            if (playMode() != PlayMode.SUR) preparePlayerForMatch(player);
             if (playMode().encounter()) pve.starter(player);
             if (campaign.rules().matchMode() == com.teamlifebind.common.MatchMode.RANDOM_GRIMOIRE) magic.giveStarter(player);
             magic.sync(player);
@@ -1332,7 +1313,7 @@ final class TeamLifeBindForgeManager {
         }
 
         if (playMode().encounter()) pve.start();
-        broadcastImportantNotice(server, text("match.notice.start.title"));
+        broadcastImportantNotice(server, player -> text(player, "match.notice.start.title"));
         if (announceTeamAssignment) {
             announceTeams(result.teamByPlayer(), server);
         }
@@ -1394,7 +1375,7 @@ final class TeamLifeBindForgeManager {
         BlockState clickedState = world.getBlockState(clickedPos);
 
         if (clickedState.is(BlockTags.BEDS)) {
-            sendPlayerMessage(player, Component.literal(text("bed.personal_spawn_disabled")), true);
+            sendPlayerMessage(player, Component.literal(text(player, "bed.personal_spawn_disabled")), true);
             return InteractionResult.FAIL;
         }
 
@@ -1413,13 +1394,13 @@ final class TeamLifeBindForgeManager {
         }
 
         if (!engine.isRunning()) {
-            sendPlayerMessage(player, Component.literal(text("bed.place_only_in_match")), true);
+            sendPlayerMessage(player, Component.literal(text(player, "bed.place_only_in_match")), true);
             return InteractionResult.FAIL;
         }
 
         Integer team = engine.teamForPlayer(player.getUUID());
         if (team == null) {
-            sendPlayerMessage(player, Component.literal(text("bed.not_on_team")), true);
+            sendPlayerMessage(player, Component.literal(text(player, "bed.not_on_team")), true);
             return InteractionResult.FAIL;
         }
 
@@ -1429,12 +1410,12 @@ final class TeamLifeBindForgeManager {
                 stack.shrink(Math.min(2, stack.getCount()));
             }
             explode(world, placePos, player);
-            sendPlayerMessage(player, Component.literal(text("bed.wrong_team", ownerTeam != null ? teamLabel(ownerTeam) : text("scoreboard.value.none"))), true);
+            sendPlayerMessage(player, Component.literal(text(player, "bed.wrong_team", ownerTeam != null ? teamLabel(player, ownerTeam) : text(player, "scoreboard.value.none"))), true);
             return InteractionResult.FAIL;
         }
 
         if (hasActiveTeamBedOrPendingPlacement(team, serverOf(player))) {
-            sendPlayerMessage(player, Component.literal(text("bed.limit_reached")), true);
+            sendPlayerMessage(player, Component.literal(text(player, "bed.limit_reached")), true);
             return InteractionResult.FAIL;
         }
 
@@ -1470,16 +1451,17 @@ final class TeamLifeBindForgeManager {
         if (entity instanceof ServerPlayer deadPlayer) {
             if (playMode() == PlayMode.SUR) survivalProfiles.invalidate(deadPlayer);
             lockNoRespawnIfBlocked(deadPlayer);
-            handlePlayerDeath(deadPlayer);
+            handlePlayerDeath(deadPlayer, source);
             return;
         }
 
         if (playMode() != PlayMode.PVP || !(entity instanceof EnderDragon dragon) || campaign.rules().limitedRespawns()) return;
         Integer winner = campaign.dragonWinner(dragon, source);
         if (winner == null || engine.onTeamObjectiveCompleted(winner) == null || activeServer == null) return;
-        String finisher = source.getEntity() instanceof ServerPlayer player ? player.getScoreboardName() : teamLabel(winner);
-        stopInternal(activeServer, true, campaign.rules().dragonVictoryMode() == com.teamlifebind.common.DragonVictoryMode.CONTRIBUTION
-                ? text("campaign.win_reason.dragon_contribution") : text("match.win_reason.dragon", finisher));
+        String finisher = source.getEntity() instanceof ServerPlayer player ? player.getScoreboardName() : null;
+        boolean contribution = campaign.rules().dragonVictoryMode() == com.teamlifebind.common.DragonVictoryMode.CONTRIBUTION;
+        stopInternal(activeServer, true, viewer -> contribution ? text(viewer, "campaign.win_reason.dragon_contribution")
+                : text(viewer, "match.win_reason.dragon", finisher == null ? teamLabel(viewer, winner) : finisher));
     }
 
     public void onRespawn(ServerPlayer player) {
@@ -1498,7 +1480,7 @@ final class TeamLifeBindForgeManager {
         if (isRespawnLocked(player)) {
             player.setGameMode(GameType.SPECTATOR);
             teleport(player, resolveSpectatorSpawn(team, server));
-            setImportantNotice(player, text("player.eliminated.no_respawn"));
+            setImportantNotice(player, text(player, "player.eliminated.no_respawn"));
             return;
         }
 
@@ -1524,7 +1506,7 @@ final class TeamLifeBindForgeManager {
             ItemStack droppedStack = itemEntity.getItem().copy();
             itemEntity.discard();
             giveLobbyItemBack(player, droppedStack);
-            sendOverlay(player, text("lobby.item_locked"));
+            sendOverlay(player, text(player, "lobby.item_locked"));
             return;
         }
         if (owner instanceof ServerPlayer player && !player.isCreative() && itemEntity.getItem().is(TeamLifeBindForge.TEAM_BED_ITEM.get())) {
@@ -1562,7 +1544,7 @@ final class TeamLifeBindForgeManager {
         if (expiresAt != null && expiresAt >= tick) {
             supplyBoatDropConfirmUntil.remove(player.getUUID());
             itemEntity.discard();
-            sendOverlay(player, text("boat.discarded"));
+            sendOverlay(player, text(player, "boat.discarded"));
             return;
         }
 
@@ -1570,10 +1552,11 @@ final class TeamLifeBindForgeManager {
         ItemStack droppedStack = itemEntity.getItem().copy();
         itemEntity.discard();
         giveBoatBack(player, droppedStack);
-        sendOverlay(player, text("boat.drop_confirm"));
+        sendOverlay(player, text(player, "boat.drop_confirm"));
     }
 
     public void onServerTick(MinecraftServer server) {
+        battleWorlds.closeRetired();
         processPendingJoinSyncs(server);
         processPendingBedPlacements(server);
         processPendingBrokenTeamBedDrops(server);
@@ -1651,11 +1634,11 @@ final class TeamLifeBindForgeManager {
         Integer team = engine.teamForPlayer(player.getUUID());
         if (effectiveHealthSyncEnabled() && team != null) {
             lifeCurseTeamImmunityUntil.put(team, expiresAt);
-            sendPlayerMessage(player, Component.literal(text("life_curse.immunity_enabled")).withStyle(ChatFormatting.DARK_RED), false);
+            sendPlayerMessage(player, Component.literal(text(player, "life_curse.immunity_enabled")).withStyle(ChatFormatting.DARK_RED), false);
             return;
         }
         lifeCurseUntil.put(player.getUUID(), expiresAt);
-        sendPlayerMessage(player, Component.literal(text("life_curse.enabled")).withStyle(ChatFormatting.DARK_RED), false);
+        sendPlayerMessage(player, Component.literal(text(player, "life_curse.enabled")).withStyle(ChatFormatting.DARK_RED), false);
     }
 
     public void handleLifeCurseAttack(ServerPlayer attacker, ServerPlayer target, float finalDamage) {
@@ -2106,7 +2089,7 @@ final class TeamLifeBindForgeManager {
             ServerPlayer owner = server.getPlayerList().getPlayer(pending.ownerId());
             if (owner != null) {
                 consumeResidualPlacedTeamBedToken(owner, pending.hand());
-                sendOverlay(owner, text("bed.updated", teamLabel(pending.team())));
+                sendOverlay(owner, text(owner, "bed.updated", teamLabel(owner, pending.team())));
             }
             iterator.remove();
         }
@@ -2174,7 +2157,7 @@ final class TeamLifeBindForgeManager {
                     player.setGameMode(GameType.SPECTATOR);
                 }
                 if (secondsLeft != pending.lastShownSeconds()) {
-                    sendOverlay(player, text("respawn.wait", secondsLeft));
+                    sendOverlay(player, text(player, "respawn.wait", secondsLeft));
                 }
             }
             entry.setValue(new PendingRespawn(pending.team(), remainingTicks, secondsLeft));
@@ -2196,7 +2179,7 @@ final class TeamLifeBindForgeManager {
             if (player != null) {
                 enforceObservationLock(player, pending.spawnPoint());
                 if (secondsLeft != pending.lastShownSeconds()) {
-                    sendOverlay(player, text("match.observe.wait", secondsLeft));
+                    sendOverlay(player, text(player, "match.observe.wait", secondsLeft));
                 }
             }
             if (remainingTicks <= 0) {
@@ -2826,7 +2809,7 @@ final class TeamLifeBindForgeManager {
             return;
         }
 
-        String reason = readyFailureReason(server);
+        String reason = readyFailureReasonKey(server);
         if (reason != null) {
             broadcastOverlay(server, reason);
             cancelCountdown();
@@ -2839,7 +2822,7 @@ final class TeamLifeBindForgeManager {
         countdownTickBudget = 0;
 
         if (countdownRemainingSeconds <= 0) {
-            broadcastOverlay(server, Component.translatableWithFallback("tlb.ui.countdown", "", 0, READY_COUNTDOWN_SECONDS, text("play.mode."+playMode().name().toLowerCase(java.util.Locale.ROOT))));
+            broadcastCountdown(server, 0);
             cancelCountdown();
             List<ServerPlayer> players = new ArrayList<>(server.getPlayerList().getPlayers());
             preparedTeamAssignments.clear();
@@ -2860,7 +2843,7 @@ final class TeamLifeBindForgeManager {
         }
 
         if (countdownRemainingSeconds <= 5 || countdownRemainingSeconds % 5 == 0) {
-            broadcastOverlay(server, Component.translatableWithFallback("tlb.ui.countdown", text("ready.countdown_tick", countdownRemainingSeconds), countdownRemainingSeconds, READY_COUNTDOWN_SECONDS, text("play.mode."+playMode().name().toLowerCase(java.util.Locale.ROOT))));
+            broadcastCountdown(server, countdownRemainingSeconds);
         }
         if (countdownRemainingSeconds <= 5) {
             playReadyCountdownSound(server, countdownRemainingSeconds);
@@ -2874,7 +2857,7 @@ final class TeamLifeBindForgeManager {
             return;
         }
 
-        String reason = readyFailureReason(server);
+        String reason = readyFailureReasonKey(server);
         if (reason != null) {
             if (countdownRemainingSeconds >= 0) {
                 broadcastOverlay(server, reason);
@@ -2889,7 +2872,7 @@ final class TeamLifeBindForgeManager {
 
         countdownRemainingSeconds = READY_COUNTDOWN_SECONDS;
         countdownTickBudget = 0;
-        broadcastOverlay(server, text("ready.countdown_started"));
+        broadcastOverlay(server, "ready.countdown_started");
     }
 
     private void processTeamModePhase(MinecraftServer server) {
@@ -2902,7 +2885,7 @@ final class TeamLifeBindForgeManager {
             return;
         }
 
-        String reason = readyFailureReason(server);
+        String reason = readyFailureReasonKey(server);
         if (reason != null) {
             broadcastOverlay(server, reason);
             cancelPreMatchPhase();
@@ -2936,7 +2919,7 @@ final class TeamLifeBindForgeManager {
             return;
         }
 
-        String reason = readyFailureReason(server);
+        String reason = readyFailureReasonKey(server);
         if (reason != null) {
             broadcastOverlay(server, reason);
             cancelPreMatchPhase();
@@ -2960,15 +2943,15 @@ final class TeamLifeBindForgeManager {
         preMatchRemainingSeconds--;
     }
 
-    private String readyFailureReason(MinecraftServer server) {
+    private String readyFailureReasonKey(MinecraftServer server) {
         List<ServerPlayer> online = server.getPlayerList().getPlayers();
         if (online.size() < (playMode().cooperative() ? 1 : teamCount)) {
-            return text("ready.countdown_cancel_players");
+            return "ready.countdown_cancel_players";
         }
 
         for (ServerPlayer player : online) {
             if (!readyPlayers.contains(player.getUUID())) {
-                return text("ready.countdown_cancel_unready");
+                return "ready.countdown_cancel_unready";
             }
         }
         return null;
@@ -2979,7 +2962,7 @@ final class TeamLifeBindForgeManager {
         countdownTickBudget = 0;
     }
 
-    private void handlePlayerDeath(ServerPlayer deadPlayer) {
+    private void handlePlayerDeath(ServerPlayer deadPlayer, DamageSource source) {
         pendingMatchObservations.remove(deadPlayer.getUUID());
         DeathResult result = engine.onPlayerDeath(deadPlayer.getUUID());
         if (!result.triggered()) {
@@ -2994,9 +2977,11 @@ final class TeamLifeBindForgeManager {
             return;
         }
 
-        campaign.wipe(result.team(), effectiveNoRespawnEnabled() && noRespawnDimensions.contains(deadPlayer.level().dimension())
+        var wipe = campaign.wipe(result.team(), effectiveNoRespawnEnabled() && noRespawnDimensions.contains(deadPlayer.level().dimension())
                 && campaign.rules().limitedRespawns());
-        notifyTeamWiped(server, result.team(), result.victims());
+        Component cause = source == null ? Component.translatable("death.attack.generic", deadPlayer.getDisplayName())
+            : source.getLocalizedDeathMessage(deadPlayer);
+        notifyTeamWiped(server, result.victims(), wipe, cause);
 
         for (UUID victimId : result.victims()) {
             if (victimId.equals(deadPlayer.getUUID())) {
@@ -3011,7 +2996,7 @@ final class TeamLifeBindForgeManager {
         }
     }
 
-    private void stopInternal(MinecraftServer server, boolean byWin, String reason) {
+    private void stopInternal(MinecraftServer server, boolean byWin, Function<ServerPlayer, String> reason) {
         if (playMode() == PlayMode.SUR) for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             if (engine.teamForPlayer(player.getUUID()) != null && player.isAlive() && !player.isSpectator() && survivalDimension(player.level().dimension())) {
                 player.closeContainer();
@@ -3026,7 +3011,7 @@ final class TeamLifeBindForgeManager {
         if (byWin) {
             Integer winner = engine.winnerTeam();
             if (winner != null) {
-                broadcastImportantNotice(server, text("match.win", teamLabel(winner), reason));
+                broadcastImportantNotice(server, player -> text(player, "match.win", teamLabel(player, winner), reason.apply(player)));
             }
         }
 
@@ -3039,10 +3024,7 @@ final class TeamLifeBindForgeManager {
         teamModeVoteCooldownUntil.clear();
         pendingPartyJoinIds.clear();
         clearRoundState();
-        if (playMode() != PlayMode.SUR) {
-            teleportAllToLobby(server);
-            resetBattleDimensionData(server);
-        }
+        if (playMode() != PlayMode.SUR) teleportAllToLobby(server);
     }
 
     private void clearRoundState() {
@@ -3091,39 +3073,6 @@ final class TeamLifeBindForgeManager {
         autoNetherPortalsSpawned = false;
         supplyDropsSpawned = false;
         generatedPortalSites.clear();
-    }
-
-    private void resetBattleDimensionData(MinecraftServer server) {
-        for (ResourceKey<Level> key : BATTLE_DIMENSIONS) {
-            Path folder = server.getWorldPath(LevelResource.ROOT)
-                    .resolve("dimensions")
-                    .resolve(key.identifier().getNamespace())
-                    .resolve(key.identifier().getPath());
-            try {
-                deleteDirectory(folder);
-            } catch (IOException ex) {
-                TeamLifeBindForge.LOGGER.warn("Failed to reset battle dimension folder {}", folder, ex);
-            }
-        }
-    }
-
-    private void deleteDirectory(Path root) throws IOException {
-        if (root == null || !Files.exists(root)) {
-            return;
-        }
-        Files.walkFileTree(root, new SimpleFileVisitor<>() {
-            @Override
-            public @NotNull FileVisitResult visitFile(@NotNull Path file, @NotNull BasicFileAttributes attrs) throws IOException {
-                Files.deleteIfExists(file);
-                return FileVisitResult.CONTINUE;
-            }
-
-            @Override
-            public @NotNull FileVisitResult postVisitDirectory(@NotNull Path dir, @Nullable IOException exc) throws IOException {
-                Files.deleteIfExists(dir);
-                return FileVisitResult.CONTINUE;
-            }
-        });
     }
 
     private boolean acquireTeamWipeGuard(int team) {
@@ -3196,17 +3145,25 @@ final class TeamLifeBindForgeManager {
         return new SpawnPoint(Level.OVERWORLD, server.overworld().getRespawnData().pos());
     }
 
-    private void enterSurvival(ServerPlayer player, SpawnPoint spawn) {
+    private boolean enterSurvival(ServerPlayer player, SpawnPoint spawn) {
         ResourceKey<Level> dimension = player.level().dimension();
         // Vanilla playerdata is authoritative if the player is already in a normal world.
-        if (!dimension.equals(LOBBY_OVERWORLD_KEY) && !BATTLE_DIMENSIONS.contains(dimension)) return;
-        if (survivalProfiles.restore(player)) {
+        if (!dimension.equals(LOBBY_OVERWORLD_KEY) && !BATTLE_DIMENSIONS.contains(dimension)) return true;
+        SurvivalRestoreResult restored = survivalProfiles.restore(player);
+        if (restored == SurvivalRestoreResult.RESTORED) {
             player.setGameMode(GameType.SURVIVAL);
-            return;
+            magic.refreshBooks(player);
+            return true;
         }
-        if (spawn == null) spawn = survivalSpawn(serverOf(player));
-        teleport(player, spawn);
-        if (survivalDimension(player.level().dimension())) preparePlayerForMatch(player);
+        if (restored == SurvivalRestoreResult.MISSING) {
+            if (spawn == null) spawn = survivalSpawn(serverOf(player));
+            if (teleport(player, spawn) && survivalDimension(player.level().dimension())) {
+                preparePlayerForMatch(player);
+                return true;
+            }
+        }
+        sendPlayerMessage(player, Component.literal(text(player, "play.sur.restore_failed")), false);
+        return false;
     }
 
     private void applySurvivalHealth(ServerPlayer player) {
@@ -3227,8 +3184,7 @@ final class TeamLifeBindForgeManager {
                     String result = start(server);
                     if (engine.isRunning()) startSurvivalOnJoin = false;
                     else sendPlayerMessage(player, Component.literal(result), false);
-                }
-                if (!engine.isRunning()) enterSurvival(player, survivalSpawn(server));
+                } else enterSurvival(player, survivalSpawn(server));
             } else {
                 teleportToLobby(player);
                 sendPlayerMessage(player, Component.literal(text(player, "lobby.guide")), false);
@@ -3237,6 +3193,12 @@ final class TeamLifeBindForgeManager {
         }
 
         Integer team = engine.teamForPlayer(player.getUUID());
+        if (team == null && playMode() == PlayMode.SUR && campaign.survivalAdmission()) {
+            if (!enterSurvival(player, resolveRespawn(1, server))) return;
+            engine.addCooperativePlayer(player.getUUID());
+            campaign.join(player);
+            team = engine.teamForPlayer(player.getUUID());
+        }
         if (team == null) {
             moveUnassignedPlayerToSpectator(player, server);
             return;
@@ -3256,7 +3218,7 @@ final class TeamLifeBindForgeManager {
             if (!sessionDimension(player.level().dimension())) {
                 teleport(player, resolveSpectatorSpawn(pending.team(), server));
             }
-            sendOverlay(player, text("respawn.wait", Math.max(1, (pending.remainingTicks() + 19) / 20)));
+            sendOverlay(player, text(player, "respawn.wait", Math.max(1, (pending.remainingTicks() + 19) / 20)));
             return;
         }
 
@@ -3264,12 +3226,15 @@ final class TeamLifeBindForgeManager {
         if (observation != null) {
             player.setGameMode(GameType.SURVIVAL);
             enforceObservationLock(player, observation.spawnPoint());
-            sendOverlay(player, text("match.observe.wait", Math.max(1, (observation.remainingTicks() + 19) / 20)));
+            sendOverlay(player, text(player, "match.observe.wait", Math.max(1, (observation.remainingTicks() + 19) / 20)));
             return;
         }
 
         if (playMode() == PlayMode.SUR) {
-            enterSurvival(player, resolveRespawn(team, server));
+            if (!enterSurvival(player, resolveRespawn(team, server))) {
+                player.setGameMode(GameType.SPECTATOR);
+                return;
+            }
             applySurvivalHealth(player);
             sendPlayerMessage(player, Component.literal(text(player, "play.sur.joined")), false);
             return;
@@ -3286,7 +3251,7 @@ final class TeamLifeBindForgeManager {
     private void moveUnassignedPlayerToSpectator(ServerPlayer player, MinecraftServer server) {
         preparePlayerForSpectator(player);
         teleport(player, resolveSpectatorSpawn(server));
-        sendPlayerMessage(player, Component.literal(text("player.unassigned_spectator")), false);
+        sendPlayerMessage(player, Component.literal(text(player, "player.unassigned_spectator")), false);
     }
 
     private SpawnPoint resolveSpectatorSpawn(Integer team, MinecraftServer server) {
@@ -3384,6 +3349,7 @@ final class TeamLifeBindForgeManager {
     }
 
     private ResourceKey<Level> resolvePortalRedirect(ResourceKey<Level> from, ResourceKey<Level> to) {
+        if (playMode() == PlayMode.SUR) return null;
         if (engine.isRunning()) {
             if (from.equals(BATTLE_OVERWORLD_KEY) && to.equals(Level.NETHER)) {
                 return BATTLE_NETHER_KEY;
@@ -3549,7 +3515,7 @@ final class TeamLifeBindForgeManager {
         campaign.acknowledgePendingRespawn(player.getUUID());
         player.setGameMode(GameType.SPECTATOR);
         teleport(player, resolveSpectatorSpawn(team, server));
-        sendOverlay(player, text("respawn.wait", RESPAWN_COUNTDOWN_SECONDS));
+        sendOverlay(player, text(player, "respawn.wait", RESPAWN_COUNTDOWN_SECONDS));
     }
 
     private void beginMatchObservation(ServerPlayer player, SpawnPoint spawnPoint) {
@@ -3564,7 +3530,7 @@ final class TeamLifeBindForgeManager {
             return;
         }
         playSound(player, "minecraft:entity.player.levelup", 1.2F);
-        sendOverlay(player, text("match.observe.ready"));
+        sendOverlay(player, text(player, "match.observe.ready"));
     }
 
     private void completePendingRespawn(ServerPlayer player, int team, MinecraftServer server) {
@@ -3582,7 +3548,7 @@ final class TeamLifeBindForgeManager {
         player.setGameMode(GameType.SURVIVAL);
         grantRespawnInvulnerability(player);
         WorldVfx.player(player, WorldVfxPayload.Kind.REVIVE, 1.8F);
-        sendOverlay(player, text("respawn.ready"));
+        sendOverlay(player, text(player, "respawn.ready"));
     }
 
     private Integer pendingRespawnSeconds(ServerPlayer player, MinecraftServer server) {
@@ -3608,7 +3574,7 @@ final class TeamLifeBindForgeManager {
     }
 
     private void processTimedMatchState(MinecraftServer server) {
-        if (server == null || !engine.isRunning() || matchStartTick < 0L) {
+        if (server == null || playMode() == PlayMode.SUR || !engine.isRunning() || matchStartTick < 0L) {
             return;
         }
         long elapsedTicks = Math.max(0L, sharedStateTick - matchStartTick);
@@ -3883,18 +3849,18 @@ final class TeamLifeBindForgeManager {
     }
 
     @SuppressWarnings("resource")
-    private void teleport(ServerPlayer player, SpawnPoint point) {
+    private boolean teleport(ServerPlayer player, SpawnPoint point) {
         MinecraftServer server = serverOf(player);
         if (server == null) {
-            return;
+            return false;
         }
 
         ServerLevel targetWorld = server.getLevel(point.worldKey());
         if (targetWorld == null) {
-            return;
+            return false;
         }
 
-        player.teleportTo(targetWorld, point.pos().getX() + 0.5D, point.pos().getY(), point.pos().getZ() + 0.5D, Set.of(), player.getYRot(), player.getXRot(), false);
+        return player.teleportTo(targetWorld, point.pos().getX() + 0.5D, point.pos().getY(), point.pos().getZ() + 0.5D, Set.of(), player.getYRot(), player.getXRot(), false);
     }
 
     private void enforceObservationLock(ServerPlayer player, SpawnPoint spawnPoint) {
@@ -4049,7 +4015,7 @@ final class TeamLifeBindForgeManager {
         if (!dimension.equals(Level.END) && !dimension.equals(BATTLE_END_KEY)) {
             return;
         }
-        sendPlayerMessage(player, Component.literal(text("end_totem.warning")).withStyle(ChatFormatting.RED), false);
+        sendPlayerMessage(player, Component.literal(text(player, "end_totem.warning")).withStyle(ChatFormatting.RED), false);
     }
 
     private void sendPlayerMessage(ServerPlayer player, Component message, boolean overlay) {
@@ -4059,16 +4025,19 @@ final class TeamLifeBindForgeManager {
         player.sendSystemMessage(message, overlay);
     }
 
-    private void broadcastOverlay(MinecraftServer server,Component message){
-        if(server!=null&&message!=null)for(ServerPlayer player:server.getPlayerList().getPlayers())player.sendSystemMessage(message,true);
+    private void broadcastCountdown(MinecraftServer server, int seconds) {
+        String modeKey = "play.mode." + playMode().name().toLowerCase(Locale.ROOT);
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            String fallback = seconds == 0 ? "" : text(player, "ready.countdown_tick", seconds);
+            sendPlayerMessage(player, Component.translatableWithFallback("tlb.ui.countdown", fallback,
+                    seconds, READY_COUNTDOWN_SECONDS, text(player, modeKey)), true);
+        }
     }
 
-    private void broadcastOverlay(MinecraftServer server, String message) {
-        if (server == null || message == null || message.isBlank()) {
-            return;
-        }
+    private void broadcastOverlay(MinecraftServer server, String key, Object... args) {
+        if (server == null) return;
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-            sendOverlay(player, message);
+            sendOverlay(player, text(player, key, args));
         }
     }
 
@@ -4101,15 +4070,6 @@ final class TeamLifeBindForgeManager {
         sendOverlay(player, message);
     }
 
-    private void broadcastImportantNotice(MinecraftServer server, String message) {
-        if (server == null || message == null || message.isBlank()) {
-            return;
-        }
-        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-            setImportantNotice(player, message);
-        }
-    }
-
     private void broadcastImportantNotice(MinecraftServer server, Function<ServerPlayer, String> messageFactory) {
         if (server == null || messageFactory == null) {
             return;
@@ -4135,17 +4095,22 @@ final class TeamLifeBindForgeManager {
         }
     }
 
-    private void notifyTeamWiped(MinecraftServer server, int team, List<UUID> victims) {
+    private void notifyTeamWiped(MinecraftServer server, List<UUID> victims,
+                                 com.teamlifebind.common.RoundCampaignState.WipeResult wipe, Component cause) {
         if (server == null || victims == null || victims.isEmpty()) {
             return;
         }
-        String message = text("match.life_bind_wipe");
         for (UUID victimId : victims) {
             ServerPlayer player = server.getPlayerList().getPlayer(victimId);
             if (player == null) {
                 continue;
             }
-            setImportantNotice(player, message);
+            boolean locked = isRespawnLocked(player) || effectiveNoRespawnEnabled() && noRespawnDimensions.contains(player.level().dimension());
+            String outcome = text(player, wipe.outcomeKey(campaign.rules().limitedRespawns(), locked), wipe.remainingRespawnCredits());
+            setImportantNotice(player, outcome);
+            player.sendSystemMessage(Component.literal(text(player, "match.notice.team_wipe.title") + " · ")
+                .append(cause == null ? Component.literal(text(player, "match.wipe.disconnect")) : cause)
+                .append(" · " + outcome));
         }
     }
 
@@ -4405,29 +4370,29 @@ final class TeamLifeBindForgeManager {
     private String respawnStatusText(ServerPlayer player, MinecraftServer server) {
         Integer countdown = pendingRespawnSeconds(player, server);
         if (countdown != null) {
-            return text("scoreboard.respawn.countdown", countdown);
+            return text(player, "scoreboard.respawn.countdown", countdown);
         }
         if (isRespawnLocked(player)) {
-            return text("scoreboard.respawn.locked");
+            return text(player, "scoreboard.respawn.locked");
         }
-        return text("scoreboard.respawn.ready");
+        return text(player, "scoreboard.respawn.ready");
     }
 
     private String dimensionLabel(ServerPlayer player) {
         if (player == null || !(player.level() instanceof ServerLevel world)) {
-            return text("scoreboard.dimension.unknown");
+            return text(player, "scoreboard.dimension.unknown");
         }
         ResourceKey<Level> worldKey = world.dimension();
         if (worldKey.equals(Level.NETHER) || worldKey.equals(BATTLE_NETHER_KEY)) {
-            return text("scoreboard.dimension.nether");
+            return text(player, "scoreboard.dimension.nether");
         }
         if (worldKey.equals(Level.END) || worldKey.equals(BATTLE_END_KEY)) {
-            return text("scoreboard.dimension.end");
+            return text(player, "scoreboard.dimension.end");
         }
         if (worldKey.equals(Level.OVERWORLD) || worldKey.equals(LOBBY_OVERWORLD_KEY) || worldKey.equals(BATTLE_OVERWORLD_KEY)) {
-            return text("scoreboard.dimension.overworld");
+            return text(player, "scoreboard.dimension.overworld");
         }
-        return text("scoreboard.dimension.unknown");
+        return text(player, "scoreboard.dimension.unknown");
     }
 
     public void openLobbyMenu(ServerPlayer player) {
@@ -4547,6 +4512,9 @@ final class TeamLifeBindForgeManager {
     public void magicList(ServerPlayer player) {
         var snapshot = magic.state().snapshot(player.getUUID(), magicTick());
         player.sendSystemMessage(Component.literal(text(player, "magic.list.header", snapshot.mana(), snapshot.maxMana())));
+        if (snapshot.learned().isEmpty() && playMode() == PlayMode.SUR) {
+            player.sendSystemMessage(Component.literal(text(player, "magic.sur.explore")));
+        }
         for (int i = 0; i < snapshot.learned().size(); i++) {
             var spell = com.teamlifebind.common.SpellCatalogue.byId(snapshot.learned().get(i));
             player.sendSystemMessage(Component.literal(text(player, "magic.menu.slot", i + 1,
@@ -5122,6 +5090,11 @@ final class TeamLifeBindForgeManager {
         boolean specialVotePhase = preMatchSpecialVotePhase;
         String stateKey = currentLobbyStateKey();
         decorateLobbyMenuFrame(inventory);
+        if (canManage && !hasActiveMatchSession() && playMode() == PlayMode.RG) {
+            inventory.setItem(51, createMenuButton("rg_replay", Items.NAME_TAG, text(player, "rg.replay.input"),
+                List.of(Component.literal(text(player, "rg.replay.next", pve.rogue().nextCode().isEmpty()
+                    ? text(player, "rg.replay.fresh") : pve.rogue().nextCode())))));
+        }
         if (canManageMatch(player)) inventory.setItem(52, createMenuButton("campaign", Items.BEACON,
                 text(player, "campaign.menu.title"), campaign.rulesLore(player)));
         inventory.setItem(LOBBY_MENU_RULES_SLOT, createMenuButton(
@@ -5178,8 +5151,7 @@ final class TeamLifeBindForgeManager {
                         text(player, "menu.button.language"),
                         List.of(
                                 Component.literal(text(player, "menu.value.language", effectiveLanguageCode(player))).withStyle(ChatFormatting.YELLOW),
-                                Component.literal(text(player, "menu.info.language_options", availableLanguageSummary())).withStyle(ChatFormatting.GRAY),
-                                Component.literal(text(player, "menu.action.adjust_cycle")).withStyle(ChatFormatting.GRAY)
+                                Component.literal(text(player, "menu.info.language.game")).withStyle(ChatFormatting.GRAY)
                         )
                 )
         );
@@ -5632,6 +5604,7 @@ final class TeamLifeBindForgeManager {
             case MENU_ACTION_HELP -> sendCommandHelp(player);
             case MENU_ACTION_RULES -> sendRules(player);
             case "campaign" -> { campaign.openMenu(player); return; }
+            case "rg_replay" -> { replayCommand(player, null); return; }
             case MENU_ACTION_PACE, MENU_ACTION_TOTEM_BALANCE -> {
                 if (!canManageMatch(player)) {
                     sendPlayerMessage(player, Component.literal(text(player, "command.no_permission")).withStyle(ChatFormatting.RED), false);
@@ -5650,21 +5623,7 @@ final class TeamLifeBindForgeManager {
                     savePersistentSettings();
                 }
             }
-            case MENU_ACTION_LANGUAGE -> {
-                if (cycleLanguage(player, decrement)) {
-                    sendPlayerMessage(
-                            player,
-                            Component.literal(text(player, "command.language.updated", effectiveLanguageCode(player))).withStyle(ChatFormatting.GREEN),
-                            false
-                    );
-                } else {
-                    sendPlayerMessage(
-                            player,
-                            Component.literal(text(player, "command.language.invalid", availableLanguageSummary())).withStyle(ChatFormatting.RED),
-                            false
-                    );
-                }
-            }
+            case MENU_ACTION_LANGUAGE -> sendPlayerMessage(player, Component.literal(text(player, "menu.info.language.game")), false);
             case MENU_ACTION_SPECIAL_HEALTH -> updateSpecialHealthVote(player, decrement);
             case MENU_ACTION_SPECIAL_HEALTH_SYNC -> updateSpecialBooleanVote(
                     player,
@@ -5930,7 +5889,6 @@ final class TeamLifeBindForgeManager {
         }
         languageCache.clear();
         language = resolveLanguageForCode(configuredLanguageCode);
-        loadPlayerLanguageCodes(baseDirectory.resolve("player-languages.properties"));
         refreshLocalizedUiState();
     }
 
@@ -5938,13 +5896,10 @@ final class TeamLifeBindForgeManager {
         if (server == null) {
             return;
         }
-        for (ResourceKey<Level> key : Set.of(LOBBY_OVERWORLD_KEY, BATTLE_OVERWORLD_KEY, BATTLE_NETHER_KEY, BATTLE_END_KEY, Level.OVERWORLD, Level.NETHER, Level.END)) {
+        for (ResourceKey<Level> key : Set.of(LOBBY_OVERWORLD_KEY, BATTLE_OVERWORLD_KEY, BATTLE_NETHER_KEY, BATTLE_END_KEY)) {
             ServerLevel world = server.getLevel(key);
             if (world != null) {
-                world.getGameRules().set(GameRules.LOCATOR_BAR, false, server);
                 world.getGameRules().set(GameRules.SHOW_ADVANCEMENT_MESSAGES, advancementsEnabled, server);
-                world.getGameRules().set(GameRules.SHOW_DEATH_MESSAGES, false, server);
-                world.getGameRules().set(GameRules.IMMEDIATE_RESPAWN, true, server);
             }
         }
     }
@@ -6325,48 +6280,6 @@ final class TeamLifeBindForgeManager {
         });
     }
 
-    private void loadPlayerLanguageCodes(Path configPath) {
-        playerLanguageCodes.clear();
-        if (configPath == null || !Files.exists(configPath)) {
-            return;
-        }
-        Properties properties = new Properties();
-        try (Reader reader = Files.newBufferedReader(configPath, StandardCharsets.UTF_8)) {
-            properties.load(reader);
-        } catch (IOException ex) {
-            TeamLifeBindForge.LOGGER.warn("Failed to read player language config {}", configPath, ex);
-            return;
-        }
-        for (String rawPlayerId : properties.stringPropertyNames()) {
-            try {
-                UUID playerId = UUID.fromString(rawPlayerId);
-                String normalized = normalizeLanguageCode(properties.getProperty(rawPlayerId));
-                if (normalized == null || normalized.equals(configuredLanguageCode) || !availableLanguageCodes.contains(normalized)) {
-                    continue;
-                }
-                playerLanguageCodes.put(playerId, normalized);
-            } catch (IllegalArgumentException ignored) {
-                // Skip invalid UUID entries.
-            }
-        }
-    }
-
-    private void savePlayerLanguageCodes() {
-        Path configPath = configDirectory().resolve("player-languages.properties");
-        Properties properties = new Properties();
-        for (Map.Entry<UUID, String> entry : playerLanguageCodes.entrySet()) {
-            properties.setProperty(entry.getKey().toString(), entry.getValue());
-        }
-        try {
-            Files.createDirectories(configPath.getParent());
-            try (Writer writer = Files.newBufferedWriter(configPath, StandardCharsets.UTF_8)) {
-                properties.store(writer, "TeamLifeBind per-player language overrides");
-            }
-        } catch (IOException ex) {
-            TeamLifeBindForge.LOGGER.warn("Failed to write player language config {}", configPath, ex);
-        }
-    }
-
     private String readConfiguredLanguageCode(Path configPath) {
         if (configPath == null) {
             return TeamLifeBindLanguage.DEFAULT_LANGUAGE;
@@ -6457,26 +6370,35 @@ final class TeamLifeBindForgeManager {
         return player == null ? null : player.getAttribute(Attributes.MAX_HEALTH);
     }
 
-    private void rotateBattleSeed(MinecraftServer server) {
-        battleSeed = random.nextLong();
+    private boolean resetBattleWorlds(MinecraftServer server) {
+        long newSeed = random.nextLong();
+        var registry = server.registryAccess().lookupOrThrow(Registries.LEVEL_STEM);
+        Map<ResourceKey<Level>, LevelStem> definitions = new LinkedHashMap<>();
+        for (ResourceKey<Level> key : BATTLE_DIMENSIONS) {
+            LevelStem original = registry.getValue(key.identifier());
+            if (original == null) return false;
+            ChunkGenerator generator = original.generator();
+            if (generator instanceof RoundSeededNoiseChunkGenerator template) {
+                var fresh = new RoundSeededNoiseChunkGenerator(template.getBiomeSource(), template.generatorSettings(), template.seedOffset());
+                fresh.setRoundSeed(newSeed, server.registryAccess());
+                generator = fresh;
+            }
+            definitions.put(key, new LevelStem(original.type(), generator));
+        }
+        var access = (ArenaServerAccess) server;
+        if (!battleWorlds.replace(server, access.tlb$levels(), access.tlb$worldExecutor(), definitions, newSeed,
+                server::markWorldsDirty,
+                level -> net.minecraftforge.event.level.LevelEvent.Unload.BUS.post(new net.minecraftforge.event.level.LevelEvent.Unload(level)),
+                level -> net.minecraftforge.event.level.LevelEvent.Load.BUS.post(new net.minecraftforge.event.level.LevelEvent.Load(level)))) return false;
+        battleSeed = newSeed;
         savePersistentSettings();
-        applyBattleSeed(server);
+        applyManagedWorldRules(server);
+        return true;
     }
 
-    private void applyBattleSeed(MinecraftServer server) {
-        if (server == null) {
-            return;
-        }
-        for (ResourceKey<Level> key : BATTLE_DIMENSIONS) {
-            ServerLevel world = server.getLevel(key);
-            if (world == null) {
-                continue;
-            }
-            ChunkGenerator generator = world.getChunkSource().getGenerator();
-            if (generator instanceof RoundSeededNoiseChunkGenerator seededGenerator) {
-                seededGenerator.setRoundSeed(battleSeed, world.registryAccess());
-            }
-        }
+    void onServerStopped() {
+        battleWorlds.serverStopped();
+        activeServer = null;
     }
 
     private String resolvePlayerTeamLabel(ServerPlayer player) {
@@ -6500,14 +6422,14 @@ final class TeamLifeBindForgeManager {
         List<Integer> teams = new ArrayList<>(byTeam.keySet());
         Collections.sort(teams);
         for (int team : teams) {
-            Component message = Component.literal(text("match.team_announcement", teamLabel(team), String.join(", ", byTeam.get(team)))).withStyle(ChatFormatting.AQUA);
+            String members = String.join(", ", byTeam.get(team));
             for (Map.Entry<UUID, Integer> entry : assignments.entrySet()) {
                 if (!entry.getValue().equals(team)) {
                     continue;
                 }
                 ServerPlayer player = server.getPlayerList().getPlayer(entry.getKey());
                 if (player != null) {
-                    sendPlayerMessage(player, message, false);
+                    sendPlayerMessage(player, Component.literal(text(player, "match.team_announcement", teamLabel(player, team), members)).withStyle(ChatFormatting.AQUA), false);
                 }
             }
         }
@@ -6687,6 +6609,7 @@ final class TeamLifeBindForgeManager {
     boolean campaignScoutHud(ServerPlayer player) { return campaign.hasScoutHud(player); }
     boolean campaignRunning() { return engine.isRunning(); }
     boolean campaignSessionActive() { return hasActiveMatchSession(); }
+    boolean replayCommand(ServerPlayer player, String code) { return pve.rogue().replay(player, code); }
     boolean campaignCanManage(ServerPlayer player) { return canManageMatch(player); }
     void campaignSaveSettings() { savePersistentSettings(); }
     Map<UUID, Integer> campaignAssignments() { return engine.assignments(); }
@@ -6752,9 +6675,9 @@ final class TeamLifeBindForgeManager {
     }
     boolean campaignTeamWipe(int team, boolean permanent) {
         if (!engine.isRunning() || !acquireTeamWipeGuard(team)) return false;
-        campaign.wipe(team, permanent);
+        var wipe = campaign.wipe(team, permanent);
         List<UUID> victims = engine.assignments().entrySet().stream().filter(entry -> entry.getValue() == team).map(Map.Entry::getKey).toList();
-        notifyTeamWiped(activeServer, team, victims);
+        notifyTeamWiped(activeServer, victims, wipe, null);
         for (UUID id : victims) {
             ServerPlayer player = activeServer.getPlayerList().getPlayer(id);
             if (player == null && playMode() == PlayMode.SUR) survivalProfiles.markOfflineDeath(activeServer, id);
@@ -6766,10 +6689,10 @@ final class TeamLifeBindForgeManager {
     void campaignFinish(Integer team, boolean draw) {
         if (!engine.isRunning()) return;
         if (draw) {
-            if (playMode().encounter()) pve.presentFailure(); else broadcastImportantNotice(activeServer, text("campaign.draw"));
-            stopInternal(activeServer, false, "");
+            if (playMode().encounter()) pve.presentFailure(); else broadcastImportantNotice(activeServer, player -> text(player, "campaign.draw"));
+            stopInternal(activeServer, false, null);
         }
-        else if (team != null && engine.onTeamObjectiveCompleted(team) != null) stopInternal(activeServer, true, text("campaign.victory", team));
+        else if (team != null && engine.onTeamObjectiveCompleted(team) != null) stopInternal(activeServer, true, player -> text(player, "campaign.victory", team));
     }
     void campaignSupplyClaim(int team) { campaign.supplyClaimed(team); }
     void campaignSupplyIntel(int team) {
@@ -6813,7 +6736,7 @@ final class TeamLifeBindForgeManager {
             }
         return true;
     }
-    private boolean survivalDimension(ResourceKey<Level> dimension) {
+    boolean survivalDimension(ResourceKey<Level> dimension) {
         return dimension.equals(Level.OVERWORLD) || dimension.equals(Level.NETHER) || dimension.equals(Level.END);
     }
     private boolean sessionDimension(ResourceKey<Level> dimension) {

@@ -1,0 +1,1 @@
+execute if block ~ ~0 ~ minecraft:spruce_sapling unless entity @s[gamemode=creative] if items entity @s weapon.offhand minecraft:spruce_sapling run item modify entity @s weapon.offhand teamlifebind:consume_one

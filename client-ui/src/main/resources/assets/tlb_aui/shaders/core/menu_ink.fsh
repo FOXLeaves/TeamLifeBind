@@ -53,8 +53,13 @@ void main() {
     float side = mix(q.x, q.y, Motion.x);
     float crest = axis + (swell - .5) * .32 + (ripple - .5) * .035
         + sin(side * 15.0 + Screen.w * 1.7) * .018;
+    // Keep both pages legible through the middle of a short content change.
+    // A wider overscan on open/close still clears the outermost wave crests.
     float eased = raw * raw * (3.0 - 2.0 * raw);
-    float d = mix(-.23, 1.23, eased) - crest;
+    float travel = Motion.z > 1.5 && Motion.z < 2.5
+        ? mix(-.23, 1.23, raw)
+        : mix(-.23, 1.23, eased);
+    float d = travel - crest;
     float aa = max(fwidth(d) * 1.6, 0.0004);
     float blend = smoothstep(-aa, aa, d);
     float proximity = exp(-abs(d) * 22.0);

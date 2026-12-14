@@ -1,0 +1,48 @@
+{
+  "description": {
+    "translate": "enchantment.teamlifebind.wind_requiem",
+    "fallback": "风葬"
+  },
+  "supported_items": "#minecraft:swords",
+  "weight": 1,
+  "max_level": 1,
+  "min_cost": {
+    "base": 9,
+    "per_level_above_first": 0
+  },
+  "max_cost": {
+    "base": 35,
+    "per_level_above_first": 0
+  },
+  "anvil_cost": 2,
+  "slots": [
+    "mainhand"
+  ],
+  "effects": {
+    "minecraft:post_attack": [
+      {
+        "enchanted": "attacker",
+        "affected": "victim",
+        "effect": {
+          "type": "minecraft:apply_mob_effect",
+          "to_apply": "minecraft:wind_charged",
+          "min_duration": 10,
+          "max_duration": 10,
+          "min_amplifier": 0,
+          "max_amplifier": 0
+        },
+        "requirements": {
+          "type": "minecraft:damage_source_properties",
+          "predicate": {
+            "is_direct": true
+          }
+        }
+      }
+    ]
+  },
+  "exclusive_set": [
+    "teamlifebind:adder_fang",
+    "teamlifebind:ashen_scar",
+    "teamlifebind:hushed_blade"
+  ]
+}

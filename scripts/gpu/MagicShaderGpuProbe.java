@@ -93,9 +93,11 @@ public final class MagicShaderGpuProbe {
         check(regionEnergy(partial.volume,192,108,0,92) < .00001, "Foreground half-wall rejects hidden-side volume");
         check(regionEnergy(partial.volume,192,108,99,192) > .1, "Visible half remains visible");
         check(meanBackgroundDifference(partial, 0, 91) < .00001, "Bilateral glow does not paint foreground wall");
-        Capture initial = render(192,108,false,13,1,4,0,2,0,DEFAULT_CENTER,DEFAULT_AXIS,2.4f,2.4f,CYAN,4);
-        check(max(initial.volume) == 0, "Age zero has no premature flash");
+        Capture initial = render(192,108,false,13,0,4,0,2,0,DEFAULT_CENTER,DEFAULT_AXIS,2.4f,2.4f,CYAN,4);
+        check(max(initial.volume) == 0, "An ordinary cast starts without a premature flash");
         check(meanBackgroundDifference(initial,0,192) < .00001, "Empty effect leaves scene unchanged");
+        Capture released = render(192,108,false,13,1,4,0,2,0,DEFAULT_CENTER,DEFAULT_AXIS,2.4f,2.4f,CYAN,4);
+        check(energy(released.volume) > 1, "An authorized travel scene has immediate feedback");
         Capture expired = render(192,108,false,13,1,4,2.5f,2,0,DEFAULT_CENTER,DEFAULT_AXIS,2.4f,2.4f,CYAN,4);
         check(max(expired.volume) == 0, "Expired effect fully disappears");
         Capture behind = render(192,108,false,13,1,4,.55f,2,0,new Vector3f(0,0,8),DEFAULT_AXIS,2.4f,2.4f,CYAN,4);
@@ -288,7 +290,7 @@ public final class MagicShaderGpuProbe {
                          axis.x,axis.y,axis.z,extent,tint[0],tint[1],tint[2],tier,age,duration,phase,mechanic,
                          shapeOverride<0?3:shapeOverride,shapeOverride<0?4:shapeOverride,
                          shapeOverride<0?7:shapeOverride,shapeOverride<0?11:shapeOverride,1,seed,1,qualitySteps});
-        if (frameBytes == 192) b.put(new float[]{school,mechanic,0,0});
+        if (frameBytes == 192) b.put(new float[]{school,0,0,0});
         glBindBuffer(GL_UNIFORM_BUFFER,uniformBuffer);glBufferSubData(GL_UNIFORM_BUFFER,0,data);
     }
     static FloatBuffer background(int w,int h) {

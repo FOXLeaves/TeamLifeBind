@@ -1,0 +1,35 @@
+{
+  "description": {
+    "translate": "enchantment.teamlifebind.surefooted",
+    "fallback": "定势"
+  },
+  "supported_items": "#minecraft:enchantable/leg_armor",
+  "weight": 5,
+  "max_level": 3,
+  "min_cost": {
+    "base": 6,
+    "per_level_above_first": 8
+  },
+  "max_cost": {
+    "base": 26,
+    "per_level_above_first": 8
+  },
+  "anvil_cost": 2,
+  "slots": [
+    "legs"
+  ],
+  "effects": {
+    "minecraft:attributes": [
+      {
+        "id": "teamlifebind:enchantment.surefooted",
+        "attribute": "minecraft:knockback_resistance",
+        "operation": "add_value",
+        "amount": {
+          "type": "minecraft:linear",
+          "base": 0.1,
+          "per_level_above_first": 0.1
+        }
+      }
+    ]
+  }
+}

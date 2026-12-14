@@ -1,0 +1,96 @@
+{
+  "type": "minecraft:notice",
+  "title": "玩法搭配 · 双人控场",
+  "external_title": "双人控场",
+  "body": [
+    {
+      "type": "minecraft:plain_message",
+      "contents": {
+        "text": "",
+        "extra": [
+          "一人用悬矢弩箭让目标飘浮，队友在它落地前用斩空剑追击。单人也可换武器完成。"
+        ]
+      },
+      "width": 246
+    },
+    {
+      "type": "minecraft:plain_message",
+      "contents": {
+        "text": "",
+        "extra": [
+          "每本 I 级书各需普通书一本居中、左右各一块青金石块，四角留空。"
+        ]
+      },
+      "width": 246
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:enchanted_book"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.suspension_bolt",
+              "fallback": "悬矢"
+            },
+            " · 弩\n上格放 ",
+            {
+              "translate": "block.minecraft.tripwire_hook",
+              "fallback": "绊线钩",
+              "color": "gold"
+            },
+            "，下格放 ",
+            {
+              "translate": "item.minecraft.shulker_shell",
+              "fallback": "潜影壳",
+              "color": "gold"
+            },
+            "。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:enchanted_book"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.sky_reaper",
+              "fallback": "斩空"
+            },
+            " · 剑\n上格放 ",
+            {
+              "translate": "item.minecraft.iron_ingot",
+              "fallback": "铁锭",
+              "color": "gold"
+            },
+            "，下格放 ",
+            {
+              "translate": "item.minecraft.shulker_shell",
+              "fallback": "潜影壳",
+              "color": "gold"
+            },
+            "。"
+          ]
+        },
+        "width": 246
+      }
+    }
+  ],
+  "action": {
+    "label": "返回附魔图鉴",
+    "action": {
+      "type": "minecraft:show_dialog",
+      "dialog": "teamlifebind:field_guide"
+    }
+  }
+}

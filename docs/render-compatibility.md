@@ -1,5 +1,11 @@
 # Sodium / Iris 兼容
 
+## Minecraft 26.4
+
+客户端不依赖渲染模组。使用可选测试脚本时，Fabric 组合为 [Sodium 0.9.4](https://modrinth.com/mod/sodium/version/Q5eO2uNw) 与 [Iris 1.12.4](https://modrinth.com/mod/iris/version/ZPKMScvh)。NeoForge 仅固定了 [Sodium 0.9.4](https://modrinth.com/mod/sodium/version/dlZOrj9H)。文件名、下载地址和 SHA-512 见 `scripts/fixtures/render-compat-lock.json`。以上是测试依赖清单。下文的 26.3 结果只描述旧版组合。
+
+## 26.3 历史记录
+
 Minecraft **26.3**、Java **26**，TeamLifeBind 显示版本 **0.1.2**。兼容代码随模组提供，Sodium、Iris 和第三方光影包按需单独安装。
 
 ## 安装组合

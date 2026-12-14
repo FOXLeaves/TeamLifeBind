@@ -1,0 +1,87 @@
+{
+  "description": {
+    "translate": "enchantment.teamlifebind.tunnel_light",
+    "fallback": "引炬"
+  },
+  "supported_items": "#minecraft:pickaxes",
+  "weight": 4,
+  "max_level": 1,
+  "min_cost": {
+    "base": 12,
+    "per_level_above_first": 0
+  },
+  "max_cost": {
+    "base": 32,
+    "per_level_above_first": 0
+  },
+  "anvil_cost": 2,
+  "slots": [
+    "mainhand"
+  ],
+  "effects": {
+    "minecraft:tick": [
+      {
+        "requirements": {
+          "type": "minecraft:all_of",
+          "terms": [
+            {
+              "type": "minecraft:entity_properties",
+              "entity": "this",
+              "predicate": {
+                "minecraft:periodic_tick": 20,
+                "minecraft:flags": {
+                  "is_sneaking": true,
+                  "is_on_ground": true
+                },
+                "minecraft:equipment": {
+                  "offhand": {
+                    "items": "minecraft:torch"
+                  }
+                },
+                "minecraft:type_specific/player": {
+                  "gamemode": [
+                    "survival",
+                    "creative"
+                  ]
+                }
+              }
+            },
+            {
+              "type": "minecraft:location_check",
+              "predicate": {
+                "block": {
+                  "blocks": "#minecraft:air"
+                },
+                "light": {
+                  "light": {
+                    "max": 5
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "effect": {
+          "type": "minecraft:all_of",
+          "effects": [
+            {
+              "type": "minecraft:replace_block",
+              "predicate": {
+                "type": "minecraft:would_survive",
+                "state": "minecraft:torch"
+              },
+              "block_state": {
+                "id": "minecraft:torch"
+              },
+              "trigger_game_event": "minecraft:block_place"
+            },
+            {
+              "type": "minecraft:run_function",
+              "function": "teamlifebind:consume_placed_torch"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

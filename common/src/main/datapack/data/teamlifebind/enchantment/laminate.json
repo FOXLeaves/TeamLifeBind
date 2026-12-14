@@ -1,0 +1,40 @@
+{
+  "description": {
+    "translate": "enchantment.teamlifebind.laminate",
+    "fallback": "叠甲"
+  },
+  "supported_items": "#minecraft:enchantable/chest_armor",
+  "weight": 1,
+  "max_level": 2,
+  "min_cost": {
+    "base": 9,
+    "per_level_above_first": 10
+  },
+  "max_cost": {
+    "base": 35,
+    "per_level_above_first": 10
+  },
+  "anvil_cost": 2,
+  "slots": [
+    "chest"
+  ],
+  "effects": {
+    "minecraft:attributes": [
+      {
+        "attribute": "minecraft:armor_toughness",
+        "amount": {
+          "type": "minecraft:linear",
+          "base": 2,
+          "per_level_above_first": 2
+        },
+        "operation": "add_value",
+        "id": "teamlifebind:enchantment.laminate.armor_toughness"
+      }
+    ]
+  },
+  "exclusive_set": [
+    "teamlifebind:iron_heart",
+    "teamlifebind:river_mail",
+    "teamlifebind:cinder_mail"
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "description": {
+    "translate": "enchantment.teamlifebind.soft_landing",
+    "fallback": "轻坠"
+  },
+  "supported_items": "#minecraft:enchantable/foot_armor",
+  "weight": 1,
+  "max_level": 2,
+  "min_cost": {
+    "base": 9,
+    "per_level_above_first": 10
+  },
+  "max_cost": {
+    "base": 35,
+    "per_level_above_first": 10
+  },
+  "anvil_cost": 2,
+  "slots": [
+    "feet"
+  ],
+  "effects": {
+    "minecraft:attributes": [
+      {
+        "attribute": "minecraft:safe_fall_distance",
+        "amount": {
+          "type": "minecraft:linear",
+          "base": 2,
+          "per_level_above_first": 2
+        },
+        "operation": "add_value",
+        "id": "teamlifebind:enchantment.soft_landing.safe_fall_distance"
+      }
+    ]
+  },
+  "exclusive_set": [
+    "teamlifebind:lunar_step",
+    "teamlifebind:spring_heel"
+  ]
+}

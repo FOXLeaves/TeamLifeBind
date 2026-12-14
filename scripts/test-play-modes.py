@@ -28,10 +28,10 @@ if Path(args.log_name).name != args.log_name:
     raise SystemExit('Use a plain log filename.')
 out = root / '.tools/play-modes-regression'
 out.mkdir(parents=True, exist_ok=True)
-fixture = root / '.tools/smoke-26.3/fabric-server'
+fixture = root / '.tools/smoke-26.4/fabric-server'
 jdk = root / '.tools/jdk26-extract/jdk-26.0.2.1+1/bin'
 cache = root / '.tools/gradle-upgrade-home/caches'
-minecraft = cache / 'fabric-loom/minecraftMaven/net/minecraft/minecraft-merged-deobf/26.3/minecraft-merged-deobf-26.3.jar'
+minecraft = cache / 'fabric-loom/minecraftMaven/net/minecraft/minecraft-merged-deobf/26.4/minecraft-merged-deobf-26.4.jar'
 launch = root / '.tools/fabric-java26-process.json'
 production_classes = root / 'fabric/build/classes/java/main'
 common_classes = root / 'common/build/classes/java/main'
@@ -61,7 +61,7 @@ metadata = out / 'resources'
 metadata.mkdir(exist_ok=True)
 (metadata / 'fabric.mod.json').write_text(json.dumps({'schemaVersion': 1, 'id': 'tlb_play_modes_regression',
     'version': '1.0', 'environment': 'server', 'entrypoints': {'main': ['com.teamlifebind.fabric.PlayModesProbe']},
-    'depends': {'fabricloader': '>=0.19.5', 'minecraft': '26.3', 'teamlifebind': '*'}}), encoding='utf-8')
+    'depends': {'fabricloader': '>=0.20.1', 'minecraft': '26.4', 'teamlifebind': '*'}}), encoding='utf-8')
 jar = out / 'probe.jar'
 subprocess.run([str(jdk / 'jar.exe'), '--create', '--file', str(jar), '-C', str(classes), '.', '-C', str(metadata), '.'], check=True)
 if args.compile_only:
@@ -135,14 +135,19 @@ if captured_root != root:
 runtime_classes = {}
 runtime_sources = {}
 for base, package, names in [
-    (production_classes, 'com/teamlifebind/fabric', ('TeamLifeBindFabric', 'TeamLifeBindFabricManager', 'TeamPveController', 'TeamRogueController', 'TeamSurvivalProfiles', 'TeamCampaignController', 'TeamMagicController', 'TeamUtilityController', 'TeamGunController', 'WorldVfx', 'NativeMenuTitle')),
-    (production_classes, 'com/teamlifebind/fabric/mixin', ('PveArrowDamageMixin',)),
-    (common_classes, 'com/teamlifebind/common', ('PlayMode', 'PveDifficulty', 'CampaignRules', 'PveWaveState', 'PveWaves', 'RogueRun', 'RogueBallot', 'GameOptions', 'RoundCampaignState', 'TeamLifeBindEngine')),
+    (production_classes, 'com/teamlifebind/fabric', ('TeamLifeBindFabric', 'TeamLifeBindFabricManager', 'TeamPveController', 'TeamRogueController', 'TeamSurvivalProfiles', 'TeamCampaignController', 'TeamMagicController', 'TeamMagicRuntime', 'MagicScenePayload', 'TeamUtilityController', 'TeamGunController', 'WorldVfx', 'NativeMenuTitle')),
+    (production_classes, 'com/teamlifebind/fabric/mixin', ('PveArrowDamageMixin', 'ArenaServerAccess', 'ArenaGameRulesMixin', 'ArenaPortalMixin', 'ClientLanguageMixin')),
+    (production_classes, 'com/teamlifebind/arena', ('ArenaDimensions', 'ArenaGameRules', 'BattleWorlds', 'NativeSiegeBeast')),
+    (production_classes, 'com/teamlifebind/gear', ('GunHitFeedback', 'GunModule')),
+    (common_classes, 'com/teamlifebind/common', ('GunEchoStreak', 'MagicReaction', 'RogueReplay', 'SiegeBeast')),
+    (common_classes, 'com/teamlifebind/common', ('PlayMode', 'PveDifficulty', 'CampaignRules', 'PveWaveState', 'PveWaves', 'RogueRun', 'RogueBallot', 'GameOptions', 'RoundCampaignState', 'TeamLifeBindEngine', 'SurvivalRestoreResult', 'MagicCastCapacity', 'MagicHitFeedback', 'MagicLootRules', 'MagicMechanic', 'MagicRitualProgress', 'MagicSchool', 'SpellBookText', 'SpellCatalogue', 'SpellBehaviour', 'SpellBehaviourPlans', 'SpellDefinition')),
 ]:
     for name in names:
         for path in (base / package).glob(name + '*.class'):
             runtime_classes[path.relative_to(base).as_posix()] = sha(path.read_bytes())
         source = base.parents[3] / 'src/main/java' / package / (name + '.java')
+        if package == 'com/teamlifebind/arena':
+            source = root / 'native-world/src/main/java' / package / (name + '.java')
         if source.is_file():
             runtime_sources[source.relative_to(root).as_posix()] = sha(source.read_bytes())
 

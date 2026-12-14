@@ -1,0 +1,90 @@
+{
+  "description": {
+    "translate": "enchantment.teamlifebind.wing_brake",
+    "fallback": "逆风"
+  },
+  "supported_items": "minecraft:elytra",
+  "weight": 1,
+  "max_level": 1,
+  "min_cost": {
+    "base": 9,
+    "per_level_above_first": 0
+  },
+  "max_cost": {
+    "base": 35,
+    "per_level_above_first": 0
+  },
+  "anvil_cost": 2,
+  "slots": [
+    "chest"
+  ],
+  "effects": {
+    "minecraft:tick": [
+      {
+        "effect": {
+          "type": "minecraft:all_of",
+          "effects": [
+            {
+              "type": "minecraft:apply_impulse",
+              "direction": [
+                0,
+                0,
+                -1
+              ],
+              "coordinate_scale": [
+                1,
+                0,
+                1
+              ],
+              "magnitude": 0.45
+            },
+            {
+              "type": "minecraft:run_function",
+              "function": "teamlifebind:wing_brake"
+            },
+            {
+              "type": "minecraft:change_item_damage",
+              "amount": 1
+            }
+          ]
+        },
+        "requirements": {
+          "type": "minecraft:all_of",
+          "terms": [
+            {
+              "type": "minecraft:entity_properties",
+              "entity": "this",
+              "predicate": {
+                "minecraft:periodic_tick": 20
+              }
+            },
+            {
+              "type": "minecraft:entity_properties",
+              "entity": "this",
+              "predicate": {
+                "minecraft:flags": {
+                  "is_fall_flying": true
+                }
+              }
+            },
+            {
+              "type": "minecraft:entity_properties",
+              "entity": "this",
+              "predicate": {
+                "minecraft:type_specific/player": {
+                  "input": {
+                    "sneak": true
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "exclusive_set": [
+    "teamlifebind:jetstream",
+    "teamlifebind:thermal"
+  ]
+}

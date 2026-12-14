@@ -1,0 +1,47 @@
+{
+  "description": {
+    "translate": "enchantment.teamlifebind.bluewater",
+    "fallback": "深钓"
+  },
+  "supported_items": "#minecraft:enchantable/fishing",
+  "weight": 1,
+  "max_level": 2,
+  "min_cost": {
+    "base": 9,
+    "per_level_above_first": 10
+  },
+  "max_cost": {
+    "base": 35,
+    "per_level_above_first": 10
+  },
+  "anvil_cost": 2,
+  "slots": [
+    "mainhand"
+  ],
+  "effects": {
+    "minecraft:fishing_luck_bonus": [
+      {
+        "effect": {
+          "type": "minecraft:add",
+          "value": {
+            "type": "minecraft:linear",
+            "base": 1,
+            "per_level_above_first": 1
+          }
+        },
+        "requirements": {
+          "type": "minecraft:entity_properties",
+          "entity": "this",
+          "predicate": {
+            "minecraft:location": {
+              "biomes": "#minecraft:is_deep_ocean"
+            }
+          }
+        }
+      }
+    ]
+  },
+  "exclusive_set": [
+    "teamlifebind:moon_float"
+  ]
+}

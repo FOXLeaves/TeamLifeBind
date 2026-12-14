@@ -22,7 +22,7 @@ final class ArchiveLoadingProbe {
         int w=target.width,h=target.height,zero=0,opaque=0;
         int[] pixels=new int[w*h];var device=RenderSystem.getDevice();
         try(var buffer=device.createBuffer(()->"TLB loading alpha readback",GpuBuffer.USAGE_COPY_DST|GpuBuffer.USAGE_MAP_READ,(long)w*h*4)) {
-            var encoder=device.createCommandEncoder();encoder.copyTextureToBuffer(target.getColorTexture(),buffer,0,()->{},0);
+            var encoder=device.createCommandEncoder();encoder.copyTextureToBuffer(target.getColorTexture(),buffer,0,0);
             try(var fence=encoder.createFence()){encoder.submit();if(!fence.awaitCompletion(5_000_000_000L))throw new IllegalStateException("Loading GPU readback timed out");}
             try(var map=buffer.map(true,false)){
                 var bytes=map.data();

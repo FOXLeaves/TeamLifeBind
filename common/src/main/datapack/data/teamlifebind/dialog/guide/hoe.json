@@ -1,0 +1,247 @@
+{
+  "type": "minecraft:notice",
+  "title": "附魔图鉴 · 锄",
+  "external_title": "锄  (7)",
+  "body": [
+    {
+      "type": "minecraft:plain_message",
+      "contents": {
+        "text": "",
+        "extra": [
+          "上格放 ",
+          {
+            "translate": "item.minecraft.wheat",
+            "fallback": "小麦",
+            "color": "gold"
+          },
+          "，下格材料见各条。\n书居中，左右各一块青金石块，四角留空。\n同组只能选一种。装备也可直接上附魔台。"
+        ]
+      },
+      "width": 246
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:bone_meal"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.first_bloom",
+              "fallback": "春醒",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " I",
+              "color": "aqua"
+            },
+            "\n下格放 ",
+            {
+              "translate": "item.minecraft.bone_meal",
+              "fallback": "骨粉",
+              "color": "gold"
+            },
+            "\n主手持锄，在刚播种的耕地上潜行。每两秒检查一次脚下的小麦、胡萝卜、马铃薯或甜菜，将生长阶段从 0 推进到 2，消耗 1 点基础耐久。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:wheat_seeds"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.seed_drill",
+              "fallback": "条播",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " I",
+              "color": "aqua"
+            },
+            "\n下格放 ",
+            {
+              "translate": "item.minecraft.wheat_seeds",
+              "fallback": "小麦种子",
+              "color": "gold"
+            },
+            "\n在空耕地上潜行，每 0.25 秒播下副手的小麦种子、甜菜种子、胡萝卜或马铃薯。可配春醒。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:nether_wart"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.red_nursery",
+              "fallback": "赤圃",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " I",
+              "color": "aqua"
+            },
+            "\n下格放 ",
+            {
+              "translate": "item.minecraft.nether_wart",
+              "fallback": "下界疣",
+              "color": "gold"
+            },
+            "\n在空灵魂沙上潜行，每 0.25 秒种下副手的下界疣。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:pumpkin_seeds"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.vineyard",
+              "fallback": "瓜田",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " I",
+              "color": "aqua"
+            },
+            "\n下格放 ",
+            {
+              "translate": "item.minecraft.pumpkin_seeds",
+              "fallback": "南瓜种子",
+              "color": "gold"
+            },
+            "\n在空耕地上潜行，每 0.25 秒种下副手的南瓜种子或西瓜种子。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:water_bucket"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.irrigation",
+              "fallback": "灌溉",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " I",
+              "color": "aqua"
+            },
+            "\n下格放 ",
+            {
+              "translate": "item.minecraft.water_bucket",
+              "fallback": "水桶",
+              "color": "gold"
+            },
+            "\n副手持水桶在完全干燥的耕地上潜行，每半秒补满脚下耕地的湿度，每次消耗 1 点耐久。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:dirt"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.furrow",
+              "fallback": "翻畦",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " I",
+              "color": "aqua"
+            },
+            "\n下格放 ",
+            {
+              "translate": "block.minecraft.dirt",
+              "fallback": "泥土",
+              "color": "gold"
+            },
+            "\n副手持小麦种子，在露空的草方块或泥土上潜行，每半秒耕一格，消耗 1 点耐久。可接条播。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:hay_block"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.harvest_walk",
+              "fallback": "收禾",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " I",
+              "color": "aqua"
+            },
+            "\n下格放 ",
+            {
+              "translate": "block.minecraft.hay_block",
+              "fallback": "干草捆",
+              "color": "gold"
+            },
+            "\n在耕地上潜行，每半秒收割脚下成熟的小麦、胡萝卜、马铃薯或甜菜，每次消耗 1 点耐久。掉落按手采计算。"
+          ]
+        },
+        "width": 246
+      }
+    }
+  ],
+  "action": {
+    "label": "返回装备目录",
+    "action": {
+      "type": "minecraft:show_dialog",
+      "dialog": "teamlifebind:field_guide"
+    }
+  }
+}

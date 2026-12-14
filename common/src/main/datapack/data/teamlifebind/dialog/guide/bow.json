@@ -1,0 +1,442 @@
+{
+  "type": "minecraft:notice",
+  "title": "附魔图鉴 · 弓",
+  "external_title": "弓  (12)",
+  "body": [
+    {
+      "type": "minecraft:plain_message",
+      "contents": {
+        "text": "",
+        "extra": [
+          "上格放 ",
+          {
+            "translate": "item.minecraft.string",
+            "fallback": "线",
+            "color": "gold"
+          },
+          "，下格材料见各条。\n书居中，左右各一块青金石块，四角留空。\n同组只能选一种。装备也可直接上附魔台。"
+        ]
+      },
+      "width": 246
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:glowstone_dust"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.lightchaser",
+              "fallback": "逐光",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " III",
+              "color": "aqua"
+            },
+            {
+              "text": "  [箭锋]",
+              "color": "light_purple"
+            },
+            "\n下格放 ",
+            {
+              "translate": "item.minecraft.glowstone_dust",
+              "fallback": "荧石粉",
+              "color": "gold"
+            },
+            "\n箭击中已发光的目标时，每级获得 1 点箭矢伤害加成。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:bell"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.signal_arrow",
+              "fallback": "鸣矢",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " I",
+              "color": "aqua"
+            },
+            "\n下格放 ",
+            {
+              "translate": "block.minecraft.bell",
+              "fallback": "钟",
+              "color": "gold"
+            },
+            "\n箭射中方块时发出铃声，使落点五格内的僵尸、骷髅、蜘蛛、苦力怕、幻翼及袭击成员等发光 4 秒。队友也能看到轮廓，可用同一把弓上的逐光追击。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:copper_ingot"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.longshot",
+              "fallback": "远狙",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " II",
+              "color": "aqua"
+            },
+            {
+              "text": "  [箭锋]",
+              "color": "light_purple"
+            },
+            "\n下格放 ",
+            {
+              "translate": "item.minecraft.copper_ingot",
+              "fallback": "铜锭",
+              "color": "gold"
+            },
+            "\n箭命中时，射手距目标至少 24 格，箭的基础伤害增加 1／2 点。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:phantom_membrane"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.pinion_hunter",
+              "fallback": "猎空",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " II",
+              "color": "aqua"
+            },
+            {
+              "text": "  [箭锋]",
+              "color": "light_purple"
+            },
+            "\n下格放 ",
+            {
+              "translate": "item.minecraft.phantom_membrane",
+              "fallback": "幻翼膜",
+              "color": "gold"
+            },
+            "\n箭命中离地且未入水的目标，箭的基础伤害增加 0.5／1 点。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:glow_ink_sac"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.moonshot",
+              "fallback": "月狩",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " II",
+              "color": "aqua"
+            },
+            {
+              "text": "  [箭锋]",
+              "color": "light_purple"
+            },
+            "\n下格放 ",
+            {
+              "translate": "item.minecraft.glow_ink_sac",
+              "fallback": "荧光墨囊",
+              "color": "gold"
+            },
+            "\n主世界夜晚射中露天目标，箭的基础伤害增加 0.5／1 点。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:cobweb"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.silk_arrow",
+              "fallback": "缚弦",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " I",
+              "color": "aqua"
+            },
+            {
+              "text": "  [箭术]",
+              "color": "light_purple"
+            },
+            "\n下格放 ",
+            {
+              "translate": "block.minecraft.cobweb",
+              "fallback": "蜘蛛网",
+              "color": "gold"
+            },
+            "\n箭命中已发光的目标，使其缓慢 III 持续 2 秒。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:cactus"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.barbed_arrow",
+              "fallback": "荆矢",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " II",
+              "color": "aqua"
+            },
+            {
+              "text": "  [箭术]",
+              "color": "light_purple"
+            },
+            "\n下格放 ",
+            {
+              "translate": "block.minecraft.cactus",
+              "fallback": "仙人掌",
+              "color": "gold"
+            },
+            "\n箭命中 12 格外的目标，施加 3／6 秒中毒 I。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:sugar"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.hunters_rhythm",
+              "fallback": "追风",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " II",
+              "color": "aqua"
+            },
+            {
+              "text": "  [箭术]",
+              "color": "light_purple"
+            },
+            "\n下格放 ",
+            {
+              "translate": "item.minecraft.sugar",
+              "fallback": "糖",
+              "color": "gold"
+            },
+            "\n箭命中时给射手 2／4 秒速度 II。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:feather"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.perch_shot",
+              "fallback": "栖箭",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " II",
+              "color": "aqua"
+            },
+            {
+              "text": "  [箭术]",
+              "color": "light_purple"
+            },
+            "\n下格放 ",
+            {
+              "translate": "item.minecraft.feather",
+              "fallback": "羽毛",
+              "color": "gold"
+            },
+            "\n箭命中时射手若仍在空中，获得 3／6 秒缓降。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:prismarine_shard"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.forked_string",
+              "fallback": "三岔",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " I",
+              "color": "aqua"
+            },
+            {
+              "text": "  [弓弦]",
+              "color": "light_purple"
+            },
+            "\n下格放 ",
+            {
+              "translate": "item.minecraft.prismarine_shard",
+              "fallback": "海晶碎片",
+              "color": "gold"
+            },
+            "\n潜行射击时向两侧各分出一箭，扇面半角 14°。站起恢复单发。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:pointed_dripstone"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.needle_string",
+              "fallback": "贯羽",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " II",
+              "color": "aqua"
+            },
+            {
+              "text": "  [弓弦]",
+              "color": "light_purple"
+            },
+            "\n下格放 ",
+            {
+              "translate": "block.minecraft.pointed_dripstone",
+              "fallback": "滴水石锥",
+              "color": "gold"
+            },
+            "\n射出的箭可额外穿过 1／2 个目标。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:glistering_melon_slice"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.relief_arrow",
+              "fallback": "援矢",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " I",
+              "color": "aqua"
+            },
+            "\n下格放 ",
+            {
+              "translate": "item.minecraft.glistering_melon_slice",
+              "fallback": "闪烁的西瓜片",
+              "color": "gold"
+            },
+            "\n箭射中方块，落点 4 格内的非旁观玩家获得 5 秒生命恢复 I。"
+          ]
+        },
+        "width": 246
+      }
+    }
+  ],
+  "action": {
+    "label": "返回装备目录",
+    "action": {
+      "type": "minecraft:show_dialog",
+      "dialog": "teamlifebind:field_guide"
+    }
+  }
+}

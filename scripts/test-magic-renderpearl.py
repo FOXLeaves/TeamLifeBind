@@ -1,4 +1,4 @@
-"""Exercise the production MagicShaderRenderer through MC 26.3 RenderPearl and GPU readback.
+"""Exercise the production MagicShaderRenderer through MC 26.4 RenderPearl and GPU readback.
 
 Build platform classes first. Uses cached Java 26 and dependencies, with a hidden SDL backend.
 --negative-control recreates the old zero-vertex draw defect in an isolated test copy;
@@ -25,13 +25,14 @@ negative.add_argument('--negative-control', action='store_true')
 negative.add_argument('--negative-follow-control', action='store_true')
 negative.add_argument('--negative-attack-control', action='store_true', help='Disable shared resolution in an isolated renderer copy; must fail --attack-stages')
 parser.add_argument('--output', type=Path, default=ROOT / '.tools/magic-renderpearl-production')
-parser.add_argument('--attack-stages', action='store_true', help='Check all 300 simultaneous cast/attack and cast/impact scenes')
+parser.add_argument('--attack-stages', action='store_true', help='Check all 300 with cast, attack, impact and finish scenes')
 parser.add_argument('--world-effects', action='store_true', help='Check all native world VFX, lifetime, depth and native-resolution detail contribution')
 parser.add_argument('--depth-conventions', action='store_true', help='Check forward and reversed world depth, clear planes and foreground occlusion')
 parser.add_argument('--school-details', action='store_true', help='Check 14 school hit/domain engravings in monochrome, plus production color previews')
 parser.add_argument('--delivery-details', action='store_true', help='Check 20 attack structures and high-tier stage progression against a disabled-detail control')
 parser.add_argument('--combat-details', action='store_true', help='Check eight combat/supply structures against a disabled-detail control, monochrome shapes and timeline')
 parser.add_argument('--restoration-details', action='store_true', help='Check four recovery structures, inside/partial depth, timeline and sparse-packet player following')
+parser.add_argument('--magic-combat-readability', action='store_true', help='Read back ritual stages, meteor warning and confirmed hit shapes through the production renderer')
 parser.add_argument('--width', type=int, default=1920, help='Attack-stage framebuffer width')
 parser.add_argument('--height', type=int, default=1080, help='Attack-stage framebuffer height')
 parser.add_argument('--built-renderer', action='store_true', help='Test the exact Gradle-built renderer classes destined for the release JAR')
@@ -47,16 +48,16 @@ if hasattr(sys.stdout, 'reconfigure'):
 
 # Match each loader's actual patched MC rather than testing all three against Fabric.
 minecraft = {
-    'fabric': CACHE / 'fabric-loom/minecraftMaven/net/minecraft/minecraft-merged-deobf/26.3/minecraft-merged-deobf-26.3.jar',
-    'forge': CACHE / 'minecraftforge/forgegradle/mavenizer/caches/forge/net/minecraftforge/forge/26.3-66.0.10/official/26.3/recompiled.jar',
-    'neoforge': ROOT / 'neoforge/build/moddev/artifacts/minecraft-patched-26.3.0.71-beta-merged.jar',
+    'fabric': CACHE / 'fabric-loom/minecraftMaven/net/minecraft/minecraft-merged-deobf/26.4/minecraft-merged-deobf-26.4.jar',
+    'forge': CACHE / 'minecraftforge/forgegradle/mavenizer/caches/forge/net/minecraftforge/forge/26.4-67.0.4/official/26.4/recompiled.jar',
+    'neoforge': ROOT / 'neoforge/build/moddev/artifacts/minecraft-patched-26.4.0.21-beta-merged.jar',
 }
 deps = sorted(p for p in (CACHE / 'modules-2/files-2.1').rglob('*.jar')
               if not p.name.endswith(('-sources.jar', '-javadoc.jar')) and 'mixin' not in p.name)
 # The cache also contains build-tool Gson releases; MC's registry bootstrap needs its current API.
 gson = sorted((CACHE / 'modules-2/files-2.1/com.google.code.gson/gson/2.14.0').rglob('*.jar'))
 deps = gson + [p for p in deps if '/com.google.code.gson/gson/' not in p.as_posix()]
-fastutil = sorted((ROOT / '.tools/smoke-26.3/server/libraries/it/unimi/dsi/fastutil').rglob('*.jar'))
+fastutil = sorted((ROOT / '.tools/smoke-26.4/server/libraries/it/unimi/dsi/fastutil').rglob('*.jar'))
 mixin_metadata = sorted(p for p in (CACHE / 'modules-2/files-2.1/net.fabricmc/sponge-mixin').rglob('*.jar')
                         if not p.name.endswith(('-sources.jar', '-javadoc.jar')))
 # Copy stable current common classes once; other build tasks cannot remove them mid-probe.
@@ -108,7 +109,8 @@ for platform in args.platform:
              *(['-Dtlb.probe.deliveryDetails=true'] if args.delivery_details else []),
              *(['-Dtlb.probe.combatDetails=true'] if args.combat_details else []),
              *(['-Dtlb.probe.restorationDetails=true'] if args.restoration_details else []),
-             *([f'-Dtlb.probe.width={args.width}', f'-Dtlb.probe.height={args.height}'] if args.attack_stages or args.world_effects or args.school_details or args.delivery_details or args.combat_details or args.restoration_details else []),
+             *(['-Dtlb.probe.magicCombatReadability=true'] if args.magic_combat_readability else []),
+             *([f'-Dtlb.probe.width={args.width}', f'-Dtlb.probe.height={args.height}'] if args.attack_stages or args.world_effects or args.school_details or args.delivery_details or args.combat_details or args.restoration_details or args.magic_combat_readability else []),
              '-cp', classpath, 'MagicRenderPearlProbe', str(ROOT), platform, str(dest)]),
     ]
     for label, exe, parameters in commands:

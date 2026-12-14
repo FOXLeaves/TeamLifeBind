@@ -1,0 +1,64 @@
+{
+  "description": {
+    "translate": "enchantment.teamlifebind.roof_walker",
+    "fallback": "踏檐"
+  },
+  "supported_items": "#minecraft:enchantable/foot_armor",
+  "weight": 1,
+  "max_level": 1,
+  "min_cost": {
+    "base": 9,
+    "per_level_above_first": 0
+  },
+  "max_cost": {
+    "base": 35,
+    "per_level_above_first": 0
+  },
+  "anvil_cost": 2,
+  "slots": [
+    "feet"
+  ],
+  "effects": {
+    "minecraft:location_changed": [
+      {
+        "effect": {
+          "type": "minecraft:attribute",
+          "id": "teamlifebind:enchantment.roof_walker",
+          "attribute": "minecraft:sneaking_speed",
+          "amount": 0.3,
+          "operation": "add_value"
+        },
+        "requirements": {
+          "type": "minecraft:all_of",
+          "terms": [
+            {
+              "type": "minecraft:entity_properties",
+              "entity": "this",
+              "predicate": {
+                "minecraft:flags": {
+                  "is_on_ground": true
+                }
+              }
+            },
+            {
+              "type": "minecraft:entity_properties",
+              "entity": "this",
+              "predicate": {
+                "minecraft:movement_affected_by": {
+                  "block": {
+                    "blocks": "#minecraft:slabs"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "exclusive_set": [
+    "teamlifebind:sand_skimmer",
+    "teamlifebind:leaf_skip",
+    "teamlifebind:ice_skater"
+  ]
+}

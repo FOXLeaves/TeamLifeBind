@@ -1,0 +1,32 @@
+{
+  "criteria": {
+    "sound_horn": {
+      "trigger": "minecraft:using_item",
+      "conditions": {
+        "item": {
+          "items": "minecraft:goat_horn",
+          "predicates": {
+            "minecraft:enchantments": [
+              {
+                "enchantments": "teamlifebind:rally_call",
+                "levels": {
+                  "min": 1
+                }
+              }
+            ]
+          }
+        },
+        "player": {
+          "type": "minecraft:entity_properties",
+          "entity": "this",
+          "predicate": {
+            "minecraft:periodic_tick": 10
+          }
+        }
+      }
+    }
+  },
+  "rewards": {
+    "function": "teamlifebind:rally_call"
+  }
+}

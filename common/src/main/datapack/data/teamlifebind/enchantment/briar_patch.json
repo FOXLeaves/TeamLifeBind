@@ -1,0 +1,50 @@
+{
+  "description": {
+    "translate": "enchantment.teamlifebind.briar_patch",
+    "fallback": "荆衣"
+  },
+  "supported_items": "#minecraft:enchantable/leg_armor",
+  "weight": 1,
+  "max_level": 2,
+  "min_cost": {
+    "base": 9,
+    "per_level_above_first": 10
+  },
+  "max_cost": {
+    "base": 35,
+    "per_level_above_first": 10
+  },
+  "anvil_cost": 2,
+  "slots": [
+    "legs"
+  ],
+  "effects": {
+    "minecraft:damage_protection": [
+      {
+        "effect": {
+          "type": "minecraft:add",
+          "value": {
+            "type": "minecraft:linear",
+            "base": 5,
+            "per_level_above_first": 5
+          }
+        },
+        "requirements": {
+          "type": "minecraft:damage_source_properties",
+          "predicate": {
+            "tags": [
+              {
+                "id": "#teamlifebind:briars",
+                "expected": true
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  "exclusive_set": [
+    "teamlifebind:balanced_load",
+    "teamlifebind:flank_guard"
+  ]
+}

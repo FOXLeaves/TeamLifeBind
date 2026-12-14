@@ -1,0 +1,28 @@
+{
+  "criteria": {
+    "shield_worn": {
+      "trigger": "minecraft:item_durability_changed",
+      "conditions": {
+        "item": {
+          "items": "minecraft:shield",
+          "predicates": {
+            "minecraft:enchantments": [
+              {
+                "enchantments": "teamlifebind:shield_riposte",
+                "levels": {
+                  "min": 1
+                }
+              }
+            ]
+          }
+        },
+        "delta": {
+          "max": -1
+        }
+      }
+    }
+  },
+  "rewards": {
+    "function": "teamlifebind:shield_riposte"
+  }
+}

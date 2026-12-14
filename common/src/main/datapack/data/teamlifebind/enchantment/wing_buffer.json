@@ -1,0 +1,46 @@
+{
+  "description": {
+    "translate": "enchantment.teamlifebind.wing_buffer",
+    "fallback": "护翼"
+  },
+  "supported_items": "minecraft:elytra",
+  "weight": 4,
+  "max_level": 2,
+  "min_cost": {
+    "base": 8,
+    "per_level_above_first": 9
+  },
+  "max_cost": {
+    "base": 28,
+    "per_level_above_first": 9
+  },
+  "anvil_cost": 2,
+  "slots": [
+    "chest"
+  ],
+  "effects": {
+    "minecraft:damage_protection": [
+      {
+        "requirements": {
+          "type": "minecraft:damage_source_properties",
+          "predicate": {
+            "tags": [
+              {
+                "id": "#teamlifebind:glider_collisions",
+                "expected": true
+              }
+            ]
+          }
+        },
+        "effect": {
+          "type": "minecraft:add",
+          "value": {
+            "type": "minecraft:linear",
+            "base": 4,
+            "per_level_above_first": 4
+          }
+        }
+      }
+    ]
+  }
+}

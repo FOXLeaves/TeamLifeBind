@@ -1,0 +1,63 @@
+{
+  "description": {
+    "translate": "enchantment.teamlifebind.smoke_rider",
+    "fallback": "乘烟"
+  },
+  "supported_items": "minecraft:elytra",
+  "weight": 3,
+  "max_level": 2,
+  "min_cost": {
+    "base": 11,
+    "per_level_above_first": 10
+  },
+  "max_cost": {
+    "base": 31,
+    "per_level_above_first": 10
+  },
+  "anvil_cost": 2,
+  "slots": [
+    "chest"
+  ],
+  "effects": {
+    "minecraft:tick": [
+      {
+        "requirements": {
+          "type": "minecraft:entity_properties",
+          "entity": "this",
+          "predicate": {
+            "minecraft:flags": {
+              "is_fall_flying": true
+            },
+            "minecraft:location": {
+              "smokey": true
+            }
+          }
+        },
+        "effect": {
+          "type": "minecraft:all_of",
+          "effects": [
+            {
+              "type": "minecraft:apply_impulse",
+              "direction": [0, 1, 0],
+              "coordinate_scale": [0, 1, 0],
+              "magnitude": {
+                "type": "minecraft:linear",
+                "base": 0.16,
+                "per_level_above_first": 0.1
+              }
+            },
+            {
+              "type": "minecraft:spawn_particles",
+              "particle": { "type": "minecraft:cloud" },
+              "horizontal_position": { "type": "in_bounding_box" },
+              "vertical_position": { "type": "entity_position" },
+              "horizontal_velocity": {},
+              "vertical_velocity": { "base": -0.08 },
+              "speed": 1
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

@@ -20,7 +20,7 @@ import com.sighs.apricityui.render.RenderNode;
 import com.sighs.apricityui.style.Cursor;
 import net.minecraft.client.gui.render.TextureSetup;
 import net.minecraft.client.gui.render.pip.PictureInPictureRenderer;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.feature.FeatureRenderDispatcher;
 import net.minecraft.client.renderer.state.gui.BlitRenderState;
@@ -129,15 +129,15 @@ public final class ApricityUiPipRenderer extends PictureInPictureRenderer<Aprici
         Matrix4f previousAuiProjection = RenderService.INSTANCE.getProjectionMatrix();
         var previousProjection = RenderSystem.getProjectionMatrixBuffer();
         ProjectionType previousProjectionType = RenderSystem.getProjectionType();
-        var previousScissor = new com.mojang.blaze3d.systems.ScissorState(
-                RenderSystem.getScissorStateForRenderTypeDraws());
+        var previousScissor = new com.mojang.renderpearl.util.ScissorState(
+                RenderService.CLIP);
         // Preserve null: it means follow the live main target, not pin today's one.
         RenderTarget previous = OutputTargets.explicitTarget();
         Matrix4fStack modelView = RenderSystem.getModelViewStack();
         modelView.pushMatrix();
         try {
             modelView.identity();
-            RenderSystem.disableScissorForRenderTypeDraws();
+            RenderService.CLIP.disable();
             RenderService.INSTANCE.setProjectionMatrix(
                     new Matrix4f().setOrtho(0.0f, surface.guiWidth(), surface.guiHeight(), 0.0f,
                             -depthRange, depthRange));
@@ -152,7 +152,7 @@ public final class ApricityUiPipRenderer extends PictureInPictureRenderer<Aprici
                 RenderService.INSTANCE.setProjectionMatrix(previousAuiProjection);
             } finally {
                 RenderSystem.setProjectionMatrix(previousProjection, previousProjectionType);
-                RenderSystem.getScissorStateForRenderTypeDraws().setFrom(previousScissor);
+                RenderService.CLIP.setFrom(previousScissor);
                 OutputTargets.setCurrent(previous);
                 modelView.popMatrix();
             }
@@ -254,7 +254,7 @@ public final class ApricityUiPipRenderer extends PictureInPictureRenderer<Aprici
         // does not divide its size. Extend UVs, not the image: the main viewport
         // clips the excess geometry before repeat sampling can wrap it onscreen.
         guiRenderState.addBlitToCurrentLayer(new BlitRenderState(
-                RenderPipelines.GUI_TEXTURED_PREMULTIPLIED_ALPHA,
+                GuiPipeline.TEXTURED_PREMULTIPLIED_ALPHA,
                 TextureSetup.singleTexture(view, RenderSystem.getSamplerCache().getRepeat(FilterMode.NEAREST)),
                 state.pose(),
                 state.x0(), state.y0(), state.x1(), state.y1(),

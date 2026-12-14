@@ -47,7 +47,7 @@ public final class ArchiveHud {
             var bar=page.getElementById("quickbar");for(int i=0;i<9;i++){
                 var slot=Element.init(page.createElement("div"));slot.setAttribute("class","quick-slot");slot.setAttribute("id","quick-"+i);
                 var icon=Element.init(page.createElement("div"));icon.setAttribute("class","quick-icon");icon.setAttribute("id","quick-icon-"+i);slot.appendChild(icon);
-                var count=Element.init(page.createElement("span"));count.setAttribute("class","quick-count");count.setAttribute("id","quick-count-"+i);slot.appendChild(count);
+                var count=Element.init(page.createElement("span"));count.setAttribute("class","quick-count");count.setAttribute("id","quick-count-"+i);count.setAttribute("style","display:none");slot.appendChild(count);
                 var key=Element.init(page.createElement("span"));key.setAttribute("class","quick-key");key.setAttribute("id","quick-key-"+i);slot.appendChild(key);bar.appendChild(slot);
             }
             text("health-label",ArchiveTheme.tr("hud.health"));text("food-label",ArchiveTheme.tr("hud.food"));
@@ -56,7 +56,14 @@ public final class ArchiveHud {
     static void tick(){
         var mc=Minecraft.getInstance();
         if(page!=null&&(mc.player==null||mc.level==null||!ArchiveTheme.enabled())){page.remove();page=null;items.clear();return;}
-        if(page!=null){page.body.setAttribute("style",visible()?"":"display:none");if(System.nanoTime()-combatUpdated>180_000_000L)attr("combat","style","display:none");if(System.nanoTime()-magicUpdated>180_000_000L){attr("arcana","style","display:none");page.body.setAttribute("data-magic","false");}}
+        if(page!=null){
+            page.body.setAttribute("style",visible()?"":"display:none");
+            if(System.nanoTime()-combatUpdated>180_000_000L)attr("combat","style","display:none");
+            if(System.nanoTime()-magicUpdated>180_000_000L){
+                attr("arcana","style","display:none");
+                page.body.setAttribute("data-magic","false");
+            }
+        }
     }
     public static boolean render(GuiGraphicsExtractor g){
         if(!visible()){if(AuiScreenTransitions.active())ApricityGuiLayers.submitUi(g);return false;}ensure();
@@ -64,22 +71,24 @@ public final class ArchiveHud {
         try(var ignored=Document.withContext(page)){
             for(int i=0;i<9;i++){
                 var item=player.getInventory().getItem(i);item("quick-icon-"+i,item);
-                text("quick-count-"+i,item.getCount()>1?String.valueOf(item.getCount()):"");
+                optionalText("quick-count-"+i,item.getCount()>1?String.valueOf(item.getCount()):"");
                 text("quick-key-"+i,mc.options.keyHotbarSlots[i].getTranslatedKeyMessage().getString());
                 attr("quick-"+i,"class","quick-slot"+(player.getInventory().getSelectedSlot()==i?" selected":""));
             }
             item("offhand",player.getOffhandItem());
             attr("offhand","style",player.getOffhandItem().isEmpty()?"display:none":"");
             double health=player.getHealth(),maximum=player.getMaxHealth();
+            attr("vitals","data-critical",Boolean.toString(health<=maximum*.25));
             text("health-value",Math.round(health)+(player.getAbsorptionAmount()>0?" + "+Math.round(player.getAbsorptionAmount()):"")+" / "+Math.round(maximum));
             width("health-fill",health/Math.max(1,maximum));width("food-fill",player.getFoodData().getFoodLevel()/20.0);
             text("food-value",player.getFoodData().getFoodLevel()+" / 20");
             String protection=ArchiveTheme.tr("hud.armor",player.getArmorValue())+(player.getAirSupply()<player.getMaxAirSupply()?" · "+ArchiveTheme.tr("hud.air",Math.round(player.getAirSupply()*100F/Math.max(1,player.getMaxAirSupply()))):"");
             if(player.getVehicle() instanceof net.minecraft.world.entity.LivingEntity vehicle)protection+=" · "+vehicle.getDisplayName().getString()+" "+Math.round(vehicle.getHealth())+" / "+Math.round(vehicle.getMaxHealth());
-            text("protection",protection);text("quick-name",player.getMainHandItem().isEmpty()?"":player.getMainHandItem().getHoverName().getString());
+            text("protection",protection);
+            optionalText("quick-name",player.getMainHandItem().isEmpty()?"":player.getMainHandItem().getHoverName().getString());
             attr("jump-track","style",player.jumpableVehicle()==null?"display:none":"");width("jump-fill",player.getJumpRidingScale());
             text("experience",player.experienceLevel>0?"LV. "+player.experienceLevel:"");width("experience-fill",player.experienceProgress);
-            String effects=String.join("  ·  ",player.getActiveEffects().stream().map(e->e.getEffect().value().getDisplayName().getString()+" "+Math.max(0,e.getDuration()/20)+"s").toList());text("effects",effects);
+            String effects=String.join("  ·  ",player.getActiveEffects().stream().map(e->e.getEffect().value().getDisplayName().getString()+" "+Math.max(0,e.getDuration()/20)+"s").toList());optionalText("effects",effects);
             page.applyViewport(false);HudLayout.apply(page);ScreenDocumentCache.attach(page);ApricityGuiLayers.submitUi(g);
         }return true;
     }
@@ -90,22 +99,34 @@ public final class ArchiveHud {
             text("arcana-label",model.manaLabel());text("arcana-value",Math.round(model.mana())+" / "+model.maximum());
             width("arcana-fill",model.mana()/Math.max(1,model.maximum()));
             for(int i=0;i<model.slots().size();i++){
-                var slot=model.slots().get(i);attr("arcana-slot-"+i,"class","arcana-spell"+(model.selected()==i?" selected":"")+(slot.learned()?"":" empty"));
+                var slot=model.slots().get(i);
+                boolean active = model.activeSlot() == i;
+                attr("arcana-slot-"+i,"class","arcana-spell"+(model.selected()==i?" selected":"")+(slot.learned()?"":" empty")+(i == model.chantingSlot() ? " chanting" : i == model.channelSlot() ? " channeling" : ""));
                 text("arcana-name-"+i,slot.name());text("arcana-state-"+i,slot.state());
-                width("arcana-cooldown-"+i,slot.cooldown()/(double)Math.max(1,slot.cooldownTotal()));
+                width("arcana-cooldown-"+i, active ? model.castProgress() : slot.cooldown()/(double)Math.max(1,slot.cooldownTotal()));
             }
-            attr("arcana-cast","style",model.castRemaining()>0?"":"display:none");text("arcana-cast-label",model.castLabel()+"  "+NativeHud.seconds(model.castRemaining()));width("arcana-cast-fill",1-model.castRemaining()/(double)Math.max(1,model.castTotal()));
+            attr("arcana-cast","style",model.castRemaining()>0?"":"display:none");
+            attr("arcana-cast","class",model.channelSlot() >= 0 ? "channeling" : "");
+            text("arcana-cast-label",model.castLabel()+(model.channelSlot() >= 0 ? " · " : "  ")+NativeHud.seconds(model.castRemaining()));
+            width("arcana-cast-fill",model.castProgress());
         }
     }
     public static void weapon(GuiGraphicsExtractor g,NativeHud.Weapon model){
         if(!visible())return;ensure();combatUpdated=System.nanoTime();
         try(var ignored=Document.withContext(page)){
-            attr("combat","class","combat weapon");attr("combat","style","");
+            attr("combat","style","");
             text("combat-kicker",model.mode());text("combat-name",model.name());text("combat-value",!model.confirmed()?"--":model.infinite()?"∞":model.ammo()+" / "+model.capacity());
-            attr("cast","style","display:none");attr("combat","data-warning",model.warning()?"true":"false");
+            attr("combat","data-warning",Boolean.toString(model.warning()));
             text("combat-copy",model.state()+" · "+model.hint());text("combat-slots",model.infinite()?"∞ "+model.reserve():model.reserve());
             width("combat-fill",model.reloadRemaining()>0?1-model.reloadRemaining()/(double)Math.max(1,model.reloadTotal()):model.infinite()?model.heat()/100.0:model.ammo()/(double)Math.max(1,model.capacity()));
         }
+    }
+    private static void optionalText(String id,String value){
+        var element=page.getElementById(id);
+        String previous=element.getTextContent();
+        if(value.equals(previous))return;
+        element.setTextContent(value);
+        if(previous.isEmpty()!=value.isEmpty())element.setAttribute("style",value.isEmpty()?"display:none":"");
     }
     private static void text(String id,String value){var e=page.getElementById(id);if(!value.equals(e.getTextContent()))e.setTextContent(value);}
     private static void attr(String id,String key,String value){var e=page.getElementById(id);if(!value.equals(e.getAttribute(key)))e.setAttribute(key,value);}

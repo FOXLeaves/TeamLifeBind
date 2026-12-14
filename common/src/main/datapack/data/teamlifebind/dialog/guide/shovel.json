@@ -1,0 +1,228 @@
+{
+  "type": "minecraft:notice",
+  "title": "附魔图鉴 · 锹",
+  "external_title": "锹  (6)",
+  "body": [
+    {
+      "type": "minecraft:plain_message",
+      "contents": {
+        "text": "",
+        "extra": [
+          "上格放 ",
+          {
+            "translate": "item.minecraft.clay_ball",
+            "fallback": "黏土球",
+            "color": "gold"
+          },
+          "，下格材料见各条。\n书居中，左右各一块青金石块，四角留空。\n同组只能选一种。装备也可直接上附魔台。"
+        ]
+      },
+      "width": 246
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:brick"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.trailblazer",
+              "fallback": "拓径",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " I",
+              "color": "aqua"
+            },
+            "\n下格放 ",
+            {
+              "translate": "item.minecraft.brick",
+              "fallback": "红砖",
+              "color": "gold"
+            },
+            "\n主手持锹在草方块、泥土或砂土上潜行，每半秒将脚下两格半径内、上方为空气的同类地面铺成土径。每铺一片消耗 1 点基础耐久。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:oak_sapling"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.forester",
+              "fallback": "植林",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " I",
+              "color": "aqua"
+            },
+            {
+              "text": "  [地作]",
+              "color": "light_purple"
+            },
+            "\n下格放 ",
+            {
+              "translate": "block.minecraft.oak_sapling",
+              "fallback": "橡树树苗",
+              "color": "gold"
+            },
+            "\n在草方块、泥土或灰化土上潜行，每 0.25 秒在脚下空位种下副手的橡树、白桦或云杉树苗。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:water_bucket"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.mud_mason",
+              "fallback": "拌泥",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " I",
+              "color": "aqua"
+            },
+            {
+              "text": "  [地作]",
+              "color": "light_purple"
+            },
+            "\n下格放 ",
+            {
+              "translate": "item.minecraft.water_bucket",
+              "fallback": "水桶",
+              "color": "gold"
+            },
+            "\n副手持水桶在泥土或砂土上潜行，每秒把脚下方块浸成泥巴，每块消耗 1 点耐久。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:snowball"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.snow_plow",
+              "fallback": "清雪",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " I",
+              "color": "aqua"
+            },
+            {
+              "text": "  [地作]",
+              "color": "light_purple"
+            },
+            "\n下格放 ",
+            {
+              "translate": "item.minecraft.snowball",
+              "fallback": "雪球",
+              "color": "gold"
+            },
+            "\n在地面潜行，每半秒清掉脚下一层薄雪，每次消耗 1 点耐久。厚雪保留。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:sand"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.dune_shovel",
+              "fallback": "淘沙",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " II",
+              "color": "aqua"
+            },
+            "\n下格放 ",
+            {
+              "translate": "block.minecraft.sand",
+              "fallback": "沙子",
+              "color": "gold"
+            },
+            "\n主手持锹站在沙子或红沙上，每秒获得 3 秒急迫 I／II。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:scaffolding"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.earthwork",
+              "fallback": "筑堤",
+              "color": "aqua",
+              "bold": true
+            },
+            {
+              "text": " II",
+              "color": "aqua"
+            },
+            "\n下格放 ",
+            {
+              "translate": "block.minecraft.scaffolding",
+              "fallback": "脚手架",
+              "color": "gold"
+            },
+            "\n主手持锹时，方块交互距离增加 0.5／1 格，潜行速度增加 0.1。"
+          ]
+        },
+        "width": 246
+      }
+    }
+  ],
+  "action": {
+    "label": "返回装备目录",
+    "action": {
+      "type": "minecraft:show_dialog",
+      "dialog": "teamlifebind:field_guide"
+    }
+  }
+}

@@ -1,0 +1,127 @@
+{
+  "type": "minecraft:notice",
+  "title": "玩法搭配 · 开荒种田",
+  "external_title": "开荒种田",
+  "body": [
+    {
+      "type": "minecraft:plain_message",
+      "contents": {
+        "text": "",
+        "extra": [
+          "把三本书附在同一把锄上，副手拿小麦种子，在露空泥土上潜行。翻畦耕地、条播播种，春醒促进幼苗生长。"
+        ]
+      },
+      "width": 246
+    },
+    {
+      "type": "minecraft:plain_message",
+      "contents": {
+        "text": "",
+        "extra": [
+          "每本 I 级书各需普通书一本居中、左右各一块青金石块，四角留空。"
+        ]
+      },
+      "width": 246
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:enchanted_book"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.furrow",
+              "fallback": "翻畦"
+            },
+            " · 锄\n上格放 ",
+            {
+              "translate": "item.minecraft.wheat",
+              "fallback": "小麦",
+              "color": "gold"
+            },
+            "，下格放 ",
+            {
+              "translate": "block.minecraft.dirt",
+              "fallback": "泥土",
+              "color": "gold"
+            },
+            "。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:enchanted_book"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.seed_drill",
+              "fallback": "条播"
+            },
+            " · 锄\n上格放 ",
+            {
+              "translate": "item.minecraft.wheat",
+              "fallback": "小麦",
+              "color": "gold"
+            },
+            "，下格放 ",
+            {
+              "translate": "item.minecraft.wheat_seeds",
+              "fallback": "小麦种子",
+              "color": "gold"
+            },
+            "。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:enchanted_book"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.first_bloom",
+              "fallback": "春醒"
+            },
+            " · 锄\n上格放 ",
+            {
+              "translate": "item.minecraft.wheat",
+              "fallback": "小麦",
+              "color": "gold"
+            },
+            "，下格放 ",
+            {
+              "translate": "item.minecraft.bone_meal",
+              "fallback": "骨粉",
+              "color": "gold"
+            },
+            "。"
+          ]
+        },
+        "width": 246
+      }
+    }
+  ],
+  "action": {
+    "label": "返回附魔图鉴",
+    "action": {
+      "type": "minecraft:show_dialog",
+      "dialog": "teamlifebind:field_guide"
+    }
+  }
+}

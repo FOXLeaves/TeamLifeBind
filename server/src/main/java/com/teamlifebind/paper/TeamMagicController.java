@@ -1,20 +1,21 @@
 package com.teamlifebind.paper;
 
 import com.teamlifebind.common.MagicLootRules;
+import com.teamlifebind.common.MagicHitFeedback;
 import com.teamlifebind.common.MagicState;
+import com.teamlifebind.common.MagicChannelProgress;
+import com.teamlifebind.common.MagicProfileStore;
 import com.teamlifebind.common.MagicSchool;
+import com.teamlifebind.common.MagicSound;
 import com.teamlifebind.common.MatchMode;
+import com.teamlifebind.common.SpellBookText;
 import com.teamlifebind.common.SpellCatalogue;
 import com.teamlifebind.common.SpellDefinition;
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Properties;
 import java.util.UUID;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
@@ -49,24 +50,22 @@ final class TeamMagicController {
     private final MagicState state = new MagicState();
     private final TeamMagicRuntime runtime = new TeamMagicRuntime(this);
     private final Map<UUID, Pending> pending = new HashMap<>();
+    private final Map<UUID, Long> feedbackDisplayUntil = new HashMap<>();
     private final Map<UUID, Long> lastUse = new HashMap<>();
-    private final Map<UUID, Long> lastSelect = new HashMap<>();
+    private final Map<UUID, Long> lastCastKey = new HashMap<>();
     private final Map<UUID, Long> lastFocusRecovery = new HashMap<>();
     private final Map<UUID, SavedSession> roundPlayers = new HashMap<>();
     private final Map<UUID, SavedSession> testPlayers = new HashMap<>();
-    private final Map<UUID, SavedSession> survivalPlayers = new HashMap<>();
-    private final java.util.Set<UUID> retainedSurvival = new java.util.HashSet<>();
     private final java.util.Random random = new java.util.Random();
-    private final Properties persisted = new Properties();
-    private final Path playerFile;
+    private final MagicProfileStore profiles;
     private boolean round;
     private boolean survivalSession;
 
     TeamMagicController(TeamLifeBindPaperPlugin plugin) {
         this.plugin = plugin;
-        playerFile = plugin.getDataFolder().toPath().resolve("magic-players.properties");
-        if (Files.isRegularFile(playerFile)) try (var input = Files.newBufferedReader(playerFile)) { persisted.load(input); }
-        catch (IOException error) { plugin.getLogger().warning("Could not read magic player data: " + error.getMessage()); }
+        // The lobby and disposable challenge dimensions share one permanent SUR world.
+        profiles = new MagicProfileStore(Bukkit.getWorldContainer().toPath().resolve(SurvivalProfiles.WORLD_NAME),
+            state, plugin.getLogger()::warning, plugin::utilityTick);
     }
     MagicState state() { return state; }
     int activeEffectCount() { return runtime.effectCount(); }
@@ -103,10 +102,29 @@ final class TeamMagicController {
         meta.getPersistentDataContainer().set(KIND, PersistentDataType.STRING, "spell_book");
         meta.getPersistentDataContainer().set(SPELL, PersistentDataType.STRING, spell.id());
         meta.setDisplayName(ChatColor.LIGHT_PURPLE + plugin.text(viewer, "magic.book.name", spell.zhName(), spell.enName()));
-        meta.setLore(List.of(ChatColor.GOLD + plugin.text(viewer, "magic.book.stats", spell.tier(), spell.manaCost(), spell.cooldownTicks() / 20.0),
-            ChatColor.GRAY + plugin.text(viewer, "magic.book.description", spell.zhDescription(), spell.enDescription()),
-            ChatColor.AQUA + plugin.text(viewer, "magic.book.learn")));
+        meta.setLore(bookLore(spell, viewer));
         item.setItemMeta(meta); return item;
+    }
+
+    private List<String> bookLore(SpellDefinition spell, Player viewer) {
+        return SpellBookText.lore(spell, (key, args) -> plugin.text(viewer, key, args)).stream()
+            .map(line -> switch (line.tone()) {
+                case STATS, RITUAL -> ChatColor.GOLD;
+                case DETAIL -> ChatColor.GRAY;
+                case INSTRUCTION -> ChatColor.AQUA;
+            } + line.text()).toList();
+    }
+
+    void refreshBooks(Player viewer) {
+        var inventory = viewer.getInventory();
+        for (int slot = 0; slot < inventory.getSize(); slot++) {
+            ItemStack item = inventory.getItem(slot);
+            SpellDefinition spell = spell(item);
+            if (spell == null) continue;
+            ItemMeta meta = item.getItemMeta();
+            meta.setLore(bookLore(spell, viewer));
+            if (item.setItemMeta(meta)) inventory.setItem(slot, item);
+        }
     }
     ItemStack createCompanion(String kind, Player viewer) {
         if (kind == null || !COMPANIONS.contains(kind)) return null;
@@ -124,6 +142,34 @@ final class TeamMagicController {
     }
     private void message(Player player, String key, Object... args) { plugin.utilityActionBar(player, key, args); }
 
+    void showRitualTotal(Player player, SpellDefinition spell, MagicHitFeedback.RitualTotal total) {
+        player.sendMessage(ChatColor.GOLD + total.format(spell, (key, args) -> plugin.text(player, key, args)));
+    }
+
+    void showHit(Player player, MagicHitFeedback.Report<World> hit, long tick) {
+        SpellDefinition spell = hit.spell();
+        String name = spell == null ? plugin.text(player, "magic.hit.mixed") : plugin.text(player, "magic.spell.name", spell.zhName(), spell.enName());
+        if (spell != null && hit.stageIndex() != MagicHitFeedback.NO_STAGE)
+            name = plugin.text(player, "magic.ritual.hit", name, hit.stageNumber(), spell.mechanics().size());
+        StringBuilder line = new StringBuilder();
+        for (var reaction : hit.reactions()) line.append("  ·  ").append(ChatColor.LIGHT_PURPLE).append(plugin.text(player, reaction.labelKey));
+        if (hit.health() > 0) line.append("  ·  ").append(ChatColor.RED).append(plugin.text(player, "magic.hit.health_hearts", MagicHitFeedback.hearts(hit.health())));
+        if (hit.absorption() > 0) line.append("  ·  ").append(ChatColor.GOLD).append(plugin.text(player, "magic.hit.shield_hearts", MagicHitFeedback.hearts(hit.absorption())));
+        if (hit.singleTarget() != null && Bukkit.getEntity(hit.singleTarget()) instanceof org.bukkit.entity.LivingEntity entity && entity.getWorld() == hit.level()) {
+            line.append("  ·  ").append(ChatColor.GRAY).append(MagicHitFeedback.shortName(ChatColor.stripColor(entity.getName())));
+        }
+        if (hit.targets() > 1) line.append("  ·  ").append(ChatColor.GRAY).append(plugin.text(player, "magic.hit.targets", hit.targetCount()));
+        var channel = runtime.channel(player.getUniqueId());
+        if (channel != null) line.append("  ·  ").append(ChatColor.AQUA).append(channelStatus(player, channel));
+        feedbackDisplayUntil.put(player.getUniqueId(), tick + (channel == null ? 30 : 4));
+        message(player, "magic.hit.format", name, line.toString());
+    }
+
+    void movementBlocked(Player player) {
+        feedbackDisplayUntil.put(player.getUniqueId(), plugin.utilityTick() + 30);
+        message(player, "magic.move.blocked");
+    }
+
     boolean use(Player player, EquipmentSlot hand, ItemStack eventItem) {
         if (!isMagicItem(eventItem)) return false;
         if (hand != EquipmentSlot.HAND) return true;
@@ -134,50 +180,73 @@ final class TeamMagicController {
         long now = plugin.utilityTick(); UUID id = player.getUniqueId();
         if (lastUse.getOrDefault(id, -1L) == now || (lastUse.size() >= MagicState.MAX_PLAYERS && !lastUse.containsKey(id))) return true;
         lastUse.put(id, now);
-        boolean consumed = false;
+        if (!round && !profiles.open(id, now)) { message(player, "magic.profile.unavailable"); return true; }
+        Runnable rollback = round ? null : state.rollbackPoint(id);
+        Runnable feedback;
         switch (kind) {
             case "spell_book" -> {
                 if (!player.isSneaking()) { message(player, "magic.book.learn"); return true; }
                 SpellDefinition spell = spell(stack);
                 MagicState.LearnResult result = state.learn(id, spell == null ? "" : spell.id());
                 if (!result.accepted()) { message(player, "magic.reason." + result.reason().name()); return true; }
-                consumed = true;
-                message(player, "magic.learned", plugin.text(player, "magic.spell.name", spell.zhName(), spell.enName()));
+                feedback = () -> message(player, "magic.learned", plugin.text(player, "magic.spell.name", spell.zhName(), spell.enName()));
             }
-            case "arcane_grimoire" -> { if (player.isSneaking()) openSelection(player); else cast(player); }
+            case "arcane_grimoire" -> {
+                if (player.isSneaking()) openSelection(player); else cast(player);
+                showHud(player);
+                return true;
+            }
             case "mana_potion", "greater_mana_potion" -> {
                 int recovered = state.restoreMana(id, kind.equals("mana_potion") ? 40 : 100, now);
-                consumed = recovered > 0; message(player, consumed ? "magic.mana.restored" : "magic.mana.full", recovered);
+                if (recovered == 0) { message(player, "magic.mana.full", 0); return true; }
+                feedback = () -> message(player, "magic.mana.restored", recovered);
             }
-            case "mana_apple" -> { consumed = state.increaseMaxMana(id, now); message(player, consumed ? "magic.mana.increased" : "magic.mana.cap", state.maxMana(id)); }
+            case "mana_apple" -> {
+                if (!state.increaseMaxMana(id, now)) { message(player, "magic.mana.cap", state.maxMana(id)); return true; }
+                feedback = () -> message(player, "magic.mana.increased", state.maxMana(id));
+            }
             case "amnesia_tome" -> {
                 if (!player.isSneaking()) { message(player, "magic.amnesia.confirm"); return true; }
-                consumed = state.forget(id, state.snapshot(id, now).selectedSlot());
-                if (consumed) { interrupt(player); message(player, "magic.forgotten"); } else message(player, "magic.no_spell");
+                if (!state.forget(id, state.snapshot(id, now).selectedSlot())) { message(player, "magic.no_spell"); return true; }
+                feedback = () -> { interrupt(player); message(player, "magic.forgotten"); };
             }
-            default -> { }
+            default -> { return true; }
         }
-        if (consumed) {
-            stack.setAmount(stack.getAmount() - 1);
-            player.getInventory().setItemInMainHand(stack.getAmount() > 0 ? stack : null);
-            if (!round) { saveExploration(player); saveFile(); }
-        }
-        showHud(player); return true;
+        if (!commit(player, rollback)) return true;
+        stack.setAmount(stack.getAmount() - 1);
+        player.getInventory().setItemInMainHand(stack.getAmount() > 0 ? stack : null);
+        feedback.run();
+        showHud(player);
+        return true;
+    }
+    private boolean commit(Player player, Runnable rollback) {
+        if (rollback == null || saveExploration(player)) return true;
+        rollback.run();
+        message(player, "magic.profile.unavailable");
+        return false;
     }
     boolean swap(Player player) {
         if (state.learned(player.getUniqueId()).isEmpty()) return false;
         if (!allowed(player)) { message(player, "magic.unavailable"); return true; }
         long now = plugin.utilityTick(); UUID id = player.getUniqueId();
-        if (lastSelect.getOrDefault(id, -1L) == now || (lastSelect.size() >= MagicState.MAX_PLAYERS && !lastSelect.containsKey(id))) return true;
-        lastSelect.put(id, now);
-        if (player.isSneaking()) { cast(player); return true; }
+        if (player.isSneaking()) {
+            if (lastCastKey.getOrDefault(id, -1L) == now
+                    || (lastCastKey.size() >= MagicState.MAX_PLAYERS && !lastCastKey.containsKey(id))) return true;
+            lastCastKey.put(id, now);
+            cast(player);
+            return true;
+        }
         List<String> learned = state.learned(id);
         if (learned.isEmpty()) { message(player, "magic.no_spell"); return true; }
         select(player, (state.snapshot(id, now).selectedSlot() + 1) % learned.size()); return true;
     }
     boolean select(Player player, int slot) {
-        if (!allowed(player) || !state.selectSlot(player.getUniqueId(), slot)) { message(player, "magic.no_spell"); return false; }
-        interruptCasting(player); SpellDefinition spell = SpellCatalogue.byId(state.selected(player.getUniqueId()));
+        UUID id = player.getUniqueId();
+        int previous = state.snapshot(id, plugin.utilityTick()).selectedSlot();
+        if (!allowed(player) || !state.selectSlot(id, slot)) { message(player, "magic.no_spell"); return false; }
+        if (previous == slot) return true;
+        if (interruptCasting(player, "magic.cast.switched")) return true;
+        SpellDefinition spell = SpellCatalogue.byId(state.selected(id));
         message(player, "magic.selected", plugin.text(player, "magic.spell.name", spell.zhName(), spell.enName())); return true;
     }
     void cast(Player player) {
@@ -185,23 +254,62 @@ final class TeamMagicController {
         if (!allowed(player)) { message(player, "magic.unavailable"); return; }
         SpellDefinition spell = SpellCatalogue.byId(state.selected(player.getUniqueId()));
         if (spell == null) { message(player, "magic.no_spell"); return; }
-        if (!runtime.canLaunch(spell)) { message(player, "magic.reason.LIMIT_REACHED"); return; }
-        MagicState.CastResult result = state.beginCast(player.getUniqueId(), spell.id(), plugin.utilityTick(), allowed(player));
-        if (!result.accepted()) { message(player, "magic.reason." + result.reason().name()); return; }
+        UUID id = player.getUniqueId();
+        if (pending.containsKey(id)) { message(player, "magic.reason.ALREADY_CASTING"); return; }
+        if (!runtime.reserveCast(id, spell)) { message(player, "magic.reason.LIMIT_REACHED"); return; }
+        MagicState.CastResult result = state.beginCast(id, spell.id(), plugin.utilityTick(), allowed(player));
+        if (!result.accepted()) {
+            runtime.releaseCast(id);
+            long now = plugin.utilityTick();
+            if (result.reason() == MagicState.Reason.NO_MANA) {
+                if (state.maxMana(id) < spell.manaCost()) message(player, "magic.mana.capacity_needed", spell.manaCost());
+                else message(player, "magic.mana.missing", spell.manaCost() - state.mana(id, now));
+            } else if (result.reason() == MagicState.Reason.COOLDOWN) {
+                message(player, "magic.cooldown.remaining", state.cooldownRemaining(id, spell.id(), now) / 20.0);
+            } else message(player, "magic.reason." + result.reason().name());
+            return;
+        }
+        pending.put(id, new Pending(result.token(), player.getWorld(), player.getLocation().toVector()));
         plugin.utilities().interrupt(player);
-        pending.put(player.getUniqueId(), new Pending(result.token(), player.getWorld(), player.getLocation().toVector()));
         showHud(player);
     }
     void interrupt(Player player) { if (player != null) cancel(player.getUniqueId()); }
-    void interruptCasting(Player player) {
-        if (player == null) return;
-        pending.remove(player.getUniqueId()); state.cancel(player.getUniqueId()); runtime.cancelChannels(player.getUniqueId());
+    void interruptCasting(Player player) { interruptCasting(player, "magic.cast.interrupted"); }
+    private boolean interruptCasting(Player player, String feedback) {
+        if (player == null) return false;
+        UUID id = player.getUniqueId();
+        boolean interrupted = pending.remove(id) != null;
+        state.cancel(id);
+        runtime.releaseCast(id);
+        interrupted |= runtime.cancelChannels(id);
+        if (interrupted) castFeedback(player, feedback);
+        return interrupted;
     }
-    void cancel(UUID id) { pending.remove(id); state.cancel(id); runtime.cancel(id); }
-    boolean spendChannelMana(Player player, int amount) { return state.spendMana(player.getUniqueId(), amount, plugin.utilityTick()); }
+    private void castFeedback(Player player, String key, Object... args) {
+        feedbackDisplayUntil.put(player.getUniqueId(), plugin.utilityTick() + 16);
+        message(player, key, args);
+    }
+    void cancel(UUID id) { pending.remove(id); feedbackDisplayUntil.remove(id); state.cancel(id); runtime.cancel(id); }
+    void channelMoved(Player player, SpellDefinition spell) {
+        castFeedback(player, "magic.channel.moved", plugin.text(player, "magic.spell.name", spell.zhName(), spell.enName()));
+    }
+
+    boolean payChannel(Player player, SpellDefinition spell) {
+        long tick = plugin.utilityTick();
+        int cost = MagicChannelProgress.cost(spell);
+        boolean paid = state.spendMana(player.getUniqueId(), cost, tick);
+        if (!paid) {
+            int missing = cost - state.mana(player.getUniqueId(), tick);
+            if (missing > 0) castFeedback(player, "magic.channel.low",
+                plugin.text(player, "magic.spell.name", spell.zhName(), spell.enName()), missing);
+            else castFeedback(player, "magic.cast.interrupted");
+        }
+        return paid;
+    }
     void drainMana(Player caster, Player victim, int amount) { int removed = state.drainMana(victim.getUniqueId(), amount, plugin.utilityTick()); state.restoreMana(caster.getUniqueId(), removed, plugin.utilityTick()); }
     void accelerate(Player caster, int ticks) { state.accelerateCooldowns(caster.getUniqueId(), ticks, plugin.utilityTick()); }
     void tick(long now) {
+        feedbackDisplayUntil.values().removeIf(until -> until <= now);
         runtime.tick(now);
         for (Player player : Bukkit.getOnlinePlayers()) {
             if (testPlayers.containsKey(player.getUniqueId()) && (!player.hasPermission("teamlifebind.admin") || !allowed(player))) stopTest(player, false);
@@ -209,40 +317,86 @@ final class TeamMagicController {
             Pending cast = pending.get(player.getUniqueId());
             if (cast != null) {
                 if (!allowed(player) || player.getWorld() != cast.world) cancel(player.getUniqueId());
-                else if (player.getLocation().toVector().distanceSquared(cast.position) > 9
-                    || !cast.token.spellId().equals(state.selected(player.getUniqueId()))) interruptCasting(player);
+                else if (player.getLocation().toVector().distanceSquared(cast.position) > 9) {
+                    interruptCasting(player, "magic.cast.moved");
+                } else if (!cast.token.spellId().equals(state.selected(player.getUniqueId()))) interruptCasting(player);
                 else if (now >= cast.token.readyAt()) {
                     MagicState.CastResult result = state.completeCast(player.getUniqueId(), cast.token, now); pending.remove(player.getUniqueId());
-                    if (result.accepted() && runtime.canLaunch(result.spell())) runtime.launch(player, result.spell());
-                } else if (now % 3 == 0) {
+                    if (!result.accepted()) runtime.releaseCast(player.getUniqueId());
+                    else if (!runtime.launchReserved(player, result.spell())) {
+                        runtime.releaseCast(player.getUniqueId());
+                        message(player, "magic.reason.LIMIT_REACHED");
+                    } else {
+                        castFeedback(player, "magic.cast.released",
+                            plugin.text(player, "magic.spell.name", result.spell().zhName(), result.spell().enName()));
+                    }
+                } else {
                     var spell = SpellCatalogue.byId(cast.token.spellId());
-                    if (spell != null) runtime.preparing(player, spell);
+                    if (spell != null) {
+                        if (spell.superTier() && cast.token.readyAt() - now == MagicSound.RITUAL_CHARGE_LEAD_TICKS)
+                            runtime.chargeRitual(player);
+                        if (now % 3 == 0) runtime.preparing(player, spell, (int) (now - cast.token.startedAt()));
+                    }
                 }
             }
             if (!allowed(player)) cancel(player.getUniqueId());
             state.tick(player.getUniqueId(), now);
-            if (now % 10 == 0 && !state.learned(player.getUniqueId()).isEmpty() && !plugin.utilities().hasHud(player)) showHud(player);
+            UUID id = player.getUniqueId();
+            var channel = runtime.channel(id);
+            boolean refresh = channel != null ? channel.age() == 1 || channel.age() % 5 == 0
+                : now % 10 == 0 && !feedbackDisplayUntil.containsKey(id);
+            if (refresh && !state.learned(id).isEmpty() && !plugin.utilities().hasHud(player)) showHud(player, channel);
         }
     }
+    private String channelStatus(Player player, MagicChannelProgress channel) {
+        return plugin.text(player, "magic.channel.status", channel.remainingTicks() / 20.0, channel.cost());
+    }
     private void showHud(Player player) {
+        showHud(player, runtime.channel(player.getUniqueId()));
+    }
+    private void showHud(Player player, MagicChannelProgress channel) {
         MagicState.Snapshot snapshot = state.snapshot(player.getUniqueId(), plugin.utilityTick());
         SpellDefinition spell = SpellCatalogue.byId(snapshot.selectedSpell());
-        message(player, "magic.hud", snapshot.mana(), snapshot.maxMana(), spell == null ? "-" : plugin.text(player, "magic.spell.name", spell.zhName(), spell.enName()),
-            (snapshot.cooldownRemainingTicks() + 19) / 20, (snapshot.castRemainingTicks() + 19) / 20);
+        if (spell == null) return;
+        String name = plugin.text(player, "magic.spell.name", spell.zhName(), spell.enName());
+        var ritual = runtime.ritual(player.getUniqueId());
+        String status;
+        if (snapshot.castRemainingTicks() > 0) {
+            status = plugin.text(player, "magic.cast.remaining", snapshot.castRemainingTicks() / 20.0);
+        } else if (channel != null) {
+            name = plugin.text(player, "magic.spell.name", channel.spell().zhName(), channel.spell().enName());
+            if (channel.spell().superTier()) name = plugin.text(player, "magic.ritual.hit", name,
+                channel.stage() + 1, channel.spell().mechanics().size());
+            status = channelStatus(player, channel);
+        } else if (ritual != null) {
+            name = plugin.text(player, "magic.spell.name", ritual.spell().zhName(), ritual.spell().enName());
+            var mechanic = ritual.mechanic();
+            status = plugin.text(player, "magic.ritual.stage", ritual.stageNumber(), ritual.stageCount(),
+                plugin.text(player, "magic.spell.name", mechanic.zhName(), mechanic.enName()), ritual.remainingTicks() / 20.0);
+        } else if (snapshot.cooldownRemainingTicks() > 0) {
+            status = plugin.text(player, "magic.cooldown.remaining", snapshot.cooldownRemainingTicks() / 20.0);
+        } else if (snapshot.maxMana() < spell.manaCost()) {
+            status = plugin.text(player, "magic.mana.capacity_short", spell.manaCost());
+        } else if (snapshot.mana() < spell.manaCost()) {
+            status = plugin.text(player, "magic.mana.missing", spell.manaCost() - snapshot.mana());
+        } else {
+            var strike = SpellBookText.strongestStrike(spell);
+            status = plugin.text(player, spell.superTier() ? "magic.cast.ready_peak" : "magic.cast.ready_hit",
+                spell.manaCost(), MagicHitFeedback.hearts(strike.healthPoints()));
+        }
+        message(player, "magic.hud.status", snapshot.mana(), snapshot.maxMana(), name, status);
     }
 
     void startRound() {
-        retainedSurvival.forEach(state::remove); retainedSurvival.clear();
-        survivalSession = false; survivalPlayers.clear();
+        survivalSession = false;
         for (Player player : Bukkit.getOnlinePlayers()) stopTest(player, false);
         for (Player player : Bukkit.getOnlinePlayers()) saveExploration(player);
-        saveFile(); round = true; roundPlayers.clear(); pending.clear(); lastUse.clear(); lastSelect.clear(); lastFocusRecovery.clear(); runtime.clear(); state.clearSession();
+        profiles.clearSession(); round = true; roundPlayers.clear(); pending.clear(); lastUse.clear(); lastCastKey.clear(); lastFocusRecovery.clear(); runtime.clear(); state.clearSession();
     }
     void resetRound() {
-        retainedSurvival.forEach(state::remove); retainedSurvival.clear();
-        survivalSession = false; survivalPlayers.clear();
+        survivalSession = false; profiles.clearReconnects();
         for (Player player : Bukkit.getOnlinePlayers()) stopTest(player, false);
-        if (round) { pending.clear(); lastUse.clear(); lastSelect.clear(); lastFocusRecovery.clear(); runtime.clear(); state.clearSession(); roundPlayers.clear(); round = false; for (Player player : Bukkit.getOnlinePlayers()) login(player); }
+        if (round) { pending.clear(); lastUse.clear(); lastCastKey.clear(); lastFocusRecovery.clear(); runtime.clear(); state.clearSession(); roundPlayers.clear(); round = false; for (Player player : Bukkit.getOnlinePlayers()) login(player); }
         else {
             pending.clear(); runtime.clear();
             for (Player player : Bukkit.getOnlinePlayers()) {
@@ -251,12 +405,11 @@ final class TeamMagicController {
                 state.restorePlayer(player.getUniqueId(), saved, plugin.utilityTick());
                 saveExploration(player);
             }
-            saveFile();
         }
     }
     void startSurvivalSession() {
         for (Player player : Bukkit.getOnlinePlayers()) stopTest(player, false);
-        survivalPlayers.clear(); survivalSession = true;
+        profiles.clearReconnects(); survivalSession = true;
     }
     void giveStarter(Player player) {
         if (plugin.campaigns().rules().matchMode() == MatchMode.RANDOM_GRIMOIRE) give(player, createBook(MagicLootRules.pickStarter(random), player));
@@ -270,12 +423,26 @@ final class TeamMagicController {
     }
     void naturalLoot(LootGenerateEvent event) {
         if (event.isPlugin() || !(event.getInventoryHolder() instanceof Container container)) return;
+        World world = container.getWorld();
+        if (plugin.isLobbyWorld(world) || plugin.isLobbyCompanionWorld(world)) return;
         NamespacedKey key = event.getLootTable().getKey();
         if (!"minecraft".equals(key.getNamespace()) || !key.getKey().startsWith("chests/") || container.getPersistentDataContainer().has(NATURAL, PersistentDataType.BYTE)) return;
         container.getPersistentDataContainer().set(NATURAL, PersistentDataType.BYTE, (byte) 1); container.update(false, false);
-        SpellDefinition spell = MagicLootRules.pickNatural(random);
         List<ItemStack> loot = new ArrayList<>(event.getLoot());
-        if (spell != null) loot.add(createBook(spell, event.getEntity() instanceof Player player ? player : null));
+        Player viewer = event.getEntity() instanceof Player player ? player : null;
+        if (plugin.directSurvival() && SurvivalProfiles.isSurvivalWorld(world) && MagicLootRules.isSurvivalTreasure(key.getKey())) {
+            int free = container.getSnapshotInventory().getSize() - loot.size();
+            if (free > 0) loot.add(createBook(MagicLootRules.pickSurvivalTreasure(random), viewer));
+            if (free > 1) {
+                ItemStack apples = createCompanion("mana_apple", viewer);
+                apples.setAmount(MagicLootRules.SURVIVAL_TREASURE_APPLES);
+                loot.add(apples);
+            }
+            event.setLoot(loot);
+            return;
+        }
+        SpellDefinition spell = MagicLootRules.pickNatural(random);
+        if (spell != null) loot.add(createBook(spell, viewer));
         int roll = random.nextInt(10000);
         String companion = roll < 1600 ? "mana_potion" : roll < 2100 ? "greater_mana_potion" : roll < 2500 ? "mana_apple" : roll < 2530 ? "amnesia_tome" : null;
         if (companion != null) loot.add(createCompanion(companion, null)); event.setLoot(loot);
@@ -360,6 +527,7 @@ final class TeamMagicController {
         if (slot < 0 || slot >= MagicState.MAX_LEARNED || slot > learned.size()) { message(player, "magic.dev.test.slot_unavailable", slot + 1); return false; }
         if (!testPlayers.containsKey(id) && testPlayers.size() >= MagicState.MAX_PLAYERS) { message(player, "magic.reason.LIMIT_REACHED"); return false; }
         if (!testPlayers.containsKey(id)) {
+            if (!round && !saveExploration(player)) { message(player, "magic.profile.unavailable"); return false; }
             testPlayers.put(id, new SavedSession(state.exportPlayer(id, plugin.utilityTick()), plugin.utilityTick()));
         }
         int existing = learned.indexOf(spellId);
@@ -397,7 +565,7 @@ final class TeamMagicController {
     }
     void openSelection(Player player) {
         if (!allowed(player)) { message(player, "magic.unavailable"); return; }
-        interruptCasting(player); MagicMenu holder = new MagicMenu(player.getUniqueId(), false, 0);
+        MagicMenu holder = new MagicMenu(player.getUniqueId(), false, 0);
         Inventory inventory = Bukkit.createInventory(holder, 27, plugin.text(player, "magic.menu.title")); holder.inventory = inventory;
         MagicState.Snapshot snapshot = state.snapshot(player.getUniqueId(), plugin.utilityTick());
         for (int slot = 0; slot < MagicState.MAX_LEARNED; slot++) {
@@ -442,8 +610,9 @@ final class TeamMagicController {
     private static String action(ItemStack item) { return item == null || !item.hasItemMeta() ? null : item.getItemMeta().getPersistentDataContainer().get(ACTION, PersistentDataType.STRING); }
     List<String> completions(CommandSender sender, String[] args) {
         List<String> candidates = List.of();
-        if (args.length == 2) candidates = sender.hasPermission("teamlifebind.admin") ? List.of("list", "select", "cast", "focus", "forget", "give", "test", "teststop") : List.of("list", "select", "cast", "focus");
+        if (args.length == 2) candidates = sender.hasPermission("teamlifebind.admin") ? List.of("list", "select", "cast", "focus", "inspect", "forget", "give", "test", "teststop") : List.of("list", "select", "cast", "focus", "inspect");
         if (args.length == 3 && args[1].equalsIgnoreCase("select")) candidates = List.of("1", "2", "3");
+        if (args.length == 3 && args[1].equalsIgnoreCase("inspect")) candidates = SpellCatalogue.all().stream().map(SpellDefinition::id).toList();
         if (args.length == 3 && (args[1].equalsIgnoreCase("give") || args[1].equalsIgnoreCase("test")) && sender.hasPermission("teamlifebind.admin")) {
             candidates = new ArrayList<>(SpellCatalogue.all().stream().map(SpellDefinition::id).toList()); candidates.addAll(COMPANIONS);
         }
@@ -457,6 +626,13 @@ final class TeamMagicController {
             case "list" -> {
                 var snapshot = state.snapshot(player.getUniqueId(), plugin.utilityTick()); player.sendMessage(plugin.text(player, "magic.list.header", snapshot.mana(), snapshot.maxMana()));
                 for (int i = 0; i < snapshot.learned().size(); i++) { SpellDefinition spell = SpellCatalogue.byId(snapshot.learned().get(i)); player.sendMessage((i + 1) + ". " + plugin.text(player, "magic.spell.name", spell.zhName(), spell.enName())); }
+                if (snapshot.learned().isEmpty() && plugin.directSurvival()) player.sendMessage(plugin.text(player, "magic.sur.explore"));
+            }
+            case "inspect" -> {
+                if (args.length != 3) { player.sendMessage(plugin.text(player, "magic.command.usage")); return; }
+                SpellDefinition spell = SpellCatalogue.byId(args[2]);
+                if (spell == null) { player.sendMessage(plugin.text(player, "magic.reason.UNKNOWN_SPELL")); return; }
+                SpellBookText.reference(spell, (key, values) -> plugin.text(player, key, values)).forEach(player::sendMessage);
             }
             case "select" -> { try { select(player, Integer.parseInt(args[2]) - 1); } catch (NumberFormatException | ArrayIndexOutOfBoundsException invalid) { player.sendMessage(plugin.text(player, "magic.command.usage")); } }
             case "cast" -> cast(player);
@@ -469,8 +645,10 @@ final class TeamMagicController {
             case "forget" -> {
                 if (!player.hasPermission("teamlifebind.admin")) { player.sendMessage(plugin.text(player, "magic.command.forget_admin")); return; }
                 stopTest(player, false);
+                Runnable rollback = round ? null : state.rollbackPoint(player.getUniqueId());
                 if (state.forget(player.getUniqueId(), state.snapshot(player.getUniqueId(), plugin.utilityTick()).selectedSlot())) {
-                    interrupt(player); message(player, "magic.forgotten"); if (!round) { saveExploration(player); saveFile(); }
+                    if (!commit(player, rollback)) return;
+                    interrupt(player); message(player, "magic.forgotten");
                 }
                 else message(player, "magic.no_spell");
             }
@@ -495,70 +673,37 @@ final class TeamMagicController {
     }
 
     void login(Player player) {
+        refreshBooks(player);
         UUID id = player.getUniqueId(); long now = plugin.utilityTick();
         if (round) {
             SavedSession saved = roundPlayers.remove(id);
             if (saved != null) state.restorePlayer(id, elapsed(saved.data, Math.max(0, now - saved.tick)), now);
             return;
         }
-        if (survivalSession) {
-            if (retainedSurvival.remove(id)) return;
-            SavedSession saved = survivalPlayers.remove(id);
-            if (saved != null) { state.restorePlayer(id, elapsed(saved.data, Math.max(0, now - saved.tick)), now); return; }
-        }
-        String prefix = id + ".";
-        if (!persisted.containsKey(prefix + "learned")) return;
-        try {
-            String ids = persisted.getProperty(prefix + "learned", ""); List<String> learned = ids.isEmpty() ? List.of() : List.of(ids.split(","));
-            Map<String, Long> cooldowns = new HashMap<>(); String raw = persisted.getProperty(prefix + "cooldowns", "");
-            if (!raw.isEmpty()) for (String entry : raw.split(",")) { String[] pair = entry.split(":", 2); if (pair.length != 2) throw new IllegalArgumentException("Malformed cooldown"); cooldowns.put(pair[0], Long.parseLong(pair[1])); }
-            MagicState.SavedPlayer saved = new MagicState.SavedPlayer(learned, Integer.parseInt(persisted.getProperty(prefix + "selected", "0")),
-                Integer.parseInt(persisted.getProperty(prefix + "mana", "100")), Integer.parseInt(persisted.getProperty(prefix + "max", "100")), cooldowns);
-            long stamp = Long.parseLong(persisted.getProperty(prefix + "savedAt", "0")); long offline = stamp <= 0 ? 0 : Math.max(0, System.currentTimeMillis() - stamp) / 50;
-            // Validate the original record before normalizing old persistent apple growth.
-            if (!new MagicState().restorePlayer(id, saved, now)) throw new IllegalArgumentException("Invalid saved magic profile");
-            if (!state.restorePlayer(id, elapsed(saved, offline).withoutManaGrowth(), now)) plugin.getLogger().warning("Rejected invalid or already loaded magic data for " + id);
-            else if (saved.maxMana() > MagicState.INITIAL_MANA) { saveExploration(player); saveFile(); }
-        } catch (IllegalArgumentException invalid) { plugin.getLogger().warning("Rejected invalid magic data for " + id + ": " + invalid.getMessage()); }
+        if (!profiles.open(id, now)) message(player, "magic.profile.unavailable");
     }
     private static MagicState.SavedPlayer elapsed(MagicState.SavedPlayer saved, long ticks) {
         Map<String, Long> cooldowns = new HashMap<>(); saved.cooldownRemaining().forEach((id, left) -> { long remaining = Math.max(0, left - ticks); if (remaining > 0) cooldowns.put(id, remaining); });
         return new MagicState.SavedPlayer(saved.learned(), saved.selectedSlot(), saved.mana(), saved.maxMana(), cooldowns);
     }
-    private void saveExploration(Player player) {
-        if (testPlayers.containsKey(player.getUniqueId())) return;
-        UUID id = player.getUniqueId(); MagicState.SavedPlayer saved = state.exportPlayer(id, plugin.utilityTick()).withoutManaGrowth(); String prefix = id + ".";
-        persisted.setProperty(prefix + "learned", String.join(",", saved.learned())); persisted.setProperty(prefix + "selected", Integer.toString(saved.selectedSlot()));
-        persisted.setProperty(prefix + "mana", Integer.toString(saved.mana())); persisted.setProperty(prefix + "max", Integer.toString(saved.maxMana()));
-        persisted.setProperty(prefix + "cooldowns", saved.cooldownRemaining().entrySet().stream().map(entry -> entry.getKey() + ":" + entry.getValue()).collect(java.util.stream.Collectors.joining(",")));
-        persisted.setProperty(prefix + "savedAt", Long.toString(System.currentTimeMillis()));
+    private boolean saveExploration(Player player) {
+        UUID id = player.getUniqueId();
+        return !round && !testPlayers.containsKey(id) && profiles.save(id, plugin.utilityTick());
     }
     void disconnect(Player player) {
         stopTest(player, false);
         UUID id = player.getUniqueId();
-        boolean keepLive = false;
         if (round) {
-            if (roundPlayers.size() < MagicState.MAX_PLAYERS || roundPlayers.containsKey(id)) roundPlayers.put(id, new SavedSession(state.exportPlayer(id, plugin.utilityTick()), plugin.utilityTick()));
+            if (roundPlayers.size() < MagicState.MAX_PLAYERS || roundPlayers.containsKey(id))
+                roundPlayers.put(id, new SavedSession(state.exportPlayer(id, plugin.utilityTick()), plugin.utilityTick()));
         } else {
-            if (survivalSession) {
-                if (survivalPlayers.size() < 4096 || survivalPlayers.containsKey(id))
-                    survivalPlayers.put(id, new SavedSession(state.exportPlayer(id, plugin.utilityTick()), plugin.utilityTick()));
-                else {
-                    retainedSurvival.add(id); keepLive = true;
-                    plugin.getLogger().warning("Survival reconnect cache is full; retaining live magic slot for " + id);
-                }
-            }
-            saveExploration(player); saveFile();
+            profiles.saveAndRelease(id, plugin.utilityTick(), survivalSession);
         }
-        cancel(id); lastUse.remove(id); lastSelect.remove(id); lastFocusRecovery.remove(id); if (!keepLive) state.remove(id);
+        cancel(id); lastUse.remove(id); lastCastKey.remove(id); lastFocusRecovery.remove(id); state.remove(id);
     }
-    void close() { for (Player player : Bukkit.getOnlinePlayers()) disconnect(player); runtime.clear(); pending.clear(); saveFile(); }
-    private void saveFile() {
-        try { Files.createDirectories(playerFile.getParent()); Path temporary = playerFile.resolveSibling("magic-players.properties.tmp");
-            try (var writer = Files.newBufferedWriter(temporary)) { persisted.store(writer, "TeamLifeBind magic exploration state"); }
-            try { Files.move(temporary, playerFile, java.nio.file.StandardCopyOption.ATOMIC_MOVE, java.nio.file.StandardCopyOption.REPLACE_EXISTING); }
-            catch (java.nio.file.AtomicMoveNotSupportedException unsupported) { Files.move(temporary, playerFile, java.nio.file.StandardCopyOption.REPLACE_EXISTING); }
-        } catch (IOException error) { plugin.getLogger().warning("Could not save magic player data: " + error.getMessage()); }
+    void close() {
+        for (Player player : Bukkit.getOnlinePlayers()) disconnect(player);
+        runtime.clear(); pending.clear(); profiles.clearSession();
     }
     private record Pending(MagicState.CastToken token, World world, org.bukkit.util.Vector position) { }
     private record SavedSession(MagicState.SavedPlayer data, long tick) { }

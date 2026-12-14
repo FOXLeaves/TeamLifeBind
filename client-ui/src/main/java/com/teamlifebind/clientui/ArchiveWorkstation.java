@@ -36,7 +36,8 @@ final class ArchiveWorkstation {
             return new Profile("mount",List.copyOf(zones));
         }
         var work = menu.slots.stream().filter(s->!(s.container instanceof Inventory)).map(s->s.index).toList();
-        int columns=menu instanceof DispenserMenu?3:menu instanceof HopperMenu?5:6;
+        int columns=menu instanceof DispenserMenu ? 3 : menu instanceof HopperMenu ? 5
+            : menu instanceof ChestMenu || menu instanceof ShulkerBoxMenu ? 9 : 6;
         return new Profile("storage",List.of(new Zone("storage",columns,work)));
     }
     static List<Meter> meters(AbstractContainerMenu menu) {

@@ -1,0 +1,45 @@
+{
+  "description": {
+    "translate": "enchantment.teamlifebind.tower_shield",
+    "fallback": "塔盾"
+  },
+  "supported_items": "minecraft:shield",
+  "weight": 1,
+  "max_level": 2,
+  "min_cost": {
+    "base": 9,
+    "per_level_above_first": 10
+  },
+  "max_cost": {
+    "base": 35,
+    "per_level_above_first": 10
+  },
+  "anvil_cost": 2,
+  "slots": [
+    "offhand"
+  ],
+  "effects": {
+    "minecraft:attributes": [
+      {
+        "attribute": "minecraft:armor",
+        "amount": {
+          "type": "minecraft:linear",
+          "base": 2,
+          "per_level_above_first": 2
+        },
+        "operation": "add_value",
+        "id": "teamlifebind:enchantment.tower_shield.armor"
+      },
+      {
+        "attribute": "minecraft:movement_speed",
+        "amount": -0.08,
+        "operation": "add_multiplied_total",
+        "id": "teamlifebind:enchantment.tower_shield.movement_speed"
+      }
+    ]
+  },
+  "exclusive_set": [
+    "teamlifebind:blast_screen",
+    "teamlifebind:parapet"
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "description": {
+    "translate": "enchantment.teamlifebind.canvas_mail",
+    "fallback": "铠翼"
+  },
+  "supported_items": "minecraft:elytra",
+  "weight": 1,
+  "max_level": 2,
+  "min_cost": {
+    "base": 9,
+    "per_level_above_first": 10
+  },
+  "max_cost": {
+    "base": 35,
+    "per_level_above_first": 10
+  },
+  "anvil_cost": 2,
+  "slots": [
+    "chest"
+  ],
+  "effects": {
+    "minecraft:attributes": [
+      {
+        "attribute": "minecraft:armor",
+        "amount": {
+          "type": "minecraft:linear",
+          "base": 2,
+          "per_level_above_first": 2
+        },
+        "operation": "add_value",
+        "id": "teamlifebind:enchantment.canvas_mail.armor"
+      },
+      {
+        "attribute": "minecraft:movement_speed",
+        "amount": -0.06,
+        "operation": "add_multiplied_total",
+        "id": "teamlifebind:enchantment.canvas_mail.movement_speed"
+      }
+    ]
+  }
+}

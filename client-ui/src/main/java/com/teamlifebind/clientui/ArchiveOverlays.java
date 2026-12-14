@@ -63,8 +63,15 @@ public final class ArchiveOverlays {
         }
         if(!ArchiveTheme.enabled()||touched.values().stream().allMatch(at->now-at>500_000_000L)){page.remove();page=null;signatures.clear();touched.clear();}
     }
+    // Menus cover the top of the in-game HUD. Skip the normal fade behind their header.
+    private static boolean coveredByMenu(String id){
+        if(!ArchivePresenter.hasTopbar() && !AuiMenuPage.hasActivePage())return false;
+        if(page!=null && touched.remove(id)!=null)page.getElementById(id).setAttribute("style","display:none");
+        return true;
+    }
     public static boolean boss(GuiGraphicsExtractor g,Collection<? extends BossEvent> events){
-        if(!enabled())return false;if(events.isEmpty())return true;
+        if(!enabled())return false;
+        if(coveredByMenu("bosses") || events.isEmpty())return true;
         String signature=events.stream().map(e->e.getName().getString()+":"+Math.round(e.getProgress()*10000)+e.getColor()).reduce("",String::concat);
         ensure();
         try(var ignored=Document.withContext(page)){var host=update("bosses",signature);if(host!=null)for(var event:events){
@@ -124,6 +131,8 @@ public final class ArchiveOverlays {
     public static boolean toasts(GuiGraphicsExtractor g,List<?> instances){
         if(!enabled())return false;long now=System.nanoTime();
         for(Object instance:instances)try{var method=instance.getClass().getDeclaredMethod("getToast");method.setAccessible(true);notices.offer(instance,toastText(method.invoke(instance)),now);}catch(ReflectiveOperationException ignored){}
+        // Leave new notices queued until the user can read them.
+        if(Minecraft.getInstance().level!=null && coveredByMenu("notifications"))return true;
         String message=notices.current(now);if(message.isEmpty())return true;
         ensure();try(var ignored=Document.withContext(page)){
             var host=update("notifications",message);
@@ -148,7 +157,7 @@ public final class ArchiveOverlays {
     static String plain(FormattedCharSequence text){var result=new StringBuilder();text.accept((i,style,cp)->{result.appendCodePoint(cp);return true;});return result.toString();}
     static void appendMessage(Document document,Element host,Component message,Screen owner){
         var paragraph=Element.init(document.createElement("p"));paragraph.setAttribute("class","conversation-line");
-        message.visit((style,part)->{var span=Element.init(document.createElement(style.getClickEvent()==null?"span":"button"));span.setTextContent(part);span.setAttribute("class",style.getClickEvent()==null?"chat-run":"chat-link");
+        message.visitWithoutResult((style,part)->{var span=Element.init(document.createElement(style.getClickEvent()==null?"span":"button"));span.setTextContent(part);span.setAttribute("class",style.getClickEvent()==null?"chat-run":"chat-link");
             if(style.getColor()!=null)span.setAttribute("style","color:#"+String.format("%06x",style.getColor().getValue()));
             if(style.getClickEvent()!=null)span.addEventListener("click",event->ClickBridge.click(style.getClickEvent(),owner));paragraph.appendChild(span);return Optional.empty();
         },Style.EMPTY);host.appendChild(paragraph);

@@ -4,6 +4,10 @@
   "package": "com.teamlifebind.neoforge.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
+    "ArenaServerAccess",
+    "ArenaGameRulesMixin",
+    "ArenaPortalMixin",
+    "ClientLanguageMixin",
     "UtilityDamageMixin",
     "PveArrowDamageMixin",
     "UtilityAttackMixin",

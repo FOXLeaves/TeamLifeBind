@@ -57,7 +57,7 @@ public final class ExportClientMenus {
         var layout = NativeUi.menuLayout(width, height, slots, !controls);
         int accent = rows == 3 ? NativeHud.GOLD : NativeHud.CYAN;
         NativeUi.menuFrame(canvas, layout, title, category, layout.compact() ? "Enter 确认 · D 详情 · Esc 关闭" : "方向键选择 · Enter 确认 · D 详情 · Esc 关闭", accent);
-        try (ZipFile resources = new ZipFile(".tools/gradle-upgrade-home/caches/fabric-loom/minecraftMaven/net/minecraft/minecraft-merged-deobf/26.3/minecraft-merged-deobf-26.3.jar")) {
+        try (ZipFile resources = new ZipFile(".tools/gradle-upgrade-home/caches/fabric-loom/minecraftMaven/net/minecraft/minecraft-merged-deobf/26.4/minecraft-merged-deobf-26.4.jar")) {
             Map<Integer, Entry> bySlot = new HashMap<>(); for (Entry entry : entries) bySlot.put(entry.slot, entry);
             for (int slot : layout.slots()) {
                 var tile = layout.tile(slot); Entry entry = bySlot.get(slot);

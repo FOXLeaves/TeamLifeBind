@@ -25,8 +25,10 @@ final class ArchiveInteractionProbe {
     private final List<String> evidence;
     private final Map<String,HudLayoutPreferences.Placement> original=HudLayout.preferences().snapshot();
     private final String platform=System.getProperty("teamlifebind.archive.platform","fabric");
+    private final CreativeInventoryProbe creative = new CreativeInventoryProbe();
     private final GunWorkshopProbe workshop = new GunWorkshopProbe();
     private int phase,age,modeIndex,campaignIndex;
+    private int spellStep, spellWait;
     private long sigilFrames;
     private int[] firstSigil;
     private InputConstants.Key originalWheel;
@@ -37,8 +39,10 @@ final class ArchiveInteractionProbe {
     ArchiveInteractionProbe(Path out,List<String> evidence){this.out=out;this.evidence=evidence;}
     private void next(){phase++;age=0;}
     boolean tick()throws Exception{
+        if (CreativeInventoryProbe.ENABLED) return creative.tick(this, out, evidence);
         if (GunWorkshopProbe.ENABLED) return workshop.tick(this, out, evidence);
         var mc=Minecraft.getInstance();if(++age<20)return false;
+        if (phase >= 19 && age > 240) throw new AssertionError("Expedition guide check timed out at step " + phase + " on " + mc.gui.screen());
         switch(phase){
             case 0->{
                 mc.gui.setScreen(null);HudLayout.preferences().clear();
@@ -72,9 +76,7 @@ final class ArchiveInteractionProbe {
                 mc.gui.screen().keyReleased(key(InputConstants.KEY_P));next();
             }
             case 6->{
-                require(mc.gui.screen()==null&&selected()==2,"Rebound spell key did not commit the third spell");
-                wheel().setKey(originalWheel);KeyMapping.resetMapping();originalWheel=null;
-                evidence.add("PASS MAGIC_SELECTION actual mouse + number keys + rebound release; three server-acknowledged slots; empty-hand persistent mana/CD; animated GPU 3D preview");
+                if (!checkChant()) return false;
                 mc.gui.setScreen(new GameModeSwitcherScreen());next();
             }
             case 7->{
@@ -157,11 +159,219 @@ final class ArchiveInteractionProbe {
                 shot("notifications");evidence.add("PASS NOTIFICATION_LAYOUT real native toast queue; one card; no overlap with eight-line server status + boss bar");
                 request("stop-test","execute as $PLAYER run tlb magic teststop");next();
             }
-            default->{return ack("stop-test");}
+            case 19 -> {
+                if (!ack("stop-test")) return false;
+                request("field-guide", "dialog show $PLAYER teamlifebind:field_guide");
+                next();
+            }
+            case 20 -> {
+                if (!ack("field-guide")) return false;
+                var doc = ArchivePresenter.document();
+                if (!ready(doc)) return false;
+                try (var ignored = Document.withContext(doc)) { click(doc, dialogButton(doc, "修路赶路")); }
+                next();
+            }
+            case 21 -> {
+                var doc = ArchivePresenter.document();
+                if (!ready(doc)) return false;
+                try (var ignored = Document.withContext(doc)) {
+                    String body = doc.body.getTextContent();
+                    for (String key : List.of("item.minecraft.clay_ball", "item.minecraft.brick", "item.minecraft.leather", "block.minecraft.bricks")) {
+                        String ingredient = Component.translatable(key).getString();
+                        require(body.contains(ingredient), "Roads guide is missing " + ingredient + " on " + body);
+                    }
+                    shot("field-guide-roads");
+                    click(doc, dialogButton(doc, "返回附魔图鉴"));
+                }
+                next();
+            }
+            case 22 -> {
+                var doc = ArchivePresenter.document();
+                if (!ready(doc)) return false;
+                try (var ignored = Document.withContext(doc)) { dialogButton(doc, "双人控场"); }
+                request("expedition-code", "tlb mode rg", "execute as $PLAYER run tlb rg replay");
+                next();
+            }
+            case 23 -> {
+                if (!ack("expedition-code")) return false;
+                var doc = ArchivePresenter.document();
+                if (!ready(doc)) return false;
+                try (var ignored = Document.withContext(doc)) {
+                    var input = doc.querySelector(".native-input");
+                    require(input != null, "Expedition dialog did not render its input");
+                    input.setValue("abc123");
+                    input.dispatchEvent(new com.teamlifebind.aui.event.Event(input, "input", true));
+                    shot("expedition-code");
+                    click(doc, dialogButton(doc, Component.translatable("gui.done").getString()));
+                }
+                next();
+            }
+            case 24 -> {
+                if (mc.gui.screen() instanceof net.minecraft.client.gui.screens.ConfirmScreen confirm) {
+                    require(confirm.getTitle().getString().equals(Component.translatable("multiplayer.confirm_command.title").getString()),
+                        "Unexpected confirmation after submitting the expedition code: " + confirm.getTitle().getString());
+                    var doc = ArchivePresenter.document();
+                    if (!ready(doc)) return false;
+                    try (var ignored = Document.withContext(doc)) {
+                        require(doc.body.getTextContent().contains("tlb rg replay abc123"), "Confirmation shows a different command");
+                        click(doc, dialogButton(doc, Component.translatable("multiplayer.confirm_command.run_command").getString()));
+                    }
+                }
+                next();
+            }
+            case 25 -> {
+                boolean queued = ArchiveOverlays.messages(true).stream().map(line -> line.content().getString())
+                    .anyMatch(line -> line.contains("RG") && line.contains("abc123"));
+                if (!queued) return false;
+                evidence.add("PASS EXPEDITION_GUIDES actual field-guide navigation, recipe materials and server-confirmed code input");
+                request("end-expedition-check", "execute as $PLAYER run tlb rg replay random", "tlb mode pvp");
+                next();
+            }
+            default -> { return ack("end-expedition-check"); }
         }
         return false;
     }
-    private static KeyEvent key(int key){return new KeyEvent(key,org.lwjgl.sdl.SDLKeyboard.SDL_GetKeyFromScancode(key,(short)0,false),0);}
+    private static KeyEvent key(int key){return new KeyEvent(key,org.lwjgl.sdl.SDLKeyboard.SDL_GetKeyFromScancode(key,(short)0,false),0,false);}
+    /** Exercise the actual V key and screen lifecycle with an 80-tick server chant. */
+    private boolean checkChant() throws Exception {
+        var mc = Minecraft.getInstance();
+        var presentation = type("MagicClientPresentation");
+        require(age < 360, "Magic interaction timed out at step " + spellStep + " with " + model());
+        switch (spellStep) {
+            case 0 -> {
+                require(mc.gui.screen() == null && selected() == 2, "Rebound spell key did not commit the third spell");
+                wheel().setKey(originalWheel); KeyMapping.resetMapping(); originalWheel = null;
+                evidence.add("PASS MAGIC_SELECTION actual mouse + number keys + rebound release; three server-acknowledged slots; empty-hand persistent mana/CD; animated GPU 3D preview");
+                request("long-chant", "execute as $PLAYER run tlb magic test apocalypse_lotus 2",
+                        "execute as $PLAYER run tlb magic test arcane_bolt 3", "clear $PLAYER");
+            }
+            case 1 -> {
+                if (!ack("long-chant") || model().slots().get(1).tier() != 8 || selected() != 2) return false;
+                require((boolean) presentation.getMethod("controls", Minecraft.class).invoke(null, mc), "Expected gameplay focus before the wheel test");
+                var scroll = presentation.getMethod("scroll", double.class);
+                scroll.invoke(null, -1D);
+                scroll.invoke(null, -1D);
+                require(selected() == 1, "Two scroll steps should wrap from slot three to slot two");
+                press(InputConstants.KEY_V);
+            }
+            case 2 -> {
+                var chant = model();
+                if (chant.castRemaining() <= 0) return false;
+                require(chant.selected() == 1 && chant.castLabel().contains(chant.slots().get(1).name()), "Chant label must name the confirmed spell");
+                spellWait = 5;
+            }
+            case 3 -> {
+                if (--spellWait > 0) return false;
+                var hud = (Document)field(ArchiveHud.class, null, "page");
+                require(hud.getElementById("arcana-cast-label").getTextContent().contains(model().slots().get(1).name()),
+                        "Rendered chant bar is missing the spell name");
+                shot("chant-hud");
+                openWheel();
+                spellWait = 8;
+            }
+            case 4 -> {
+                if (--spellWait > 0 || !ready(linked())) return false;
+                require(model().castRemaining() > 0, "Viewing the wheel cancelled a chant");
+                require(!(boolean) presentation.getMethod("controls", Minecraft.class).invoke(null, mc), "Wheel must not accept gameplay casts");
+                require(linked().getElementById("magic-state-1").getTextContent().contains("s")
+                    && linked().getElementById("magic-slot-1").getAttribute("class").contains("chanting"),
+                    "Active slot must have the chant countdown and accent");
+                shot("chant-wheel");
+                mc.gui.screen().keyPressed(key(InputConstants.KEY_1));
+                spellWait = 4;
+            }
+            case 5 -> {
+                if (--spellWait > 0) return false;
+                require(linked().getElementById("magic-controls").getTextContent().contains(model().slots().get(1).name()),
+                    "Switch preview must identify the spell at risk");
+                shot("chant-switch");
+                mc.gui.screen().keyPressed(key(InputConstants.KEY_ESCAPE));
+                spellWait = 5;
+            }
+            case 6 -> {
+                if (--spellWait > 0) return false;
+                require(mc.gui.screen() == null && selected() == 1 && model().castRemaining() > 0, "Escape must preserve the original spell");
+                openWheel();
+                spellWait = 5;
+            }
+            case 7 -> {
+                if (--spellWait > 0 || !ready(linked())) return false;
+                mc.gui.screen().keyReleased(key(InputConstants.KEY_G));
+                spellWait = 5;
+            }
+            case 8 -> {
+                if (--spellWait > 0) return false;
+                require(mc.gui.screen() == null && selected() == 1 && model().castRemaining() > 0, "Releasing the unchanged slot cancelled a chant");
+                presentation.getMethod("select", int.class).invoke(null, 0);
+                spellWait = 10;
+            }
+            case 9 -> {
+                if (model().castRemaining() > 0 && --spellWait > 0) return false;
+                require(model().castRemaining() == 0 && selected() == 0, "Switching slots must interrupt the chant");
+                evidence.add("PASS MAGIC_CHANT scroll twice + V, named HUD, wheel countdown, switch warning, Escape, same-slot confirmation and switch cancellation");
+                request("ice-channel", "execute as $PLAYER run tlb magic test ice_channel 1", "clear $PLAYER");
+            }
+            case 10 -> {
+                if (!ack("ice-channel") || model().slots().get(0).channelCost() != 8 || selected() != 0) return false;
+                require(model().channelSlot() < 0 && model().slots().get(1).channelCost() == 0, "Idle spells must not display a live channel");
+                press(InputConstants.KEY_V);
+            }
+            case 11 -> {
+                var channel = model();
+                if (channel.channelSlot() != 0) return false;
+                require(channel.chantingSlot() == -1 && channel.castTotal() == 40 && channel.castRemaining() > 0
+                    && channel.castLabel().contains(channel.slots().get(0).name()), "Channel must replace the chant at release");
+                spellWait = 4;
+            }
+            case 12 -> {
+                if (--spellWait > 0) return false;
+                var hud = (Document)field(ArchiveHud.class, null, "page");
+                require(hud.getElementById("arcana-cast").getAttribute("class").contains("channeling")
+                    && hud.getElementById("arcana-cast-label").getTextContent().contains("0.5"), "Channel HUD must show the upkeep interval");
+                shot("channel-hud");
+                openWheel();
+                spellWait = 6;
+            }
+            case 13 -> {
+                if (--spellWait > 0 || !ready(linked())) return false;
+                var doc = linked();
+                require(model().channelSlot() == 0 && doc.getElementById("magic-state-0").getTextContent().contains("s")
+                    && doc.getElementById("magic-slot-0").getAttribute("class").contains("channeling")
+                    && doc.getElementById("magic-upkeep-0").getTextContent().contains("8")
+                    && doc.getElementById("magic-upkeep-1").getTextContent().isEmpty(), "Wheel must separate upfront and ongoing cost");
+                shot("channel-wheel");
+                mc.gui.screen().keyPressed(key(InputConstants.KEY_2));
+                spellWait = 4;
+            }
+            case 14 -> {
+                if (--spellWait > 0) return false;
+                require(linked().getElementById("magic-controls").getTextContent().contains(model().slots().get(0).name()),
+                    "Switch preview must identify the channel at risk");
+                shot("channel-switch");
+                mc.gui.screen().keyPressed(key(InputConstants.KEY_ESCAPE));
+                spellWait = 4;
+            }
+            case 15 -> {
+                if (--spellWait > 0) return false;
+                require(mc.gui.screen() == null && selected() == 0 && model().channelSlot() == 0, "Escape must keep channeling");
+            }
+            case 16 -> {
+                if (model().channelSlot() >= 0) return false;
+                require(model().castRemaining() == 0 && model().activeSlot() == -1, "Natural finish left a channel timer");
+                evidence.add("PASS MAGIC_CHANNEL real release, live HUD, wheel upkeep and timer, switch warning, Escape and natural finish");
+                return true;
+            }
+        }
+        spellStep++;
+        return false;
+    }
+
+    private static Element dialogButton(Document doc, String label) {
+        return doc.querySelectorAll(".control").stream().filter(element -> {
+            var caption = element.querySelector(".control-label");
+            return caption != null && caption.getTextContent().equals(label);
+        }).findFirst().orElseThrow(() -> new AssertionError("Missing dialog action: " + label));
+    }
     private void press(int key){var mc=Minecraft.getInstance();mc.keyboardHandler.keyPress(mc.getWindow().handle(),InputConstants.PRESS,key(key));mc.keyboardHandler.keyPress(mc.getWindow().handle(),InputConstants.RELEASE,key(key));}
     private Class<?> type(String suffix)throws ClassNotFoundException{return Class.forName("com.teamlifebind."+platform+"."+suffix);}
     private void openWheel()throws Exception{Minecraft.getInstance().gui.setScreen((Screen)type("MagicWheelScreen").getConstructor().newInstance());}

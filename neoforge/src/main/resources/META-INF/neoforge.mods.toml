@@ -23,7 +23,7 @@ side = "BOTH"
 [[dependencies.teamlifebind]]
 modId = "minecraft"
 type = "required"
-versionRange = "[${minecraftVersion},26.4)"
+versionRange = "[${minecraftVersion},26.5)"
 ordering = "NONE"
 side = "BOTH"
 

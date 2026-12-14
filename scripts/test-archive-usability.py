@@ -12,6 +12,13 @@ OUT = ROOT / '.tools/archive-usability'
 OUT.mkdir(parents=True, exist_ok=True)
 saved = [json.loads(line) for line in (ROOT / '.tools/client-ui-input/forge/compile.args').read_text().splitlines()]
 classpath = str(OUT) + os.pathsep + saved[saved.index('-cp') + 1]
+# 26.4 checks SDL modifier state when resolving a mapped key, even in a headless probe.
+libraries = ROOT / '.tools/gradle-upgrade-home/caches/modules-2/files-2.1/org.lwjgl'
+for lib in ('lwjgl', 'lwjgl-sdl'):
+    version = next((Path(entry).stem[len(lib) + 1:] for entry in classpath.split(os.pathsep)
+                    if Path(entry).name.startswith(lib + '-') and Path(entry).name[len(lib) + 1].isdigit()), None)
+    if version:
+        classpath += ''.join(os.pathsep + str(jar) for jar in (libraries / lib / version).glob('*/*-natives-windows.jar'))
 jdk = ROOT / '.tools/jdk26-extract/jdk-26.0.2.1+1/bin'
 steps = [
     ('compile', 'javac.exe', ['-encoding', 'UTF-8', '-proc:none', '--release', '26', '-cp', classpath,

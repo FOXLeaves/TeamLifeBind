@@ -13,11 +13,11 @@ game=run/f'{platform}-client';(game/'config').mkdir(parents=True,exist_ok=True)
 (game/'options.txt').write_text('lang:zh_cn\nonboardAccessibility:false\nfullscreen:false\n',encoding='ascii')
 (out/'result.txt').unlink(missing_ok=True)
 env=dict(os.environ);env['JAVA_HOME']=str(ROOT/'.tools/jdk26-extract/jdk-26.0.2.1+1');env['GRADLE_USER_HOME']=str(ROOT/'.tools/gradle-upgrade-home')
-env['JAVA_TOOL_OPTIONS']=env.get('JAVA_TOOL_OPTIONS','')+f' -Dteamlifebind.sigil.selftest=true -Dteamlifebind.sigil.output="{out}" -Dteamlifebind.archive.e2e.output="{out}"'
+env['JAVA_TOOL_OPTIONS']=env.get('JAVA_TOOL_OPTIONS','')+f' -Dteamlifebind.sigil.selftest=true -Dteamlifebind.archive.platform={platform} -Dteamlifebind.sigil.output="{out}" -Dteamlifebind.archive.e2e.output="{out}"'
 command=[str(ROOT/'gradlew.bat'),f'-Pplatforms={platform}',f'-Pdev_run_root={run.relative_to(ROOT).as_posix()}',f':{platform}:runClient','--offline','--console=plain','--max-workers=1','-Dorg.gradle.parallel=false','-Dorg.gradle.jvmargs=-Xms256m -Xmx2g -XX:ActiveProcessorCount=3']
 if platform=='neoforge' and os.getenv('TLB_NEOFORM_CACHED')=='1':
     cache=json.loads((ROOT/'.tools/archive-neoforge-cache-evidence.json').read_text())
-    artifact=ROOT/'neoforge/build/moddev/artifacts/minecraft-patched-26.3.0.71-beta-merged.jar'
+    artifact=ROOT/'neoforge/build/moddev/artifacts/minecraft-patched-26.4.0.21-beta-merged.jar'
     assert cache['membersIdentical'] and hashlib.sha256(artifact.read_bytes()).hexdigest()==cache['sha256']
     command.extend(['-x',':neoforge:createMinecraftArtifacts'])
 sources=[*ROOT.glob('client-ui/**/*.java'),*(p for p in ROOT.glob('client-ui/src/main/resources/**/*') if p.is_file()),Path(__file__)]

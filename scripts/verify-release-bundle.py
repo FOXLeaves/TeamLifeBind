@@ -16,6 +16,7 @@ gun_ids = resource_checks['GUN_IDS']
 gun_model_ids = resource_checks['GUN_MODEL_IDS']
 gun_item_entry = resource_checks['gun_item_entry']
 gun_sounds = resource_checks['GUN_SOUNDS']
+gun_sound_files = resource_checks['gun_sound_files']
 gun_subtitles = resource_checks['GUN_SUBTITLES']
 validate_gun_sounds = resource_checks['validate_gun_sounds']
 verify_gun_sound = resource_checks['verify_gun_sound']
@@ -202,7 +203,7 @@ def assert_guns(archive, recipes=False):
         entry = json.loads(archive.read(entry_path))
         assert entry == gun_item_entry(weapon), (entry_path, entry)
     validate_gun_sounds(json.loads(archive.read('assets/teamlifebind/sounds.json')))
-    for sound in gun_sounds.values():
+    for sound in (file for event, primary in gun_sounds.items() for file in gun_sound_files(event, primary)):
         path = f'assets/teamlifebind/sounds/{sound}.ogg'
         paths.append(path)
         verify_gun_sound(archive.read(path))
@@ -288,7 +289,7 @@ def assert_mixins(jar, platform):
     assert config['required'] is True and config['injectors']['defaultRequire'] == 1
     assert config['minVersion'] == '0.8.7'
     assert config['package'] == f'com.teamlifebind.{platform}.mixin'
-    required = utility_mixins | gun_mixins | magic_mixins | landmark_mixins | {'PveArrowDamageMixin'} | ({'LivingEntityTotemMixin'} if platform == 'fabric' else set())
+    required = utility_mixins | gun_mixins | magic_mixins | landmark_mixins | {'PveArrowDamageMixin', 'ArenaServerAccess', 'ArenaGameRulesMixin', 'ArenaPortalMixin', 'ClientLanguageMixin'} | ({'LivingEntityTotemMixin'} if platform == 'fabric' else set())
     assert required <= set(config['mixins']), (platform, required - set(config['mixins']))
     assert 'GunControlMixin' not in config['mixins'], 'F must retain native offhand swapping in mods'
     assert gun_client_mixins <= set(config['client']), (platform, gun_client_mixins - set(config['client']))
@@ -323,7 +324,8 @@ def assert_aui(jar, platform):
     if platform=='neoforge':
         assert_major(jar,'com/teamlifebind/neoforge/mixin/SodiumLegacyExtractionMixin.class',platform_major)
         assert 'SodiumLegacyExtractionMixin' in json.loads(jar.read('teamlifebind.mixins.json'))['client'], 'NeoForge Sodium ABI bridge missing'
-    for filename in ('menu.html', 'menu.css', 'interface.html', 'interface.css', 'navigation.css', 'title.css', 'magic.html', 'magic.css', 'corners.css', 'motion.css',
+    for filename in ('menu.html', 'menu.css', 'interface.html', 'interface.css', 'navigation.css', 'creative.css', 'title.css', 'magic.html', 'magic.css', 'corners.css', 'motion.css',
+                     'art/bond.png', 'art/wordmark.png', 'art/tent.png', 'art/party.png', 'art/gate.png', 'art/life.png', 'art/food.png',
                      'hud.html', 'hud.css', 'hud-editor.html', 'hud-editor.css', 'overlays.html', 'overlays.css', 'fonts/archive-serif.ttf', 'fonts/OFL.txt', 'fonts/SOURCE.json',
                      'fonts/unicode-fallback.otf', 'fonts/unicode-upper.otf', 'fonts/UNICODE-SOURCE.json', 'fonts/UNICODE-OFL.txt'):
         path = f'assets/tlb_aui/apricity/teamlifebind/{filename}'
@@ -333,8 +335,8 @@ def assert_aui(jar, platform):
         assert jar.read(path) == (root / 'client-ui/src/main/resources' / path).read_bytes(), f'stale UI transition shader: {platform}'
     loading_shader = 'assets/tlb_aui/shaders/core/loading_wave.fsh'
     assert jar.read(loading_shader) == (root / 'client-ui/src/main/resources' / loading_shader).read_bytes(), f'stale loading shader: {platform}'
-    orbital_shader='assets/tlb_aui/shaders/core/menu_orbit.fsh'
-    assert jar.read(orbital_shader)==(root/'client-ui/src/main/resources'/orbital_shader).read_bytes(),f'stale orbital background shader: {platform}'
+    landscape_shader='assets/tlb_aui/shaders/core/menu_landscape.fsh'
+    assert jar.read(landscape_shader)==(root/'client-ui/src/main/resources'/landscape_shader).read_bytes(),f'stale title landscape shader: {platform}'
     sigil_shader='assets/tlb_aui/shaders/core/magic_sigil.fsh'
     assert jar.read(sigil_shader)==(root/'client-ui/src/main/resources'/sigil_shader).read_bytes(),f'stale 3D spell preview shader: {platform}'
     composite_shell='assets/teamlifebind/shaders/core/iris_composite_shell.fsh'
@@ -362,7 +364,7 @@ def assert_aui(jar, platform):
         assert hashlib.sha256(jar.read('assets/tlb_aui/apricity/teamlifebind/fonts/'+font['file'])).hexdigest()==font['sha256'], 'Unicode fallback font metadata is stale'
     for locale in ('en_us', 'zh_cn'):
         language = json.loads(jar.read(f'assets/teamlifebind/lang/{locale}.json'))
-        for suffix in ('detail', 'activate', 'alternate', 'hint', 'hint.lobby', 'count', 'waiting', 'no_results', 'choose',
+        for suffix in ('lobby', 'ready_hint', 'unready_hint', 'start_hint', 'detail', 'activate', 'alternate', 'hint', 'hint.lobby', 'count', 'waiting', 'no_results', 'choose',
                        'inspect', 'back', 'vote', 'adjust', 'toggle', 'open',
                        'group.all', 'group.match', 'group.rules', 'group.display',
                        'motion_on', 'motion_off', 'browse', 'browse_title', 'browse_detail',
@@ -372,7 +374,11 @@ def assert_aui(jar, platform):
 
 
 with zipfile.ZipFile(bundle) as archive:
+    enchant_pack = f'datapacks/TeamLifeBind-enchantments-{version}-mc{minecraft_version}.zip'
+    pack_source = root / 'common/src/main/datapack'
+    enchant_files = {p.relative_to(pack_source).as_posix(): p.read_bytes() for p in pack_source.rglob('*') if p.is_file()}
     expected = {
+        enchant_pack,
         f'plugins/TeamLifeBind-{version}-server.jar',
         f'mods/fabric/TeamLifeBind-{version}-fabric.jar',
         f'mods/forge/TeamLifeBind-{version}-forge.jar',
@@ -384,6 +390,56 @@ with zipfile.ZipFile(bundle) as archive:
     expected.update(path.relative_to(root).as_posix() for path in (root / 'docs').rglob('*') if path.is_file())
     files = {name for name in archive.namelist() if not name.endswith('/')}
     assert files == expected, (files - expected, expected - files)
+    assert archive.read(enchant_pack) == (root / 'build' / enchant_pack).read_bytes(), 'stale standalone enchantment pack'
+    with zipfile.ZipFile(io.BytesIO(archive.read(enchant_pack))) as pack:
+        assert {n: pack.read(n) for n in pack.namelist() if not n.endswith('/')} == enchant_files
+        data_meta = json.loads(pack.read('pack.mcmeta'))['pack']
+        assert data_meta['min_format'] == data_meta['max_format'] == [129, 0], 'wrong 26.4 data pack format'
+        definitions = {Path(n).stem: json.loads(data) for n, data in enchant_files.items()
+                       if n.startswith('data/teamlifebind/enchantment/')}
+        ids = {f'teamlifebind:{name}' for name in definitions}
+        pool = json.loads(pack.read('data/minecraft/tags/enchantment/non_treasure.json'))
+        assert len(ids) == 200 and len({d['description']['fallback'] for d in definitions.values()}) == len(ids)
+        assert pool.get('replace', False) is False and set(pool['values']) == ids and len(pool['values']) == len(ids)
+        unlocked = json.loads(pack.read('data/teamlifebind/advancement/field_books.json'))['rewards']['recipes']
+        assert set(unlocked) == {f'teamlifebind:books/{name}' for name in definitions}
+        ingredients = set()
+        for name, definition in definitions.items():
+            assert definition['description']['translate'] == f'enchantment.teamlifebind.{name}'
+            assert definition['description']['fallback'].strip()
+            if not definition['effects']:
+                event = json.loads(pack.read(f'data/teamlifebind/advancement/{name}.json'))
+                assert event['rewards']['function'] == f'teamlifebind:{name}'
+                assert pack.read(f'data/teamlifebind/function/{name}.mcfunction').strip()
+            recipe = json.loads(pack.read(f'data/teamlifebind/recipe/books/{name}.json'))
+            assert recipe['pattern'] == [' A ', 'LBL', ' C ']
+            assert recipe['result']['components']['minecraft:stored_enchantments'] == {f'teamlifebind:{name}': 1}
+            ingredients.add((recipe['key']['A'], recipe['key']['C']))
+        assert len(ingredients) == len(ids), 'ambiguous field book recipes'
+        pages = json.loads(pack.read('data/teamlifebind/dialog/field_guide.json'))['dialogs']
+        builds = {
+            'teamlifebind:builds/control': ['suspension_bolt', 'sky_reaper'],
+            'teamlifebind:builds/roads': ['trailblazer', 'wayfarer'],
+            'teamlifebind:builds/farming': ['furrow', 'seed_drill', 'first_bloom'],
+        }
+        assert pages[:3] == list(builds)
+        described = []
+        for page in pages:
+            page_file = 'data/' + page.replace(':', '/dialog/') + '.json'
+            dialog = json.loads(pack.read(page_file))
+            if page in builds:
+                assert dialog['action']['action']['dialog'] == 'teamlifebind:field_guide'
+                for name, row in zip(builds[page], dialog['body'][2:], strict=True):
+                    parts = row['description']['contents']['extra']
+                    assert parts[0] == definitions[name]['description']
+                    recipe = json.loads(pack.read(f'data/teamlifebind/recipe/books/{name}.json'))
+                    for part, slot in ((parts[2], 'A'), (parts[4], 'C')):
+                        ingredient = part['translate'].split('.', 1)[1].replace('.', ':', 1)
+                        assert ingredient == recipe['key'][slot], f'guide material differs from {name} recipe'
+                continue
+            for row in dialog['body'][1:]:
+                described.append(row['description']['contents']['extra'][0]['translate'])
+        assert len(described) == len(ids) and set(described) == {d['description']['translate'] for d in definitions.values()}
     for name in files:
         assert '${' not in name
         if name.startswith('docs/') or name.endswith('.md') or name == 'LICENSE':
@@ -392,6 +448,8 @@ with zipfile.ZipFile(bundle) as archive:
     assert archive.read(source_name) == (root / 'build/distributions' / Path(source_name).name).read_bytes(), 'stale corresponding-source bundle'
     with zipfile.ZipFile(io.BytesIO(archive.read(source_name))) as sources:
         required = {'settings.gradle', 'build.gradle', 'gradle.properties', 'gradlew.bat', 'gradle/wrapper/gradle-wrapper.jar',
+                    'native-world/src/main/java/com/teamlifebind/arena/BattleWorlds.java',
+                    'native-world/src/main/java/com/teamlifebind/arena/ArenaGameRules.java',
                     'gradle/aui.gradle', 'scripts/prepare-aui.py', 'vendor/apricityui/LICENSE', 'vendor/apricityui/UPSTREAM.json',
                     'vendor/apricityui/common/libs/txtmark-0.13.jar', 'docs/aui-web-ui.md',
                     'client-ui/src/main/java/com/teamlifebind/clientui/AuiMenuScreen.java',
@@ -420,7 +478,14 @@ with zipfile.ZipFile(bundle) as archive:
             for shared in ('TeamLifeBindEngine', 'MatchPace', 'TotemBalance', 'TeamTotemCooldown', 'TeamUtilityState', 'SupplyDropRules', 'CampaignRules', 'CampaignMenuPolicy', 'MatchMode', 'PlayMode', 'PveDifficulty', 'PveWaves', 'PveWaveState', 'RogueRun', 'RogueBallot', 'DragonVictoryMode', 'RoundCampaignState', 'LandmarkStructures', 'LandmarkPlacement', 'LandmarkLoot'):
                 assert_major(jar, f'com/teamlifebind/common/{shared}.class', common_major)
             if platform != 'server':
+                mod_pack = json.loads(jar.read('pack.mcmeta'))['pack']
+                assert mod_pack['min_format'] == [104, 0] and mod_pack['max_format'] == [129, 0], f'wrong 26.4 pack range: {platform}'
+                for path, content in enchant_files.items():
+                    if path.startswith('data/'):
+                        assert jar.read(path) == content, f'enchantment resources differ: {platform}/{path}'
                 assert_aui(jar, platform)
+                for arena in ('ArenaDimensions', 'ArenaGameRules', 'BattleWorlds'):
+                    assert_major(jar, f'com/teamlifebind/arena/{arena}.class', platform_major)
                 for shared in ('GunProfile', 'GunCombatState', 'GunMath', 'GunMotion', 'GunPresentationProfile', 'NativeHud', 'NativeUi'):
                     assert_major(jar, f'com/teamlifebind/common/{shared}.class', common_major)
                 for client in ('NativeHudRenderer', 'NativeHudCanvas', 'NativeSidebarHud', 'NativeMenuTitle', 'NativeMenuScreen', 'NativeMenuScreen$ReadOnlyMenu'):
@@ -428,17 +493,31 @@ with zipfile.ZipFile(bundle) as archive:
                 for locale in ('en_us', 'zh_cn'):
                     language = json.loads(jar.read(f'assets/teamlifebind/lang/{locale}.json'))
                     assert all(language.get(key, '').strip() for key in resource_checks['NATIVE_UI_KEYS']), 'missing native menu translation'
+                    for definition in definitions.values():
+                        label = definition['description']
+                        assert language[label['translate']].strip(), f'missing enchantment translation: {platform}/{locale}'
+                        if locale == 'zh_cn':
+                            assert language[label['translate']] == label['fallback'], 'standalone enchantment name differs'
             else:
                 assert not any(path.startswith(('com/teamlifebind/aui/', 'com/teamlifebind/clientui/', 'assets/tlb_aui/')) for path in jar.namelist()), 'AUI client engine included in Paper JAR'
                 assert not any(path.startswith('com/teamlifebind/common/Gun') for path in jar.namelist()), 'gun engine included in server JAR'
                 assert not any(path.startswith(('com/teamlifebind/common/NativeHud', 'com/teamlifebind/common/NativeUi')) for path in jar.namelist()), 'native UI included in standalone server JAR'
-            for shared in ('MagicSchool', 'MagicMechanic', 'SpellDefinition', 'SpellCatalogue', 'MagicLootRules', 'MagicState', 'SpellBehaviour', 'SpellBehaviourPlans', 'SpellGeometry'):
+                for path in jar.namelist():
+                    if path.endswith('.class'):
+                        bytecode = jar.read(path)
+                        assert b'com/teamlifebind/common/NativeHud' not in bytecode and b'com/teamlifebind/common/NativeUi' not in bytecode, \
+                            f'Paper class depends on excluded client UI: {path}'
+            for shared in ('MagicSchool', 'MagicMechanic', 'SpellDefinition', 'SpellCatalogue', 'MagicLootRules', 'MagicState', 'MagicProfileStore', 'MagicSelection', 'MagicChannelProgress', 'SpellBehaviour', 'SpellBehaviourPlans', 'SpellGeometry'):
                 assert_major(jar, f'com/teamlifebind/common/{shared}.class', common_major)
             package = 'paper' if platform == 'server' else platform
             assert_major(jar, f'com/teamlifebind/{package}/TeamUtilityController.class', platform_major)
             assert_major(jar, f'com/teamlifebind/{package}/TeamCampaignController.class', platform_major)
             assert_major(jar, f'com/teamlifebind/{package}/TeamPveController.class', platform_major)
             assert_major(jar, f'com/teamlifebind/{package}/TeamRogueController.class', platform_major)
+            for shared in ('SiegeBeast', 'RogueReplay'):
+                assert_major(jar, f'com/teamlifebind/common/{shared}.class', common_major)
+            siege_adapter = 'paper/PaperSiegeBeast' if platform == 'server' else 'arena/NativeSiegeBeast'
+            assert_major(jar, f'com/teamlifebind/{siege_adapter}.class', platform_major)
             for source in (('SurvivalProfiles',) if platform == 'server' else ('TeamSurvivalProfiles', 'TeamSurvivalBeds')):
                 assert_major(jar, f'com/teamlifebind/{package}/{source}.class', platform_major)
             assert_major(jar, f'com/teamlifebind/{package}/' + ('TeamLandmarkController.class' if platform == 'server' else 'TeamLandmarkGeneration.class'), platform_major)
@@ -517,11 +596,12 @@ with zipfile.ZipFile(bundle) as archive:
                 assert meta['mods'][0]['version'] == display_version
                 assert meta['features']['teamlifebind']['javaVersion'] == f'[{java_runtime},)'
                 minecraft = next(dep for dep in meta['dependencies']['teamlifebind'] if dep['modId'] == 'minecraft')
-                assert minecraft['versionRange'] == f'[{minecraft_version},26.4)'
+                assert minecraft['versionRange'] == f'[{minecraft_version},26.5)'
                 loader = next(dep for dep in meta['dependencies']['teamlifebind'] if dep['modId'] == platform)
                 expected_loader = properties['forge_version'].strip().split('-', 1)[1] if platform == 'forge' else properties['neoforge_version'].strip()
                 assert loader['versionRange'] == f'[{expected_loader},)'
                 if platform == 'forge':
+                    assert meta['loaderVersion'] == f"[{expected_loader.split('.')[0]},)", 'wrong Forge loader major version'
                     manifest = manifest_attributes(jar.read('META-INF/MANIFEST.MF'))
                     assert 'teamlifebind.mixins.json' in manifest['MixinConfigs'].split(',')
                 else:
@@ -540,13 +620,13 @@ with zipfile.ZipFile(bundle) as archive:
     with zipfile.ZipFile(io.BytesIO(archive.read(pack_name))) as pack:
         assert not any(path.startswith('assets/tlb_aui/') for path in pack.namelist()), 'AUI assets included in Paper resource pack'
         meta = json.loads(pack.read('pack.mcmeta'))['pack']
-        assert meta['min_format'] == meta['max_format'] == [97, 1]
+        assert meta['min_format'] == meta['max_format'] == [104, 0]
         assert all(not name.startswith('data/') for name in pack.namelist())
         assert 'assets/teamlifebind/textures/item/death_exemption_totem.png' in pack.namelist()
         assert_items(pack)
         assert_server_pack_has_no_guns(pack)
         assert_team_bed(pack)
         assert_magic(pack, no_guns=True)
-print(f'Release bundle verified: {len(files)} files, displayed version {display_version}, build {version}, four SUR/PVE/RG/PVP campaign/utility/magic/landmark implementations, default SUR, ten-stage PVE and seeded RG routes/relics, native-only guns and gun-free server/resourcepack, common Java {common_target}/platform Java {platform_target}, required generation/server/client Mixins, utility recipes, three large landmark blueprints, 300 magic names/eight tier models/five companions, pack 97.1.')
+print(f'Release bundle verified: {len(files)} files, displayed version {display_version}, build {version}, four SUR/PVE/RG/PVP campaign/utility/magic/landmark implementations, default SUR, ten-stage PVE and seeded RG routes/relics, native-only guns and gun-free server/resourcepack, common Java {common_target}/platform Java {platform_target}, required generation/server/client Mixins, utility recipes, three large landmark blueprints, 300 magic names/eight tier models/five companions, pack 104.0.')
 print(f'SHA256: {hashlib.sha256(bundle.read_bytes()).hexdigest()}')
 print('AUI verified: three relocated client engines, shared HTML/CSS, client-only hooks, licenses and complete corresponding-source bundle.')

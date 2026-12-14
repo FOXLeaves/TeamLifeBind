@@ -1,17 +1,18 @@
 package com.teamlifebind.clientui;
 
-import com.mojang.blaze3d.platform.InputConstants;
+import com.teamlifebind.clientui.mixin.ArchiveCreativeAccess;
 import com.teamlifebind.clientui.mixin.ArchiveMerchantAccess;
-import com.teamlifebind.clientui.mixin.ArchiveSignAccess;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.*;
-import net.minecraft.client.input.KeyEvent;
-import net.minecraft.client.input.CharacterEvent;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.inventory.*;
+import net.minecraft.world.item.CreativeModeTab;
+import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.display.SlotDisplayContext;
+import net.minecraft.world.item.enchantment.Enchantment;
 import java.util.*;
 
 /** Controls that stock screens draw as hit regions instead of registering widgets. */
@@ -22,8 +23,12 @@ final class ArchiveSpecials {
     record AdvancementEntry(Screen owner,net.minecraft.advancements.AdvancementHolder holder){
         ItemStack icon(){return holder.value().display().map(d->d.icon().create()).orElse(ItemStack.EMPTY);}
     }
-    record CreativeTab(Screen owner,net.minecraft.world.item.CreativeModeTab tab){
-        void activate(){if(Minecraft.getInstance().gui.screen()==owner)((com.teamlifebind.clientui.mixin.ArchiveCreativeAccess)owner).tlb$tab(tab);}
+    record CreativeTab(CreativeModeInventoryScreen owner, CreativeModeTab tab) {
+        boolean selected() { return ArchiveCreativeAccess.tlb$selectedTab() == tab; }
+        void activate() {
+            if (Minecraft.getInstance().gui.screen() == owner)
+                ((ArchiveCreativeAccess) owner).tlb$tab(tab);
+        }
     }
     record Choice(Screen owner,int index,String label,String detail,ItemStack icon,boolean available){
         @Override public boolean equals(Object other){return other instanceof Choice c&&c.owner==owner&&c.index==index;}
@@ -33,20 +38,20 @@ final class ArchiveSpecials {
             var menu=access.getMenu();
             if(menu instanceof MerchantMenu trade&&owner instanceof MerchantScreen){
                 if(index<0||index>=trade.getOffers().size()||trade.getOffers().get(index).isOutOfStock())return;
-                var source=(ArchiveMerchantAccess)owner;source.tlb$offer(index);source.tlb$confirmOffer();
+                ((ArchiveMerchantAccess)owner).tlb$offer(index);
             }else if(mc.gameMode!=null&&menu.clickMenuButton(mc.player,index))mc.gameMode.handleInventoryButtonClick(menu.containerId,index);
         }
     }
-    record SignLine(Screen owner,int index){
-        String value(){return ((ArchiveSignAccess)owner).tlb$messages()[index];}
-        void set(String value){
-            if(Minecraft.getInstance().gui.screen()!=owner)return;
-            ((ArchiveSignAccess)owner).tlb$line(index);
-            owner.keyPressed(new KeyEvent(InputConstants.KEY_A,0,InputConstants.MOD_CONTROL));
-            value.codePoints().forEach(cp->owner.charTyped(new CharacterEvent(cp)));
-        }
-    }
     static void append(Screen owner,List<ArchiveModel.Control> result){
+        if (owner instanceof CreativeModeInventoryScreen creative) {
+            result.clear();
+            for (var tab : CreativeModeTabs.tabs()) {
+                if (tab.shouldDisplay() && tab.getType() != CreativeModeTab.Type.SEARCH)
+                    result.add(new ArchiveModel.Control(new CreativeTab(creative, tab), null,
+                        "choice", tab.getDisplayName().getString(), "", true));
+            }
+            return;
+        }
         ArchiveGameModes.append(owner,result);
         if(owner instanceof net.minecraft.client.gui.screens.PauseScreen&&Minecraft.getInstance().level!=null)
             result.add(new ArchiveModel.Control(HudEditorAction.INSTANCE,null,"action",ArchiveTheme.tr("editor.title"),ArchiveTheme.tr("editor.hint"),true));
@@ -59,8 +64,14 @@ final class ArchiveSpecials {
                 result.add(new ArchiveModel.Control(new AdvancementEntry(owner,entry.holder()),null,"achievement",display.title().getString(),parent+state+"\n"+display.description().getString(),true));
             });
         }
-        if(owner instanceof CreativeModeInventoryScreen)for(var tab:net.minecraft.world.item.CreativeModeTabs.tabs())if(tab.shouldDisplay()&&tab.getType()!=net.minecraft.world.item.CreativeModeTab.Type.SEARCH)result.add(new ArchiveModel.Control(new CreativeTab(owner,tab),null,"choice",tab.getDisplayName().getString(),"",true));
-        if(owner instanceof AbstractSignEditScreen)for(int i=0;i<4;i++)result.add(new ArchiveModel.Control(new SignLine(owner,i),null,"input",ArchiveTheme.tr("control.line",i+1),"",true));
+        if(owner instanceof AbstractSignEditScreen){
+            int line = 1;
+            for(int i=0;i<result.size();i++){
+                var control = result.get(i);
+                if(control.source() instanceof net.minecraft.client.gui.components.EditBox)
+                    result.set(i,new ArchiveModel.Control(control.source(),control.list(),"input",ArchiveTheme.tr("control.line",line++),"",control.active()));
+            }
+        }
         if(!(owner instanceof MenuAccess<?> access))return;
         var menu=access.getMenu();
         if(menu instanceof MerchantMenu trade){
@@ -72,7 +83,18 @@ final class ArchiveSpecials {
                 add(result,new Choice(owner,i,output.getHoverName().getString(),detail,output,!offer.isOutOfStock()));
             }
         }else if(menu instanceof EnchantmentMenu enchant){
-            for(int i=0;i<3;i++)add(result,new Choice(owner,i,ArchiveTheme.tr("control.enchant",i+1),ArchiveTheme.tr("control.level",enchant.costs[i]),ItemStack.EMPTY,enchant.costs[i]>0));
+            var mc = Minecraft.getInstance();
+            var registry = mc.level == null ? null : mc.level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
+            for (int i = 0; i < enchant.costs.length; i++) {
+                int required = enchant.costs[i], level = enchant.levelClue[i];
+                var clue = registry == null || enchant.enchantClue[i] < 0 ? Optional.<net.minecraft.core.Holder<Enchantment>>empty()
+                        : registry.get(enchant.enchantClue[i]);
+                String label = clue.isPresent() && level > 0 ? Enchantment.getFullname(clue.get(), level).getString()
+                        : ArchiveTheme.tr("control.enchant", i + 1);
+                boolean available = required > 0 && mc.player != null && (mc.player.hasInfiniteMaterials()
+                        || enchant.getGoldCount() >= i + 1 && mc.player.experienceLevel >= Math.max(required, i + 1));
+                add(result, new Choice(owner, i, label, ArchiveTheme.tr("control.level", required), ItemStack.EMPTY, available));
+            }
         }else if(menu instanceof StonecutterMenu cutter){
             var mc=Minecraft.getInstance();var recipes=cutter.getVisibleRecipes().entries();
             for(int i=0;i<recipes.size();i++){

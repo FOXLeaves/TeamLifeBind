@@ -1,0 +1,76 @@
+{
+  "description": {
+    "translate": "enchantment.teamlifebind.ground_anchor",
+    "fallback": "沉锚"
+  },
+  "supported_items": "#minecraft:enchantable/foot_armor",
+  "weight": 3,
+  "max_level": 2,
+  "min_cost": {
+    "base": 11,
+    "per_level_above_first": 10
+  },
+  "max_cost": {
+    "base": 31,
+    "per_level_above_first": 10
+  },
+  "anvil_cost": 2,
+  "slots": [
+    "feet"
+  ],
+  "effects": {
+    "minecraft:tick": [
+      {
+        "requirements": {
+          "type": "minecraft:entity_properties",
+          "entity": "this",
+          "predicate": {
+            "minecraft:effects": {
+              "minecraft:levitation": {}
+            },
+            "minecraft:type_specific/player": {
+              "input": {
+                "sneak": true
+              }
+            }
+          }
+        },
+        "effect": {
+          "type": "minecraft:all_of",
+          "effects": [
+            {
+              "type": "minecraft:run_function",
+              "function": "teamlifebind:release_levitation"
+            },
+            {
+              "type": "minecraft:apply_mob_effect",
+              "to_apply": "minecraft:slow_falling",
+              "min_duration": {
+                "type": "minecraft:linear",
+                "base": 4,
+                "per_level_above_first": 2
+              },
+              "max_duration": {
+                "type": "minecraft:linear",
+                "base": 4,
+                "per_level_above_first": 2
+              },
+              "min_amplifier": 0,
+              "max_amplifier": 0
+            },
+            {
+              "type": "minecraft:change_item_damage",
+              "amount": 1
+            },
+            {
+              "type": "minecraft:play_sound",
+              "sound": "minecraft:item.armor.equip_iron",
+              "volume": 0.6,
+              "pitch": 0.8
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

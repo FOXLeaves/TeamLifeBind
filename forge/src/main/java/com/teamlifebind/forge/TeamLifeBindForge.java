@@ -3,8 +3,8 @@ package com.teamlifebind.forge;
 import com.teamlifebind.gear.GunModule;
 import com.teamlifebind.gear.GunModuleItem;
 
-import com.mojang.brigadier.arguments.IntegerArgumentType;
-import com.mojang.brigadier.arguments.StringArgumentType;
+import net.minecraft.commands.arguments.IntegerArgument;
+import net.minecraft.commands.arguments.StringArgument;
 import com.mojang.serialization.MapCodec;
 import com.teamlifebind.common.HealthPreset;
 import com.teamlifebind.common.GunProfile;
@@ -14,6 +14,9 @@ import java.util.List;
 import java.util.Optional;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.suggestions.SuggestionProviders;
+import net.minecraft.server.permissions.PermissionCheck;
+import net.minecraft.server.permissions.Permissions;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
@@ -176,6 +179,7 @@ public final class TeamLifeBindForge {
         RegisterCommandsEvent.BUS.addListener(this::onRegisterCommands);
         ServerStartedEvent.BUS.addListener(this::onServerStarted);
         net.minecraftforge.event.server.ServerStoppingEvent.BUS.addListener(event -> manager.clearCampaignState());
+        net.minecraftforge.event.server.ServerStoppedEvent.BUS.addListener(event -> manager.onServerStopped());
         PlayerEvent.PlayerLoggedInEvent.BUS.addListener(this::onLogin);
         PlayerEvent.PlayerLoggedOutEvent.BUS.addListener(this::onLogout);
         PlayerEvent.PlayerChangedDimensionEvent.BUS.addListener(this::onChangedDimension);
@@ -225,28 +229,28 @@ public final class TeamLifeBindForge {
                 }))
                 .then(
                     Commands.literal("language")
-                        .executes(ctx -> handleLanguage(ctx.getSource(), null))
-                        .then(Commands.argument("code", StringArgumentType.word()).executes(ctx ->
-                            handleLanguage(ctx.getSource(), StringArgumentType.getString(ctx, "code"))
+                        .executes(ctx -> handleLanguage(ctx.getSource()))
+                        .then(Commands.argument("code", StringArgument.word()).executes(ctx ->
+                            handleLanguage(ctx.getSource())
                         ))
                 )
                 .then(
                     Commands.literal("lang")
-                        .executes(ctx -> handleLanguage(ctx.getSource(), null))
-                        .then(Commands.argument("code", StringArgumentType.word()).executes(ctx ->
-                            handleLanguage(ctx.getSource(), StringArgumentType.getString(ctx, "code"))
+                        .executes(ctx -> handleLanguage(ctx.getSource()))
+                        .then(Commands.argument("code", StringArgument.word()).executes(ctx ->
+                            handleLanguage(ctx.getSource())
                         ))
                 )
                 .then(
                     Commands.literal("zd")
                         .executes(ctx -> handleZd(ctx.getSource(), null))
-                        .then(Commands.argument("id", StringArgumentType.word()).executes(ctx ->
-                            handleZd(ctx.getSource(), StringArgumentType.getString(ctx, "id"))
+                        .then(Commands.argument("id", StringArgument.word()).executes(ctx ->
+                            handleZd(ctx.getSource(), StringArgument.getString(ctx, "id"))
                         ))
                 )
-                                    .then(Commands.literal("dev").requires(TeamLifeBindForge::hasAdminPermission).executes(ctx -> handleDevMenu(ctx.getSource()))
+                                    .then(Commands.literal("dev").requires(Commands.hasPermission(ADMIN_PERMISSION)).executes(ctx -> handleDevMenu(ctx.getSource()))
                         .then(Commands.literal("magic").executes(ctx -> { ServerPlayer player = ctx.getSource().getPlayer(); if (player == null) return 0; manager.openMagicDevCategories(player); return 1; })
-                            .then(Commands.argument("page", IntegerArgumentType.integer(1, 7)).executes(ctx -> { ServerPlayer player = ctx.getSource().getPlayer(); if (player == null) return 0; manager.openMagicDevMenu(player, IntegerArgumentType.getInteger(ctx, "page")); return 1; }))))
+                            .then(Commands.argument("page", IntegerArgument.integer(1, 7)).executes(ctx -> { ServerPlayer player = ctx.getSource().getPlayer(); if (player == null) return 0; manager.openMagicDevMenu(player, IntegerArgument.getInteger(ctx, "page")); return 1; }))))
 
                     .then(Commands.literal("magic").executes(ctx -> {
                         ServerPlayer player = ctx.getSource().getPlayer(); if (player == null) return 0;
@@ -254,76 +258,87 @@ public final class TeamLifeBindForge {
                     }).then(Commands.literal("list").executes(ctx -> {
                         ServerPlayer player = ctx.getSource().getPlayer(); if (player == null) return 0;
                         manager.magicList(player); return 1;
-                    })).then(Commands.literal("select").then(Commands.argument("slot", IntegerArgumentType.integer(1, 3)).executes(ctx -> {
+                    })).then(Commands.literal("select").then(Commands.argument("slot", IntegerArgument.integer(1, 3)).executes(ctx -> {
                         ServerPlayer player = ctx.getSource().getPlayer(); if (player == null) return 0;
-                        manager.magicInput(player, MagicInputPayload.SELECT, IntegerArgumentType.getInteger(ctx, "slot") - 1); return 1;
+                        manager.magicInput(player, MagicInputPayload.SELECT, IntegerArgument.getInteger(ctx, "slot") - 1); return 1;
                     }))).then(Commands.literal("cast").executes(ctx -> {
                         ServerPlayer player = ctx.getSource().getPlayer(); if (player == null) return 0;
                         manager.magicInput(player, MagicInputPayload.CAST, manager.magic().state().snapshot(player.getUUID(), manager.magicTick()).selectedSlot()); return 1;
                     })).then(Commands.literal("focus").executes(ctx -> {
                         ServerPlayer player = ctx.getSource().getPlayer(); return player != null && manager.magic().recoverFocus(player) ? 1 : 0;
-                    })).then(Commands.literal("forget").requires(TeamLifeBindForge::hasAdminPermission).executes(ctx -> {
+                    })).then(Commands.literal("inspect").then(Commands.argument("spell", StringArgument.word())
+                        .suggests(SuggestionProviders.serverOnly((server, context, builder) -> net.minecraft.commands.suggestions.SuggestionContext.suggest(
+                            com.teamlifebind.common.SpellCatalogue.all().stream().map(com.teamlifebind.common.SpellDefinition::id), builder)))
+                        .executes(ctx -> {
+                            ServerPlayer player = ctx.getSource().getPlayer();
+                            return player != null && manager.magic().inspect(player, StringArgument.getString(ctx, "spell")) ? 1 : 0;
+                        })))
+                    .then(Commands.literal("forget").requires(Commands.hasPermission(ADMIN_PERMISSION)).executes(ctx -> {
                         ServerPlayer player = ctx.getSource().getPlayer(); return player != null && manager.magic().forgetSelected(player) ? 1 : 0;
-                    })).then(Commands.literal("teststop").requires(TeamLifeBindForge::hasAdminPermission).executes(ctx -> {
+                    })).then(Commands.literal("teststop").requires(Commands.hasPermission(ADMIN_PERMISSION)).executes(ctx -> {
                         ServerPlayer player = ctx.getSource().getPlayer(); return player != null && manager.magic().stopDeveloperTest(player) ? 1 : 0;
-                    })).then(Commands.literal("test").requires(TeamLifeBindForge::hasAdminPermission).executes(ctx -> {
+                    })).then(Commands.literal("test").requires(Commands.hasPermission(ADMIN_PERMISSION)).executes(ctx -> {
                         ServerPlayer player = ctx.getSource().getPlayer(); if (player == null) return 0; manager.openMagicDevCategories(player); return 1;
                     }).then(Commands.literal("stop").executes(ctx -> {
                         ServerPlayer player = ctx.getSource().getPlayer(); return player != null && manager.magic().stopDeveloperTest(player) ? 1 : 0;
-                    })).then(Commands.argument("id", StringArgumentType.word()).suggests((ctx, builder) ->
-                        net.minecraft.commands.SharedSuggestionProvider.suggest(com.teamlifebind.common.SpellCatalogue.all().stream().map(com.teamlifebind.common.SpellDefinition::id), builder))
-                        .executes(ctx -> { ServerPlayer player = ctx.getSource().getPlayer(); return player != null && manager.magic().testSpell(player, StringArgumentType.getString(ctx, "id"), manager.magic().state().snapshot(player.getUUID(), manager.magicTick()).selectedSlot()) ? 1 : 0; })
-                        .then(Commands.argument("slot", IntegerArgumentType.integer(1, 3)).executes(ctx -> {
-                            ServerPlayer player = ctx.getSource().getPlayer(); return player != null && manager.magic().testSpell(player, StringArgumentType.getString(ctx, "id"), IntegerArgumentType.getInteger(ctx, "slot") - 1) ? 1 : 0;
-                        })))).then(Commands.literal("give").requires(TeamLifeBindForge::hasAdminPermission)
-                        .then(Commands.argument("id", StringArgumentType.word()).suggests((ctx, builder) ->
-                            net.minecraft.commands.SharedSuggestionProvider.suggest(java.util.stream.Stream.concat(
+                    })).then(Commands.argument("id", StringArgument.word()).suggests(SuggestionProviders.serverOnly((server, context, builder) ->
+                        net.minecraft.commands.suggestions.SuggestionContext.suggest(com.teamlifebind.common.SpellCatalogue.all().stream().map(com.teamlifebind.common.SpellDefinition::id), builder)))
+                        .executes(ctx -> { ServerPlayer player = ctx.getSource().getPlayer(); return player != null && manager.magic().testSpell(player, StringArgument.getString(ctx, "id"), manager.magic().state().snapshot(player.getUUID(), manager.magicTick()).selectedSlot()) ? 1 : 0; })
+                        .then(Commands.argument("slot", IntegerArgument.integer(1, 3)).executes(ctx -> {
+                            ServerPlayer player = ctx.getSource().getPlayer(); return player != null && manager.magic().testSpell(player, StringArgument.getString(ctx, "id"), IntegerArgument.getInteger(ctx, "slot") - 1) ? 1 : 0;
+                        })))).then(Commands.literal("give").requires(Commands.hasPermission(ADMIN_PERMISSION))
+                        .then(Commands.argument("id", StringArgument.word()).suggests(SuggestionProviders.serverOnly((server, context, builder) ->
+                            net.minecraft.commands.suggestions.SuggestionContext.suggest(java.util.stream.Stream.concat(
                                 com.teamlifebind.common.SpellCatalogue.all().stream().map(com.teamlifebind.common.SpellDefinition::id),
-                                java.util.Arrays.stream(TeamMagicItem.Kind.values()).filter(kind -> kind != TeamMagicItem.Kind.SPELL_BOOK).map(TeamMagicItem.Kind::id)), builder))
-                        .executes(ctx -> { ServerPlayer player = ctx.getSource().getPlayer(); return player != null && manager.giveMagicDeveloperItem(player, StringArgumentType.getString(ctx, "id")) ? 1 : 0; }))))
+                                java.util.Arrays.stream(TeamMagicItem.Kind.values()).filter(kind -> kind != TeamMagicItem.Kind.SPELL_BOOK).map(TeamMagicItem.Kind::id)), builder)))
+                        .executes(ctx -> { ServerPlayer player = ctx.getSource().getPlayer(); return player != null && manager.giveMagicDeveloperItem(player, StringArgument.getString(ctx, "id")) ? 1 : 0; }))))
 
                 .then(Commands.literal("ready").executes(ctx -> handleReady(ctx.getSource())))
                 .then(Commands.literal("unready").executes(ctx -> handleUnready(ctx.getSource())))
-                .then(Commands.literal("start").requires(TeamLifeBindForge::hasAdminPermission).executes(ctx -> {
+                .then(Commands.literal("start").requires(Commands.hasPermission(ADMIN_PERMISSION)).executes(ctx -> {
                     ctx.getSource().sendSuccess(() -> Component.literal(manager.start(ctx.getSource().getServer())), true);
                     return 1;
                 }))
-                .then(Commands.literal("campaign").requires(TeamLifeBindForge::hasAdminPermission).executes(ctx -> {
+                .then(Commands.literal("campaign").requires(Commands.hasPermission(ADMIN_PERMISSION)).executes(ctx -> {
                         ServerPlayer player = ctx.getSource().getPlayer();
                         if (player == null) { ctx.getSource().sendFailure(Component.literal(manager.text("command.player_only"))); return 0; }
                         manager.openCampaignMenu(player); return 1;
                     }))
                     .then(Commands.literal("rg").executes(ctx -> {
                         ServerPlayer player = ctx.getSource().getPlayer(); return player != null && manager.rogueCommand(player, 0) ? 1 : 0;
-                    }).then(Commands.argument("choice", IntegerArgumentType.integer(1, 3)).executes(ctx -> {
-                        ServerPlayer player = ctx.getSource().getPlayer(); return player != null && manager.rogueCommand(player, IntegerArgumentType.getInteger(ctx, "choice")) ? 1 : 0;
+                    }).then(Commands.literal("replay").requires(Commands.hasPermission(ADMIN_PERMISSION))
+                        .executes(ctx -> manager.replayCommand(ctx.getSource().getPlayerOrException(), null) ? 1 : 0)
+                        .then(Commands.argument("code", StringArgument.word()).executes(ctx ->
+                            manager.replayCommand(ctx.getSource().getPlayerOrException(), StringArgument.getString(ctx, "code")) ? 1 : 0)))
+                    .then(Commands.argument("choice", IntegerArgument.integer(1, 3)).executes(ctx -> {
+                        ServerPlayer player = ctx.getSource().getPlayer(); return player != null && manager.rogueCommand(player, IntegerArgument.getInteger(ctx, "choice")) ? 1 : 0;
                     })))
-                    .then(Commands.literal("pve").requires(TeamLifeBindForge::hasAdminPermission)
-                    .then(Commands.argument("value", StringArgumentType.word()).suggests((context, builder) -> net.minecraft.commands.SharedSuggestionProvider.suggest(java.util.List.of("easy", "normal", "hard"), builder)).executes(ctx -> {
-                        String result = manager.configureCampaign(ctx.getSource(), "pve", StringArgumentType.getString(ctx, "value"));
+                    .then(Commands.literal("pve").requires(Commands.hasPermission(ADMIN_PERMISSION))
+                    .then(Commands.argument("value", StringArgument.word()).suggests(SuggestionProviders.serverOnly((server, context, builder) -> net.minecraft.commands.suggestions.SuggestionContext.suggest(java.util.List.of("easy", "normal", "hard"), builder))).executes(ctx -> {
+                        String result = manager.configureCampaign(ctx.getSource(), "pve", StringArgument.getString(ctx, "value"));
                         ctx.getSource().sendSuccess(() -> Component.literal(result), true); return 1;
                     })))
-                    .then(Commands.literal("mode").requires(TeamLifeBindForge::hasAdminPermission)
-                    .then(Commands.argument("value", StringArgumentType.word()).suggests((context, builder) -> net.minecraft.commands.SharedSuggestionProvider.suggest(java.util.List.of("sur", "pve", "rg", "pvp", "DRAGON_HUNT", "LIMITED_LIVES", "RANDOM_GRIMOIRE"), builder)).executes(ctx -> {
-                        String result = manager.configureCampaign(ctx.getSource(), "mode", StringArgumentType.getString(ctx, "value"));
+                    .then(Commands.literal("mode").requires(Commands.hasPermission(ADMIN_PERMISSION))
+                    .then(Commands.argument("value", StringArgument.word()).suggests(SuggestionProviders.serverOnly((server, context, builder) -> net.minecraft.commands.suggestions.SuggestionContext.suggest(java.util.List.of("sur", "pve", "rg", "pvp", "DRAGON_HUNT", "LIMITED_LIVES", "RANDOM_GRIMOIRE"), builder))).executes(ctx -> {
+                        String result = manager.configureCampaign(ctx.getSource(), "mode", StringArgument.getString(ctx, "value"));
                         ctx.getSource().sendSuccess(() -> Component.literal(result), true); return 1;
                     })))
-                .then(Commands.literal("dragon").requires(TeamLifeBindForge::hasAdminPermission)
-                    .then(Commands.argument("value", StringArgumentType.word()).executes(ctx -> {
-                        String result = manager.configureCampaign(ctx.getSource(), "dragon", StringArgumentType.getString(ctx, "value"));
+                .then(Commands.literal("dragon").requires(Commands.hasPermission(ADMIN_PERMISSION))
+                    .then(Commands.argument("value", StringArgument.word()).executes(ctx -> {
+                        String result = manager.configureCampaign(ctx.getSource(), "dragon", StringArgument.getString(ctx, "value"));
                         ctx.getSource().sendSuccess(() -> Component.literal(result), true); return 1;
                     })))
-                .then(Commands.literal("objectives").requires(TeamLifeBindForge::hasAdminPermission)
-                    .then(Commands.argument("value", StringArgumentType.word()).executes(ctx -> {
-                        String result = manager.configureCampaign(ctx.getSource(), "objectives", StringArgumentType.getString(ctx, "value"));
+                .then(Commands.literal("objectives").requires(Commands.hasPermission(ADMIN_PERMISSION))
+                    .then(Commands.argument("value", StringArgument.word()).executes(ctx -> {
+                        String result = manager.configureCampaign(ctx.getSource(), "objectives", StringArgument.getString(ctx, "value"));
                         ctx.getSource().sendSuccess(() -> Component.literal(result), true); return 1;
                     })))
-                .then(Commands.literal("border").requires(TeamLifeBindForge::hasAdminPermission)
-                    .then(Commands.argument("value", StringArgumentType.word()).executes(ctx -> {
-                        String result = manager.configureCampaign(ctx.getSource(), "border", StringArgumentType.getString(ctx, "value"));
+                .then(Commands.literal("border").requires(Commands.hasPermission(ADMIN_PERMISSION))
+                    .then(Commands.argument("value", StringArgument.word()).executes(ctx -> {
+                        String result = manager.configureCampaign(ctx.getSource(), "border", StringArgument.getString(ctx, "value"));
                         ctx.getSource().sendSuccess(() -> Component.literal(result), true); return 1;
                     })))
-                .then(Commands.literal("stop").requires(TeamLifeBindForge::hasAdminPermission).executes(ctx -> {
+                .then(Commands.literal("stop").requires(Commands.hasPermission(ADMIN_PERMISSION)).executes(ctx -> {
                     ctx.getSource().sendSuccess(() -> Component.literal(manager.stop(ctx.getSource().getServer())), true);
                     return 1;
                 }))
@@ -336,18 +351,18 @@ public final class TeamLifeBindForge {
                     return 1;
                 }))
                 .then(
-                    Commands.literal("teams").requires(TeamLifeBindForge::hasAdminPermission)
-                        .then(Commands.argument("count", IntegerArgumentType.integer(2, 32)).executes(ctx -> {
-                            int count = IntegerArgumentType.getInteger(ctx, "count");
+                    Commands.literal("teams").requires(Commands.hasPermission(ADMIN_PERMISSION))
+                        .then(Commands.argument("count", IntegerArgument.integer(2, 32)).executes(ctx -> {
+                            int count = IntegerArgument.getInteger(ctx, "count");
                             manager.setTeamCount(count);
                             ctx.getSource().sendSuccess(() -> Component.literal(manager.text("command.team_count.updated", count)), true);
                             return 1;
                         }))
                 )
                 .then(
-                    Commands.literal("health").requires(TeamLifeBindForge::hasAdminPermission)
-                        .then(Commands.argument("preset", StringArgumentType.word()).executes(ctx -> {
-                            HealthPreset preset = HealthPreset.fromString(StringArgumentType.getString(ctx, "preset"));
+                    Commands.literal("health").requires(Commands.hasPermission(ADMIN_PERMISSION))
+                        .then(Commands.argument("preset", StringArgument.word()).executes(ctx -> {
+                            HealthPreset preset = HealthPreset.fromString(StringArgument.getString(ctx, "preset"));
                             manager.setHealthPreset(preset);
                             ServerPlayer player = ctx.getSource().getEntity() instanceof ServerPlayer sourcePlayer ? sourcePlayer : null;
                             String presetLabel = player == null
@@ -365,7 +380,7 @@ public final class TeamLifeBindForge {
                         }))
                 )
                 .then(
-                    Commands.literal("healthsync").requires(TeamLifeBindForge::hasAdminPermission)
+                    Commands.literal("healthsync").requires(Commands.hasPermission(ADMIN_PERMISSION))
                         .executes(ctx -> {
                             ServerPlayer player = ctx.getSource().getEntity() instanceof ServerPlayer sourcePlayer ? sourcePlayer : null;
                             String status = player == null ? manager.healthSyncStatus() : manager.healthSyncStatus(player);
@@ -384,7 +399,7 @@ public final class TeamLifeBindForge {
                         }))
                 )
                 .then(
-                    Commands.literal("norespawn").requires(TeamLifeBindForge::hasAdminPermission)
+                    Commands.literal("norespawn").requires(Commands.hasPermission(ADMIN_PERMISSION))
                         .executes(ctx -> {
                             ServerPlayer player = ctx.getSource().getEntity() instanceof ServerPlayer sourcePlayer ? sourcePlayer : null;
                             String status = player == null ? manager.noRespawnStatus() : manager.noRespawnStatus(player);
@@ -408,8 +423,8 @@ public final class TeamLifeBindForge {
                         }))
                         .then(
                             Commands.literal("add")
-                                .then(Commands.argument("dimension", StringArgumentType.word()).executes(ctx -> {
-                                    String dimension = StringArgumentType.getString(ctx, "dimension");
+                                .then(Commands.argument("dimension", StringArgument.word()).executes(ctx -> {
+                                    String dimension = StringArgument.getString(ctx, "dimension");
                                     if (!manager.addNoRespawnDimension(dimension)) {
                                         ctx.getSource().sendFailure(Component.literal(manager.text("command.norespawn.invalid_dimension")));
                                         return 0;
@@ -420,8 +435,8 @@ public final class TeamLifeBindForge {
                         )
                         .then(
                             Commands.literal("remove")
-                                .then(Commands.argument("dimension", StringArgumentType.word()).executes(ctx -> {
-                                    String dimension = StringArgumentType.getString(ctx, "dimension");
+                                .then(Commands.argument("dimension", StringArgument.word()).executes(ctx -> {
+                                    String dimension = StringArgument.getString(ctx, "dimension");
                                     if (!manager.removeNoRespawnDimension(dimension)) {
                                         ctx.getSource().sendFailure(Component.literal(manager.text("command.norespawn.not_found")));
                                         return 0;
@@ -465,21 +480,13 @@ public final class TeamLifeBindForge {
         return 1;
     }
 
-    private int handleLanguage(CommandSourceStack source, String languageCode) {
+    private int handleLanguage(CommandSourceStack source) {
         if (!(source.getEntity() instanceof ServerPlayer player)) {
             source.sendFailure(Component.literal(manager.text("command.player_only")));
             return 0;
         }
-        if (languageCode == null) {
-            source.sendSuccess(() -> Component.literal(manager.languageStatusText(player)), false);
-            source.sendSuccess(() -> Component.literal(manager.text(player, "command.usage.language")), false);
-            return 1;
-        }
-        if (!manager.setPlayerLanguageCode(player, languageCode)) {
-            source.sendFailure(Component.literal(manager.text(player, "command.language.invalid", manager.availableLanguageSummary())));
-            return 0;
-        }
-        source.sendSuccess(() -> Component.literal(manager.text(player, "command.language.updated", manager.effectiveLanguageCode(player))), false);
+        source.sendSuccess(() -> Component.literal(manager.languageStatusText(player)), false);
+        source.sendSuccess(() -> Component.literal(manager.text(player, "menu.info.language.game")), false);
         return 1;
     }
 
@@ -540,15 +547,17 @@ public final class TeamLifeBindForge {
         }
     }
 
+    private static final PermissionCheck ADMIN_PERMISSION = new PermissionCheck.Require(Permissions.COMMANDS_GAMEMASTER);
+
     private static boolean hasAdminPermission(CommandSourceStack source) {
         if (source == null) {
             return false;
         }
         if (!(source.getEntity() instanceof ServerPlayer player)) {
-            return source.permissions().hasPermission(net.minecraft.server.permissions.Permissions.COMMANDS_GAMEMASTER);
+            return ADMIN_PERMISSION.check(source.permissions());
         }
-        return source.permissions().hasPermission(net.minecraft.server.permissions.Permissions.COMMANDS_GAMEMASTER)
-            || player.permissions().hasPermission(net.minecraft.server.permissions.Permissions.COMMANDS_GAMEMASTER);
+        return ADMIN_PERMISSION.check(source.permissions())
+            || ADMIN_PERMISSION.check(player.permissions());
     }
 
     public void onServerStarted(ServerStartedEvent event) {
@@ -636,6 +645,9 @@ public final class TeamLifeBindForge {
         return !level.isClientSide() && MANAGER.lockedSupply(level, pos);
     }
 
+    public static void refreshClientLanguage(ServerPlayer player, String previous) {
+        MANAGER.onClientLanguageChanged(player, previous);
+    }
     public static void recordCampaignDamage(ServerPlayer player, net.minecraft.world.damagesource.DamageSource source, float amount) { MANAGER.recordCampaignDamage(player, source, amount); }
     public static double pveProjectileDamageScale(net.minecraft.world.entity.Entity shooter) { return MANAGER.pveProjectileDamageScale(shooter); }
     public static void recordCampaignAttack(ServerPlayer player, net.minecraft.world.entity.Entity target) { MANAGER.recordCampaignAttack(player, target); }

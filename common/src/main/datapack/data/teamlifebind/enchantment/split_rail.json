@@ -1,0 +1,35 @@
+{
+  "description": {
+    "translate": "enchantment.teamlifebind.split_rail",
+    "fallback": "密集"
+  },
+  "supported_items": "#minecraft:enchantable/crossbow",
+  "weight": 1,
+  "max_level": 1,
+  "min_cost": {
+    "base": 9,
+    "per_level_above_first": 0
+  },
+  "max_cost": {
+    "base": 35,
+    "per_level_above_first": 0
+  },
+  "anvil_cost": 2,
+  "slots": [
+    "mainhand"
+  ],
+  "effects": {
+    "minecraft:projectile_spread": [
+      {
+        "effect": {
+          "type": "minecraft:add",
+          "value": -5
+        }
+      }
+    ]
+  },
+  "exclusive_set": [
+    "teamlifebind:close_quarters",
+    "teamlifebind:gilded_bolt"
+  ]
+}

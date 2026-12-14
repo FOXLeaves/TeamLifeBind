@@ -14,6 +14,6 @@ public abstract class ArchiveRosterMixin {
     @Shadow private Component header;
     @Shadow private Component footer;
     @Shadow protected abstract List<PlayerInfo> getPlayerInfos();
-    @Inject(method="extractRenderState",at=@At("HEAD"),cancellable=true)
+    @Inject(method="extractContents",at=@At("HEAD"),cancellable=true)
     private void tlb$roster(GuiGraphicsExtractor g,int width,Scoreboard scoreboard,Objective objective,CallbackInfo ci){if(ArchiveOverlays.roster(g,(PlayerTabOverlay)(Object)this,getPlayerInfos(),header,footer,scoreboard,objective))ci.cancel();}
 }

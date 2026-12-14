@@ -1,0 +1,35 @@
+{
+  "description": {
+    "translate": "enchantment.teamlifebind.miners_insight",
+    "fallback": "矿悟"
+  },
+  "supported_items": "#minecraft:pickaxes",
+  "weight": 4,
+  "max_level": 2,
+  "min_cost": {
+    "base": 9,
+    "per_level_above_first": 12
+  },
+  "max_cost": {
+    "base": 29,
+    "per_level_above_first": 12
+  },
+  "anvil_cost": 2,
+  "slots": [
+    "mainhand"
+  ],
+  "effects": {
+    "minecraft:block_experience": [
+      {
+        "effect": {
+          "type": "minecraft:multiply",
+          "factor": {
+            "type": "minecraft:linear",
+            "base": 1.5,
+            "per_level_above_first": 0.5
+          }
+        }
+      }
+    ]
+  }
+}

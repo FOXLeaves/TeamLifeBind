@@ -28,11 +28,13 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.NaturalSpawner;
-import net.minecraft.world.level.NoiseColumn;
+import net.minecraft.world.level.levelgen.NoiseColumn;
 import net.minecraft.world.level.StructureManager;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.biome.Biome;
-import net.minecraft.world.level.biome.BiomeManager;
+import net.minecraft.world.level.biome.NoiseBiomeResolver;
+import net.minecraft.world.level.chunk.PalettedContainerFactory;
+import net.minecraft.world.level.chunk.ProtoChunk;
 import net.minecraft.world.level.biome.BiomeSource;
 import net.minecraft.world.level.biome.FeatureSorter;
 import net.minecraft.world.level.chunk.ChunkAccess;
@@ -40,7 +42,7 @@ import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.chunk.ChunkGeneratorStructureState;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.levelgen.GenerationStep;
-import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.core.HolderGetter;
 import net.minecraft.world.level.levelgen.LegacyRandomSource;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
@@ -87,10 +89,10 @@ final class RoundSeededNoiseChunkGenerator extends NoiseBasedChunkGenerator {
 
     synchronized void setRoundSeed(long roundSeed, RegistryAccess registryAccess) {
         long seed = mixSeed(roundSeed + this.seedOffset);
-        RandomState randomState = RandomState.create(
+        RandomState randomState = RandomState.createForGenerator(
                 registryAccess.lookupOrThrow(Registries.NOISE),
                 seed,
-                generatorSettings().value()
+                this, LevelHeightAccessor.create(getMinY(), getGenDepth())
         );
         ChunkGeneratorStructureState structureState = super.createState(
                 registryAccess.lookupOrThrow(Registries.STRUCTURE_SET), randomState, seed
@@ -115,8 +117,8 @@ final class RoundSeededNoiseChunkGenerator extends NoiseBasedChunkGenerator {
     }
 
     @Override
-    public void createStructures(
-            RegistryAccess registryAccess,
+    public java.util.concurrent.CompletableFuture<ChunkAccess> createStructures(
+            HolderGetter.Provider registryAccess,
             ChunkGeneratorStructureState structureState,
             StructureManager structureManager,
             ChunkAccess chunk,
@@ -125,21 +127,24 @@ final class RoundSeededNoiseChunkGenerator extends NoiseBasedChunkGenerator {
     ) {
         RoundGenerationState state = this.roundGenerationState;
         if (state == null) {
-            super.createStructures(registryAccess, structureState, structureManager, chunk, structureTemplateManager, levelKey);
-            return;
+            return super.createStructures(registryAccess, structureState, structureManager, chunk, structureTemplateManager, levelKey);
         }
 
-        super.createStructures(registryAccess, state.structures(), structureManager, chunk, structureTemplateManager, levelKey);
+        return super.createStructures(registryAccess, state.structures(), structureManager, chunk, structureTemplateManager, levelKey);
+    }
+
+    @Override
+    public java.util.concurrent.CompletableFuture<ChunkAccess> createNoiseBiomes(
+        RandomState noiseConfig, Blender blender, ProtoChunk chunk, PalettedContainerFactory containers
+    ) {
+        return super.createNoiseBiomes(resolvedRandomState(noiseConfig), blender, chunk, containers);
     }
 
     @Override
     public java.util.concurrent.CompletableFuture<ChunkAccess> createBiomes(
-            RandomState randomState,
-            Blender blender,
-            StructureManager structureManager,
-            ChunkAccess chunk
+        NoiseBiomeResolver resolver, RandomState noiseConfig, ChunkAccess chunk
     ) {
-        return super.createBiomes(resolvedRandomState(randomState), blender, structureManager, chunk);
+        return super.createBiomes(resolver, resolvedRandomState(noiseConfig), chunk);
     }
 
     @Override
@@ -230,16 +235,10 @@ final class RoundSeededNoiseChunkGenerator extends NoiseBasedChunkGenerator {
             Blender blender,
             RandomState randomState,
             StructureManager structureManager,
-            BiomeManager biomeManager,
             WorldGenRegion region,
             Set<Holder<Biome>> biomes
     ) {
-        return super.buildTerrain(chunk, blender, resolvedRandomState(randomState), structureManager, biomeManager, region, biomes);
-    }
-
-    @Override
-    public int getBaseHeight(int x, int z, Heightmap.Types heightmap, LevelHeightAccessor level, RandomState randomState) {
-        return super.getBaseHeight(x, z, heightmap, level, resolvedRandomState(randomState));
+        return super.buildTerrain(chunk, blender, resolvedRandomState(randomState), structureManager, region, biomes);
     }
 
     @Override
@@ -248,7 +247,7 @@ final class RoundSeededNoiseChunkGenerator extends NoiseBasedChunkGenerator {
     }
 
     @Override
-    public void addDebugScreenInfo(List<String> lines, RandomState randomState, BlockPos pos, SamplerContext context) {
+    public void addDebugScreenInfo(java.util.function.BiConsumer<String, String> lines, RandomState randomState, BlockPos pos, SamplerContext context) {
         super.addDebugScreenInfo(lines, resolvedRandomState(randomState), pos, context);
     }
 

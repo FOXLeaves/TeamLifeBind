@@ -14,8 +14,8 @@ public final class ArchiveMenuModelProbe {
         @Override public void setCurrentTab(net.minecraft.client.gui.components.tabs.Tab tab,boolean sound){super.setCurrentTab(tab,false);}
     }
     static final class FixtureTabButton extends TabButton {
-        FixtureTabButton(QuietTabs manager,net.minecraft.client.gui.components.tabs.Tab tab){super(manager,tab,160,24);}
-        protected void extractWidgetRenderState(GuiGraphicsExtractor g,int x,int y,float delta){}
+        FixtureTabButton(QuietTabs manager,net.minecraft.client.gui.components.tabs.Tab tab,String title){super(manager,tab,160,24,Component.literal(title));}
+        protected void extractWidgetRenderState(GuiGraphicsExtractor g){}
     }
     static final class TabsFixture extends Screen {
         final QuietTabs manager=new QuietTabs();
@@ -23,10 +23,10 @@ public final class ArchiveMenuModelProbe {
         final java.util.List<FixtureTabButton> buttons;
         TabsFixture(){
             super(Component.literal("Create world"));
-            var game=new net.minecraft.client.gui.components.tabs.GridLayoutTab(Component.literal("Game"));
-            var world=new net.minecraft.client.gui.components.tabs.GridLayoutTab(Component.literal("World"));
-            var more=new net.minecraft.client.gui.components.tabs.GridLayoutTab(Component.literal("More"));
-            buttons=java.util.List.of(new FixtureTabButton(manager,game),new FixtureTabButton(manager,world),new FixtureTabButton(manager,more));
+            var game=new net.minecraft.client.gui.components.tabs.GridLayoutTab();
+            var world=new net.minecraft.client.gui.components.tabs.GridLayoutTab();
+            var more=new net.minecraft.client.gui.components.tabs.GridLayoutTab();
+            buttons=java.util.List.of(new FixtureTabButton(manager,game,"Game"),new FixtureTabButton(manager,world,"World"),new FixtureTabButton(manager,more,"More"));
             bar=net.minecraft.client.gui.components.tabs.TabNavigationBar.builder(manager,0,0,480,24)
                 .addTab(buttons.get(0),game).addTab(buttons.get(1),world).addTab(buttons.get(2),more).build();
             bar.arrangeElements(480);manager.setCurrentTab(game,false);addWidget(bar);
@@ -36,7 +36,7 @@ public final class ArchiveMenuModelProbe {
         int confirmations,mouseClicks,updates;
         public void tlb$refreshArchiveData(){updates++;}
         public Component getNarration(){return Component.literal("A saved world");}
-        public void extractContent(GuiGraphicsExtractor g,int x,int y,boolean hover,float dt){}
+        public void extractContent(GuiGraphicsExtractor g,boolean hover){}
         public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event,boolean twice){mouseClicks++;return true;}
         public boolean keyPressed(net.minecraft.client.input.KeyEvent event){if(event.isConfirmation()){confirmations++;return true;}return false;}
     }
@@ -60,8 +60,8 @@ public final class ArchiveMenuModelProbe {
         RecipeFixture(sun.misc.Unsafe unsafe)throws Exception{
             super(Component.literal("Crafting"));menu=(net.minecraft.world.inventory.InventoryMenu)unsafe.allocateInstance(net.minecraft.world.inventory.InventoryMenu.class);
             addWidget(new ImageButton(0,0,20,18,net.minecraft.client.gui.screens.recipebook.RecipeBookComponent.RECIPE_BUTTON_SPRITES,b->{}));
-            addWidget(new net.minecraft.client.gui.screens.recipebook.RecipeBookTabButton(0,0,
-                new net.minecraft.client.gui.screens.recipebook.RecipeBookComponent.TabInfo(net.minecraft.world.item.ItemStack.EMPTY,java.util.Optional.empty(),net.minecraft.client.gui.screens.recipebook.SearchRecipeBookCategory.CRAFTING),b->{}));
+            addWidget(new FixtureTabButton(new QuietTabs(),
+                new net.minecraft.client.gui.screens.recipebook.RecipeBookComponent.TabInfo(net.minecraft.world.item.ItemStack.EMPTY,java.util.Optional.empty(),net.minecraft.client.gui.screens.recipebook.SearchRecipeBookCategory.CRAFTING,Component.literal("All")),"All"));
         }
         public net.minecraft.world.inventory.InventoryMenu getMenu(){return menu;}
     }
@@ -70,7 +70,9 @@ public final class ArchiveMenuModelProbe {
         var handle=sun.misc.Unsafe.class.getDeclaredField("theUnsafe");handle.setAccessible(true);
         var unsafe=(sun.misc.Unsafe)handle.get(null);
         singleton.set(null,unsafe.allocateInstance(Minecraft.class));
-        Minecraft.getInstance().setLastInputType(net.minecraft.client.InputType.MOUSE);
+        // A headless fixture has no SDL mouse handler for setLastInputType to notify.
+        var input=Minecraft.class.getDeclaredField("lastInputType");input.setAccessible(true);
+        input.set(Minecraft.getInstance(),net.minecraft.client.InputType.MOUSE);
         net.minecraft.SharedConstants.tryDetectVersion();net.minecraft.server.Bootstrap.bootStrap();
         var recipes=ArchiveModel.read(new RecipeFixture(unsafe));
         long toggles=recipes.controls.stream().filter(c->c.label().equals(ArchiveTheme.tr("work.recipes"))).count();

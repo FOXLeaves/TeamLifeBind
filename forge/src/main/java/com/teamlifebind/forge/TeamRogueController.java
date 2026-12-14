@@ -32,6 +32,7 @@ final class TeamRogueController {
     private final TeamLifeBindForgeManager host;
     private final PveWaveState encounter;
     private final RogueRun run = new RogueRun();
+    private final com.teamlifebind.common.RogueReplay replay = new com.teamlifebind.common.RogueReplay();
     private final RogueBallot ballot = new RogueBallot();
     private final java.util.Map<java.util.UUID, OfferNotice> announcedOffers = new java.util.HashMap<>();
     private long lastPulse = -1L;
@@ -41,10 +42,40 @@ final class TeamRogueController {
     RogueBallot ballot() { return ballot; }
     void start(int participants) {
         ballot.clear(); announcedOffers.clear(); lastPulse = -1L;
-        run.start(host.utilityServer().overworld().getRandom().nextLong(), participants, host.pveDifficulty());
+        run.start(replay.take(host.utilityServer().overworld().getRandom()::nextLong), participants, host.pveDifficulty());
         offer();
     }
     void afterWave(int wave) { if (run.advanceAfterWave(wave) && run.waitingForChoice()) offer(); }
+    String nextCode() { return replay.code(); }
+
+    boolean replay(ServerPlayer player, String code) {
+        if (!host.campaignCanManage(player)) { message(player, "command.no_permission"); return false; }
+        if (host.playMode() != PlayMode.RG) { message(player, "rg.replay.mode"); return false; }
+        if (host.campaignSessionActive() && !encounter.completed() && !encounter.failed()) {
+            message(player, "config.campaign.active_round"); return false;
+        }
+        if (code == null) {
+            player.closeContainer();
+            String dialog = replay.dialog(host.text(player, "rg.replay.input"), host.text(player, "rg.replay.code"),
+                value -> new com.google.gson.JsonPrimitive(value).toString());
+            var ops = player.registryAccess().createSerializationContext(com.mojang.serialization.JsonOps.INSTANCE);
+            var form = net.minecraft.server.dialog.Dialog.DIRECT_CODEC.parse(ops, com.google.gson.JsonParser.parseString(dialog)).getOrThrow();
+            player.openDialog(Holder.direct(form));
+        } else if (!replay.select(code)) {
+            message(player, "rg.replay.invalid"); return false;
+        } else {
+            message(player, replay.code().isEmpty() ? "rg.replay.random" : "rg.replay.queued", replay.code());
+        }
+        return true;
+    }
+
+    void result(ServerPlayer player) {
+        String code = Long.toUnsignedString(run.seed(), 16);
+        var line = Component.literal(host.text(player, "rg.result", code, run.totalRelics()));
+        if (host.campaignCanManage(player)) line.append("  ").append(Component.literal(host.text(player, "rg.replay.again"))
+            .withStyle(style -> style.withUnderlined(true).withClickEvent(new net.minecraft.network.chat.ClickEvent.RunCommand("/tlb rg replay " + code))));
+        player.sendSystemMessage(line);
+    }
     private boolean eligible(ServerPlayer player) {
         var center = host.campaignCenter();
         return run.active() && host.playMode() == PlayMode.RG && host.utilityParticipant(player)

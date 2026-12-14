@@ -13,8 +13,8 @@ import com.mojang.renderpearl.api.pipeline.BindGroupLayout;
 import com.mojang.renderpearl.api.pipeline.BlendFunction;
 import com.mojang.renderpearl.api.pipeline.ColorTargetState;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
-import com.mojang.renderpearl.api.pipeline.ShaderSource;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.blaze3d.pipeline.ShaderSource;
 import com.mojang.renderpearl.api.pipeline.ShaderType;
 import com.mojang.renderpearl.api.pipeline.UniformType;
 import com.mojang.renderpearl.api.textures.FilterMode;
@@ -24,6 +24,7 @@ import com.teamlifebind.clientui.ClientRenderCompat;
 import com.teamlifebind.common.SpellCatalogue;
 import com.teamlifebind.common.SpellDefinition;
 import com.teamlifebind.common.MagicMechanic;
+import com.teamlifebind.common.MagicRitualProgress;
 import com.teamlifebind.common.SpellGeometry;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -48,11 +49,16 @@ import org.lwjgl.system.MemoryStack;
 
 /** World-space SDF volumes. This client renderer never creates Minecraft particles. */
 public final class MagicShaderRenderer {
+    private static final com.mojang.renderpearl.api.pipeline.RenderPassLayout VOLUME_PASS =
+        com.mojang.renderpearl.api.pipeline.RenderPassLayout.simple("TLB magic volume", GpuFormat.RGBA16_FLOAT);
+    private static com.mojang.renderpearl.api.pipeline.RenderPassLayout compositePass;
     private static final org.slf4j.Logger LOGGER = org.slf4j.LoggerFactory.getLogger("TeamLifeBind/MagicShaders");
     private static final int MAX_SCENES = 24;
     private static final int MAX_DRAWS = 8;
     private static final int FRAME_BYTES = 192;
     private static final int MAX_EFFECT_PIXELS = 1_382_400;
+    // MagicFrame Identity.y selects the presentation while Animation.w remains the delivery mechanic.
+    private static final int HEALTH_IMPACT = 1, SHIELD_IMPACT = 2, TELEGRAPH = 3, RITUAL = 4, AIM = 9;
     private static final int[] SCHOOL_COLORS = {0xFF6235, 0x43B9FF, 0xC0F9FF, 0x95FFDE, 0xDDBA76, 0xCFA2FF, 0xFFF1A9,
         0x874CDD, 0xF57AFF, 0x69E66B, 0x8D79FF, 0x68FFF0, 0xDF385B, 0x91CDF5};
     private static final Map<Long, Scene> SCENES = new LinkedHashMap<>();
@@ -101,8 +107,33 @@ public final class MagicShaderRenderer {
             Math.clamp(packet.radius(), 0.15F, 32F), Math.clamp(packet.ageTicks(), 0, 600),
             Math.clamp(packet.durationTicks(), 1, 600), client.level.getGameTime());
         SCENES.remove(packet.sceneId());
-        if (SCENES.size() == MAX_SCENES) SCENES.remove(SCENES.keySet().iterator().next());
+        if (SCENES.size() == MAX_SCENES) {
+            UUID local = client.player == null ? null : client.player.getUUID();
+            long oldest = SCENES.keySet().iterator().next();
+            for (Scene candidate : SCENES.values()) {
+                if (!candidate.caster().equals(local) || (!candidate.isRitual() && candidate.presentation() != AIM)) {
+                    oldest = candidate.id();
+                    break;
+                }
+            }
+            SCENES.remove(oldest);
+        }
         SCENES.put(packet.sceneId(), scene);
+    }
+
+    static synchronized MagicRitualProgress localRitual(Minecraft client) {
+        if (client == null || client.level == null || client.player == null) return null;
+        UUID caster = client.player.getUUID();
+        long now = client.level.getGameTime();
+        Scene latest = null;
+        for (Scene scene : SCENES.values()) {
+            if (!scene.caster().equals(caster) || !scene.isRitual() || scene.expired(now)) continue;
+            if (latest == null || scene.id() > latest.id()) latest = scene;
+        }
+        if (latest == null) return null;
+        int index = latest.presentation() - RITUAL;
+        int remaining = latest.spell().behaviour().stages().get(index).durationTicks() - (int) latest.age(now) + 1;
+        return remaining <= 0 ? null : new MagicRitualProgress(latest.spell(), index, remaining);
     }
 
     public static synchronized void acceptWorld(WorldVfxPayload packet) {
@@ -139,8 +170,7 @@ public final class MagicShaderRenderer {
         currentCamera = camera;
         if (client.level != null) {
             long now = client.level.getGameTime();
-            SCENES.values().removeIf(scene -> now - scene.receivedTick() > 20
-                || scene.ageTicks() + now - scene.receivedTick() > scene.durationTicks() + 6);
+            SCENES.values().removeIf(scene -> scene.expired(now));
             WORLD_SCENES.values().removeIf(scene -> scene.expired(now));
         }
     }
@@ -184,13 +214,15 @@ public final class MagicShaderRenderer {
         scenes.removeIf(scene -> scene.expired(now)
             || scene.center().distanceToSqr(camera.pos) > Math.pow(112 + scene.extent(), 2)
             || (camera.cullFrustum != null && !camera.cullFrustum.isVisible(scene.bounds())));
-        UUID localCaster = Minecraft.getInstance().player == null ? null : Minecraft.getInstance().player.getUUID();
+        Minecraft client = Minecraft.getInstance();
+        UUID localCaster = client.player == null ? null : client.player.getUUID();
+        float motion = client.options == null ? 1F : client.options.screenEffectScale().get().floatValue();
         scenes.sort(Comparator.comparingInt((Scene scene) -> scene.caster().equals(localCaster) ? 0 : 1)
             .thenComparingInt(Scene::priority)
             .thenComparingDouble(scene -> scene.center().distanceToSqr(camera.pos)));
         if (scenes.isEmpty()) return;
         try {
-            int fps = Minecraft.getInstance().getFps();
+            int fps = client.getFps();
             int limit = fps > 0 && fps < 24 ? 2 : fps > 0 && fps < 40 ? 4 : MAX_DRAWS;
             List<Scene> visible = new ArrayList<>();
             for (Scene scene : scenes) {
@@ -225,6 +257,7 @@ public final class MagicShaderRenderer {
                 if (drawn > 0 && usedPixels + pixels > pixelBudget) continue;
                 try (MemoryStack stack = MemoryStack.stackPush()) {
                     boolean world = scene.worldKind() >= 0;
+                    int presentation = scene.presentation();
                     var profile = world ? null : scene.spell().behaviour().visual();
                     int rgb = world ? WORLD_KINDS[scene.worldKind()].color : SCHOOL_COLORS[scene.spell().school().ordinal()];
                     boolean gunFlash = world && (scene.worldKind() == WorldVfxPayload.Kind.MUZZLE.ordinal()
@@ -237,17 +270,20 @@ public final class MagicShaderRenderer {
                     Vec3 axis = scene.end().subtract(scene.origin());
                     double length = Math.min(world ? 192 : 96, axis.length());
                     axis = length > 0.0001 ? axis.normalize() : new Vec3(0, 1, 0);
+                    float extentOrStages = scene.isRitual() || !world && scene.spell().superTier() && (scene.phase() == 0 || scene.phase() == 3)
+                        ? scene.spell().mechanics().size()
+                        : scene.segment() ? (float) (length * 0.5) : scene.radius();
                     var frame = Std140Builder.onStack(stack, FRAME_BYTES).putMat4f(inverse)
                         .putVec4(effectTarget.width, effectTarget.height, (float) (now / 20.0), depthEncoding)
                         .putVec4((float) center.x, (float) center.y, (float) center.z, scene.radius())
-                        .putVec4((float) axis.x, (float) axis.y, (float) axis.z, scene.segment() ? (float) (length * 0.5) : scene.radius())
+                        .putVec4((float) axis.x, (float) axis.y, (float) axis.z, extentOrStages)
                         .putVec4(((rgb >> 16) & 255) / 255F, ((rgb >> 8) & 255) / 255F, (rgb & 255) / 255F, tier)
                         .putVec4((float) (scene.age(now) / 20.0), scene.durationTicks() / 20F, scene.phase(), scene.mechanic())
                         .putVec4(world ? 0 : profile.cast().ordinal(), world ? 0 : profile.travel().ordinal(), world ? 0 : profile.impact().ordinal(), world ? 0 : profile.finish().ordinal())
                         .putVec4(world ? 0 : profile.motion().ordinal(), seed,
                             world ? gunExposure : scene.spell().superTier() ? 1.5F : 0.65F + tier * 0.09F,
                             quality == 32 && pixels <= ((long) effectTarget.width * effectTarget.height) / 4 ? 48 : quality)
-                        .putVec4(world ? scene.worldKind() : scene.spell().school().ordinal(), scene.mechanic(), seed, world ? 1 : 0).get();
+                        .putVec4(world ? scene.worldKind() : scene.spell().school().ordinal(), presentation, seed, world ? 1 : motion - 1).get();
                     // Transient memory owns the slice until GPU completion; no overwritten UBO or per-frame GPU leaks.
                     var uniform = encoder.transientMemory().uploadGpu(frame, 256, GpuBuffer.USAGE_UNIFORM);
                     Rectangle detailRect = screenBounds(scene, camera.pos, viewProjection, main.width, main.height);
@@ -263,8 +299,8 @@ public final class MagicShaderRenderer {
                 drawn++;
             }
             if (drawn > 0) {
-                try (var pass = encoder.createRenderPass(() -> "TeamLifeBind magic world volumes", effectTarget.getColorTextureView(), Optional.empty())) {
-                    pass.setPipeline(cache.get(volumePipeline));
+                try (var pass = encoder.createRenderPass(() -> "TeamLifeBind magic world volumes", VOLUME_PASS, effectTarget.getColorTextureView(), Optional.empty())) {
+                    pass.setPipeline(cache.get(volumePipeline, pass.activeSubpass()));
                     pass.setUniform("SceneDepth", depthView, RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
                     pass.setVertexBuffer(0, triangle.slice());
                     for (Draw draw : draws) {
@@ -276,8 +312,8 @@ public final class MagicShaderRenderer {
                     }
                     pass.disableScissor();
                 }
-                try (var pass = encoder.createRenderPass(() -> "TeamLifeBind magic bloom composite", main.getColorTextureView(), Optional.empty())) {
-                    pass.setPipeline(cache.get(compositePipeline));
+                try (var pass = encoder.createRenderPass(() -> "TeamLifeBind magic bloom composite", compositePass, main.getColorTextureView(), Optional.empty())) {
+                    pass.setPipeline(cache.get(compositePipeline, pass.activeSubpass()));
                     pass.setUniform("MagicFrame", draws.getLast().uniform());
                     pass.setUniform("MagicColor", effectTarget.getColorTextureView(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
                     pass.setUniform("SceneDepth", depthView, RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
@@ -286,8 +322,8 @@ public final class MagicShaderRenderer {
                 }
                 // A cheap analytic layer at native framebuffer resolution preserves fine
                 // runes and weapon cores even when the shared volume target is downsampled.
-                try (var pass = encoder.createRenderPass(() -> "TeamLifeBind native-resolution VFX details", main.getColorTextureView(), Optional.empty())) {
-                    pass.setPipeline(cache.get(detailPipeline));
+                try (var pass = encoder.createRenderPass(() -> "TeamLifeBind native-resolution VFX details", compositePass, main.getColorTextureView(), Optional.empty())) {
+                    pass.setPipeline(cache.get(detailPipeline, pass.activeSubpass()));
                     pass.setUniform("SceneDepth", depthView, RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
                     pass.setVertexBuffer(0, triangle.slice());
                     for (Draw draw : draws) if (draw.detail() != null) {
@@ -332,27 +368,28 @@ public final class MagicShaderRenderer {
         if (cache == null || outputFormat != color) {
             release();
             outputFormat = color;
+            compositePass = com.mojang.renderpearl.api.pipeline.RenderPassLayout.simple("TLB composite", color);
             ResourceManager resources = Minecraft.getInstance().getResourceManager();
-            cache = new PipelineCache(device, new ResourceShaders(resources));
+            cache = new PipelineCache(RenderSystem.getPipelineBuilder(), new ResourceShaders(resources));
             var layout = BindGroupLayout.builder().withUniform("MagicFrame", UniformType.UNIFORM_BUFFER)
                 .withUniform("SceneDepth", UniformType.COMBINED_IMAGE_SAMPLER).build();
             volumePipeline = RenderPipeline.builder().withLocation(id("pipeline/magic_volume"))
                 .withVertexShader(id("core/magic_volume")).withFragmentShader(id("core/magic_volume"))
                 .withBindGroupLayout(layout).withVertexBinding(0, DefaultVertexFormat.POSITION)
                 .withPrimitiveTopology(PrimitiveTopology.TRIANGLES).withCull(false)
-                .withColorTargetState(new ColorTargetState(Optional.of(BlendFunction.ADDITIVE), GpuFormat.RGBA16_FLOAT, ColorTargetState.WRITE_ALL)).build();
+                .withColorTargetState(new ColorTargetState(Optional.of(BlendFunction.ADDITIVE), ColorTargetState.WRITE_ALL)).build();
             compositePipeline = RenderPipeline.builder().withLocation(id("pipeline/magic_composite"))
                 .withVertexShader(id("core/magic_composite")).withFragmentShader(id("core/magic_composite"))
                 .withBindGroupLayout(BindGroupLayout.builder().withUniform("MagicFrame", UniformType.UNIFORM_BUFFER).withUniform("MagicColor", UniformType.COMBINED_IMAGE_SAMPLER)
                     .withUniform("SceneDepth", UniformType.COMBINED_IMAGE_SAMPLER).build())
                 .withVertexBinding(0, DefaultVertexFormat.POSITION).withPrimitiveTopology(PrimitiveTopology.TRIANGLES).withCull(false)
-                .withColorTargetState(new ColorTargetState(Optional.of(BlendFunction.ADDITIVE), color, ColorTargetState.WRITE_COLOR)).build();
+                .withColorTargetState(new ColorTargetState(Optional.of(BlendFunction.ADDITIVE), ColorTargetState.WRITE_COLOR)).build();
             detailPipeline = RenderPipeline.builder().withLocation(id("pipeline/world_detail"))
                 .withVertexShader(id("core/magic_volume")).withFragmentShader(id("core/world_detail"))
                 .withBindGroupLayout(layout).withVertexBinding(0, DefaultVertexFormat.POSITION)
                 .withPrimitiveTopology(PrimitiveTopology.TRIANGLES).withCull(false)
-                .withColorTargetState(new ColorTargetState(Optional.of(BlendFunction.ADDITIVE), color, ColorTargetState.WRITE_COLOR)).build();
-            if (cache.get(volumePipeline) == null || cache.get(compositePipeline) == null) throw new IllegalStateException("Magic pipeline did not compile");
+                .withColorTargetState(new ColorTargetState(Optional.of(BlendFunction.ADDITIVE), ColorTargetState.WRITE_COLOR)).build();
+            if (cache.get(volumePipeline, VOLUME_PASS.subpass(0)) == null || cache.get(compositePipeline, compositePass.subpass(0)) == null) throw new IllegalStateException("Magic pipeline did not compile");
             try (MemoryStack stack = MemoryStack.stackPush()) {
                 var vertices = stack.malloc(36);
                 vertices.putFloat(-1).putFloat(-1).putFloat(0).putFloat(3).putFloat(-1).putFloat(0)
@@ -376,13 +413,15 @@ public final class MagicShaderRenderer {
     }
 
     private static Scene followCaster(Scene scene, CameraRenderState camera) {
+        if (scene.presentation() == AIM) return scene;
         boolean world = scene.worldKind() >= 0;
         if (world && !WORLD_KINDS[scene.worldKind()].attached) return scene;
         boolean casting = scene.phase() == SpellGeometry.Phase.CAST.ordinal();
         boolean travelling = scene.phase() == SpellGeometry.Phase.TRAVEL.ordinal();
         boolean orbit = travelling && (scene.mechanic() == MagicMechanic.ORBIT.ordinal()
             || scene.mechanic() == MagicMechanic.SHIELD.ordinal());
-        boolean channel = travelling && scene.mechanic() == MagicMechanic.CHANNEL.ordinal();
+        boolean ritual = scene.isRitual();
+        boolean channel = travelling && !ritual && scene.mechanic() == MagicMechanic.CHANNEL.ordinal();
         if (!world && !casting && !orbit && !channel) return scene;
         Minecraft client = Minecraft.getInstance();
         if (client.level == null) return scene;
@@ -398,7 +437,7 @@ public final class MagicShaderRenderer {
             : new Vec3(Mth.lerp(partial, caster.xOld, caster.getX()),
                 Mth.lerp(partial, caster.yOld, caster.getY()), Mth.lerp(partial, caster.zOld, caster.getZ()));
         Vec3 origin = channel ? firstPerson ? camera.pos : feet.add(0, caster.getEyeHeight(), 0)
-            : feet.add(0, casting ? 0.12 : 1, 0);
+            : feet.add(0, casting || ritual ? 0.12 : 1, 0);
         if (!Double.isFinite(origin.x) || !Double.isFinite(origin.y) || !Double.isFinite(origin.z)) return scene;
         // A live channel keeps its server-authorized collision endpoint. World effects never attach.
         Vec3 end = channel ? scene.end() : scene.end().add(origin.subtract(scene.origin()));
@@ -452,11 +491,38 @@ public final class MagicShaderRenderer {
         double age(double now) { return Math.max(0, ageTicks + now - receivedTick); }
         boolean expired(double now) {
             if (worldKind >= 0 && WORLD_KINDS[worldKind].sustained()) return now - receivedTick >= durationTicks;
-            return (worldKind < 0 && now - receivedTick > 20) || age(now) >= durationTicks;
+            // Travelling/channelled packets go stale if their heartbeat stops.
+            // An impact or finish is a complete event with its own lifetime.
+            return (worldKind < 0 && phase <= 1 && now - receivedTick > 20) || age(now) >= durationTicks;
         }
-        int priority() { return worldKind >= 0 ? WORLD_KINDS[worldKind].sustained() ? 4 : worldKind <= 3 ? 1 : 2 : switch (phase) { case 1 -> 0; case 2 -> 1; case 0 -> 2; default -> 3; }; }
-        boolean segment() { return worldKind >= 0 ? WORLD_KINDS[worldKind].segment : phase == 1 && (mechanic == 0 || mechanic == 1 || mechanic == 2 || mechanic == 5 || mechanic == 10 || mechanic == 16 || mechanic == 17); }
-        Vec3 center() { return segment() ? origin.add(end).scale(0.5) : mechanic == 12 && phase == 1 ? origin.add(0, radius * 0.5, 0) : origin; }
+        int presentation() {
+            if (worldKind >= 0) return 0;
+            int offset = (int) (id & 255);
+            if (phase == 1 && offset == MagicScenePayload.AIM_OFFSET && spell.showsAimMarker()) return AIM;
+            if (phase == 2 && offset >= MagicScenePayload.HEALTH_IMPACT_OFFSET
+                    && offset < MagicScenePayload.HEALTH_IMPACT_OFFSET + MagicScenePayload.IMPACT_SLOTS) return HEALTH_IMPACT;
+            if (phase == 2 && offset >= MagicScenePayload.SHIELD_IMPACT_OFFSET
+                    && offset < MagicScenePayload.SHIELD_IMPACT_OFFSET + MagicScenePayload.IMPACT_SLOTS) return SHIELD_IMPACT;
+            if (phase == 1 && mechanic == MagicMechanic.METEOR.ordinal() && offset >= MagicScenePayload.TELEGRAPH_OFFSET
+                    && offset < MagicScenePayload.TELEGRAPH_OFFSET + MagicScenePayload.STAGE_SLOTS) return TELEGRAPH;
+            int stage = offset - MagicScenePayload.RITUAL_OFFSET;
+            if (phase == 1 && spell.superTier() && stage >= 0 && stage < spell.mechanics().size()
+                    && spell.mechanics().get(stage).ordinal() == mechanic) return RITUAL + stage;
+            return 0;
+        }
+        boolean isRitual() {
+            int style = presentation();
+            return style >= RITUAL && style < AIM;
+        }
+        int priority() {
+            if (worldKind >= 0) return WORLD_KINDS[worldKind].sustained() ? 5 : worldKind <= 3 ? 2 : 3;
+            int style = presentation();
+            if (style == HEALTH_IMPACT || style == SHIELD_IMPACT || spell.superTier() && phase == 0 && durationTicks <= 12) return 0;
+            if (style >= TELEGRAPH) return 1;
+            return switch (phase) { case 1 -> 1; case 2 -> 2; case 3 -> spell.superTier() ? 2 : 3; default -> 4; };
+        }
+        boolean segment() { return worldKind >= 0 ? WORLD_KINDS[worldKind].segment : phase == 1 && presentation() == 0 && (mechanic == 0 || mechanic == 1 || mechanic == 2 || mechanic == 5 || mechanic == 10 || mechanic == 16 || mechanic == 17); }
+        Vec3 center() { return segment() ? origin.add(end).scale(0.5) : mechanic == 12 && phase == 1 && presentation() == 0 ? origin.add(0, radius * 0.5, 0) : origin; }
         double extent() { return radius * 1.8 + (segment() ? Math.min(worldKind >= 0 ? 96 : 48, origin.distanceTo(end) * 0.5) : 0); }
         AABB bounds() { Vec3 center = center(); double extent = extent(); return new AABB(center.x - extent, center.y - extent, center.z - extent, center.x + extent, center.y + extent, center.z + extent); }
     }
@@ -466,7 +532,7 @@ public final class MagicShaderRenderer {
         private final ResourceManager resources;
         ResourceShaders(ResourceManager resources) { this.resources = resources; }
         @Override public String getShader(Identifier location, ShaderType type) {
-            try (var reader = resources.openAsReader(type.idConverter().idToFile(location))) {
+            try (var reader = resources.openAsReader(new net.minecraft.resources.FileToIdConverter("shaders", type.getExtension()).idToFile(location))) {
                 StringBuilder text = new StringBuilder();
                 char[] buffer = new char[4096];
                 for (int count; (count = reader.read(buffer)) >= 0;) text.append(buffer, 0, count);

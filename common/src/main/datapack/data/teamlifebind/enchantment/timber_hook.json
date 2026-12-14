@@ -1,0 +1,37 @@
+{
+  "description": {
+    "translate": "enchantment.teamlifebind.timber_hook",
+    "fallback": "取材"
+  },
+  "supported_items": "#minecraft:axes",
+  "weight": 1,
+  "max_level": 1,
+  "min_cost": {
+    "base": 9,
+    "per_level_above_first": 0
+  },
+  "max_cost": {
+    "base": 35,
+    "per_level_above_first": 0
+  },
+  "anvil_cost": 2,
+  "slots": [
+    "mainhand"
+  ],
+  "effects": {
+    "minecraft:attributes": [
+      {
+        "attribute": "minecraft:block_interaction_range",
+        "amount": 1,
+        "operation": "add_value",
+        "id": "teamlifebind:enchantment.timber_hook.block_interaction_range"
+      },
+      {
+        "attribute": "minecraft:entity_interaction_range",
+        "amount": -0.25,
+        "operation": "add_value",
+        "id": "teamlifebind:enchantment.timber_hook.entity_interaction_range"
+      }
+    ]
+  }
+}

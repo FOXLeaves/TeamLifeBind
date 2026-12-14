@@ -1,0 +1,47 @@
+{
+  "description": {
+    "translate": "enchantment.teamlifebind.boat_cast",
+    "fallback": "舟钓"
+  },
+  "supported_items": "#minecraft:enchantable/fishing",
+  "weight": 1,
+  "max_level": 2,
+  "min_cost": {
+    "base": 9,
+    "per_level_above_first": 10
+  },
+  "max_cost": {
+    "base": 35,
+    "per_level_above_first": 10
+  },
+  "anvil_cost": 2,
+  "slots": [
+    "mainhand"
+  ],
+  "effects": {
+    "minecraft:fishing_time_reduction": [
+      {
+        "effect": {
+          "type": "minecraft:add",
+          "value": {
+            "type": "minecraft:linear",
+            "base": 2,
+            "per_level_above_first": 2
+          }
+        },
+        "requirements": {
+          "type": "minecraft:entity_properties",
+          "entity": "this",
+          "predicate": {
+            "minecraft:vehicle": {
+              "minecraft:entity_type": "#minecraft:boat"
+            }
+          }
+        }
+      }
+    ]
+  },
+  "exclusive_set": [
+    "teamlifebind:cave_fisher"
+  ]
+}

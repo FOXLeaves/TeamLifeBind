@@ -1,0 +1,45 @@
+{
+  "description": {
+    "translate": "enchantment.teamlifebind.trail_hound",
+    "fallback": "驰猎"
+  },
+  "supported_items": "minecraft:wolf_armor",
+  "weight": 1,
+  "max_level": 2,
+  "min_cost": {
+    "base": 9,
+    "per_level_above_first": 10
+  },
+  "max_cost": {
+    "base": 35,
+    "per_level_above_first": 10
+  },
+  "anvil_cost": 2,
+  "slots": [
+    "body"
+  ],
+  "effects": {
+    "minecraft:attributes": [
+      {
+        "attribute": "minecraft:movement_speed",
+        "amount": {
+          "type": "minecraft:linear",
+          "base": 0.1,
+          "per_level_above_first": 0.1
+        },
+        "operation": "add_multiplied_total",
+        "id": "teamlifebind:enchantment.trail_hound.movement_speed"
+      },
+      {
+        "attribute": "minecraft:step_height",
+        "amount": 0.5,
+        "operation": "add_value",
+        "id": "teamlifebind:enchantment.trail_hound.step_height"
+      }
+    ]
+  },
+  "exclusive_set": [
+    "teamlifebind:bloodhound",
+    "teamlifebind:pack_fangs"
+  ]
+}

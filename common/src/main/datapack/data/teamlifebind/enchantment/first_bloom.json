@@ -1,0 +1,97 @@
+{
+  "description": {
+    "translate": "enchantment.teamlifebind.first_bloom",
+    "fallback": "春醒"
+  },
+  "supported_items": "#minecraft:hoes",
+  "weight": 4,
+  "max_level": 1,
+  "min_cost": {
+    "base": 11,
+    "per_level_above_first": 0
+  },
+  "max_cost": {
+    "base": 31,
+    "per_level_above_first": 0
+  },
+  "anvil_cost": 2,
+  "slots": [
+    "mainhand"
+  ],
+  "effects": {
+    "minecraft:tick": [
+      {
+        "requirements": {
+          "type": "minecraft:all_of",
+          "terms": [
+            {
+              "type": "minecraft:entity_properties",
+              "entity": "this",
+              "predicate": {
+                "minecraft:periodic_tick": 40,
+                "minecraft:flags": {
+                  "is_sneaking": true,
+                  "is_on_ground": true
+                },
+                "minecraft:type_specific/player": {
+                  "gamemode": [
+                    "survival",
+                    "creative"
+                  ]
+                }
+              }
+            },
+            {
+              "type": "minecraft:location_check",
+              "predicate": {
+                "block": {
+                  "blocks": "minecraft:farmland"
+                }
+              }
+            },
+            {
+              "type": "minecraft:location_check",
+              "offsetY": 1,
+              "predicate": {
+                "block": {
+                  "blocks": [
+                    "minecraft:wheat",
+                    "minecraft:carrots",
+                    "minecraft:potatoes",
+                    "minecraft:beetroots"
+                  ],
+                  "state": {
+                    "age": "0"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "effect": {
+          "type": "minecraft:all_of",
+          "effects": [
+            {
+              "type": "minecraft:set_block_properties",
+              "offset": [0, 1, 0],
+              "properties": {
+                "age": "2"
+              },
+              "trigger_game_event": "minecraft:block_change"
+            },
+            {
+              "type": "minecraft:change_item_damage",
+              "amount": 1
+            },
+            {
+              "type": "minecraft:play_sound",
+              "sound": "minecraft:item.bone_meal.use",
+              "volume": 0.6,
+              "pitch": 1.1
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

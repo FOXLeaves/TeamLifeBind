@@ -221,9 +221,151 @@ public final class MagicRenderPearlProbe {
     static void attackEvent(long id,SpellDefinition spell,int phase,int mechanic,Vec3 origin,Vec3 end,float radius)throws Exception{
         clientData.setGameTime(level.gameTime);
         accept.invoke(null,packetCtor.newInstance(id,new UUID(99,100),Level.OVERWORLD.identifier(),spell.id(),0,phase,
-            mechanic,phase==1?8F:2F,phase==1?40:10,origin.x,origin.y,origin.z,end.x,end.y,end.z,radius));
+            mechanic,phase==1?8F:phase==3?7F:2F,phase==1?40:phase==3?27:18,origin.x,origin.y,origin.z,end.x,end.y,end.z,radius));
         production.getMethod("projection",Matrix4f.class).invoke(null,camera.projectionMatrix);
     }
+
+    static void combatPresentation(SpellDefinition spell, int offset, int phase, MagicMechanic mechanic,
+            Vec3 center, float radius, float age, int duration) throws Exception {
+        invoke("clear");
+        level.gameTime = 100;
+        clientData.setGameTime(100);
+        Vec3 end = center.add(0, .34, -1);
+        accept.invoke(null, packetCtor.newInstance(512L + offset, new UUID(99, 100), Level.OVERWORLD.identifier(),
+            spell.id(), 0, phase, mechanic.ordinal(), age, duration, center.x, center.y, center.z, end.x, end.y, end.z, radius));
+        production.getMethod("projection", Matrix4f.class).invoke(null, camera.projectionMatrix);
+    }
+
+    static void magicCombatReadability(Path out, String platform, net.minecraft.client.OptionInstance<Double> motion) throws Exception {
+        Class<?> payload = packetCtor.getDeclaringClass();
+        int ritual = payload.getField("RITUAL_OFFSET").getInt(null);
+        int health = payload.getField("HEALTH_IMPACT_OFFSET").getInt(null);
+        int shield = payload.getField("SHIELD_IMPACT_OFFSET").getInt(null);
+        int warning = payload.getField("TELEGRAPH_OFFSET").getInt(null);
+        int aim = payload.getField("AIM_OFFSET").getInt(null);
+        Vec3 floor = new Vec3(0, -4.2, -16);
+        int visibleStages = 0;
+        for (SpellDefinition spell : SpellCatalogue.all()) {
+            if (!spell.superTier()) continue;
+            byte[] previous = null;
+            for (int i = 0; i < spell.mechanics().size(); i++) {
+                var stage = spell.behaviour().stages().get(i);
+                combatPresentation(spell, ritual + i, 1, stage.mechanic(), floor, 6, 5, stage.durationTicks() + 2);
+                byte[] frame = render(0);
+                check(energy(frame) > 1000, "Ritual stage is visible: " + spell.id() + "/" + (i + 1));
+                check(energy(render(1)) == 0, "Ritual stage obeys voxel depth: " + spell.id() + "/" + (i + 1));
+                if (previous != null) check(pixelDifference(previous, frame) > 1000, "Active gates distinguish consecutive stages");
+                if (spell.id().equals("astral_annihilation") || spell.id().equals("apocalypse_lotus"))
+                    image(frame, out.resolve(spell.id() + "-stage-" + (i + 1) + ".png"));
+                previous = frame;
+                visibleStages++;
+            }
+        }
+
+        var spell = SpellCatalogue.byId("astral_annihilation");
+        combatPresentation(spell, 0, 0, spell.primaryMechanic(), floor, 6, 16, spell.castTicks());
+        byte[] forming = render(0);
+        combatPresentation(spell, 0, 0, spell.primaryMechanic(), floor, 6, spell.castTicks() - 6, spell.castTicks());
+        byte[] charged = render(0);
+        check(energy(forming) > 1000 && pixelDifference(forming, charged) > 1000, "Gates rise during the visible charge");
+        image(charged, out.resolve("astral-charge.png"));
+        motion.set(0D);
+        byte[] reduced = render(0);
+        check(energy(reduced) > 1000 && pixelDifference(charged, reduced) > 1000, "Screen Effects off keeps a lower-motion ritual outline");
+        motion.set(1D);
+        combatPresentation(spell, 32, 0, spell.primaryMechanic(), floor, 6, 3, 10);
+        byte[] release = render(0);
+        check(energy(release) > 1000 && pixelDifference(charged, release) > 1000, "The release pulse is distinct from a fully charged ritual");
+        image(release, out.resolve("astral-release.png"));
+        combatPresentation(spell, 0, 0, spell.primaryMechanic(), new Vec3(0, -1.5, 0), 4.8F, 75, spell.castTicks());
+        check(energy(render(0)) > 1000, "The ritual charge remains visible to a first-person caster inside the seal");
+
+        combatPresentation(spell, 32, 3, spell.mechanics().getLast(), floor, 7, 8, 42);
+        byte[] finish = render(0);
+        check(energy(finish) > 1000 && pixelDifference(charged, finish) > 1000, "The finale opens outward instead of repeating the charge");
+        image(finish, out.resolve("astral-finale.png"));
+        level.gameTime = 147;
+        check(energy(render(0)) == 0, "Finished ritual leaves no stale geometry");
+
+        Vec3 contact = new Vec3(0, -.8, -7);
+        spell = SpellCatalogue.byId("fire_bolt");
+        combatPresentation(spell, health, 2, MagicMechanic.BOLT, contact, 1.8F, 1, 13);
+        byte[] landed = render(0);
+        check(energy(landed) > 1000 && energy(render(1)) == 0, "A landed hit is visible and depth tested");
+        image(landed, out.resolve("health-contact.png"));
+        combatPresentation(spell, shield, 2, MagicMechanic.BOLT, contact, 1.8F, 1, 13);
+        byte[] absorbed = render(0);
+        check(energy(absorbed) > 1000 && pixelDifference(landed, absorbed) > 1000, "Absorption has a distinct silhouette");
+        image(absorbed, out.resolve("shield-contact.png"));
+        combatPresentation(spell, 32, 2, MagicMechanic.BOLT, contact, 1.8F, 1, 13);
+        check(pixelDifference(landed, render(0)) > 1000, "Block contact uses neither confirmed hit silhouette");
+
+        spell = SpellCatalogue.byId("earth_meteor");
+        combatPresentation(spell, warning, 1, MagicMechanic.METEOR, floor, (float) spell.radius(), 3, 26);
+        byte[] early = render(0);
+        combatPresentation(spell, warning, 1, MagicMechanic.METEOR, floor, (float) spell.radius(), 22, 26);
+        byte[] late = render(0);
+        check(energy(early) > 1000 && pixelDifference(early, late) > 1000 && energy(render(1)) == 0,
+            "Meteor warning advances along the floor and respects cover");
+        for (int y = 0; y < HEIGHT; y++) {
+            int left = (y * WIDTH + 1) * 4, right = (y * WIDTH + WIDTH - 2) * 4;
+            for (int channel = 0; channel < 3; channel++)
+                if (late[left + channel] != 0 || late[right + channel] != 0)
+                    throw new AssertionError("The meteor engraving must not streak across the horizon");
+        }
+        image(late, out.resolve("earth-meteor-warning.png"));
+        combatPresentation(spell, aim, 1, MagicMechanic.METEOR, new Vec3(0, -2.0, -8), 1.4F, 7, spell.castTicks());
+        byte[] aimMarker = render(0);
+        check(energy(aimMarker) > 1000 && energy(render(1)) == 0, "The private aim marker is visible and stays behind cover");
+        combatPresentation(spell, warning, 1, MagicMechanic.METEOR, new Vec3(0, -2.0, -8), 1.4F, 7, 26);
+        check(pixelDifference(aimMarker, render(0)) > 1000, "Aim and imminent impact have different silhouettes at the same scale");
+        image(aimMarker, out.resolve("meteor-aim.png"));
+        anchoredRitualAim(aim, ritual);
+        System.out.println("PRODUCTION_MAGIC_COMBAT=" + platform + " RITUAL_STAGES=" + visibleStages
+            + " HP_SHIELD_AND_TERRAIN_DISTINCT=true REDUCED_MOTION=true");
+    }
+
+    static void anchoredRitualAim(int aim, int ritual) throws Exception {
+        SpellDefinition ward = SpellCatalogue.byId("dawn_resurrection");
+        UUID local = new UUID(99, 100);
+        Vec3 feet = new Vec3(-2, -2, -8);
+        Vec3 anchor = new Vec3(0, -2, -8);
+        player.setUUID(local);
+        set(player, "level", clientLevel);
+        set(clientLevel, "players", new ArrayList<>(List.of(player)));
+        set(minecraft, "player", player);
+        try {
+            movePlayer(feet, feet);
+            combatPresentation(ward, aim, 1, MagicMechanic.SHIELD, anchor, 1.4F, 8, ward.castTicks());
+            byte[] initial = render(0);
+            movePlayer(feet, feet.add(4, 0, 0));
+            check(energy(initial) > 1000 && pixelDifference(initial, render(0)) == 0,
+                "A ward ritual's aim marker stays at the transmitted world point when its caster moves");
+
+            Method progress = production.getDeclaredMethod("localRitual", Minecraft.class);
+            progress.setAccessible(true);
+            check(progress.invoke(null, minecraft) == null, "Aim remains distinct from any active ritual stage");
+            var stage = ward.behaviour().stages().getFirst();
+            accept.invoke(null, packetCtor.newInstance(1024L + ritual, local, Level.OVERWORLD.identifier(),
+                ward.id(), 0, 1, stage.mechanic().ordinal(), 5F, stage.durationTicks() + 2,
+                0D, -2D, -8D, 0D, -1D, -9D, 4.8F));
+            SpellDefinition bolt = SpellCatalogue.byId("fire_bolt");
+            for (int i = 0; i < 30; i++) {
+                accept.invoke(null, packetCtor.newInstance(2048L + i * 256L, new UUID(2, i), Level.OVERWORLD.identifier(),
+                    bolt.id(), 0, 1, MagicMechanic.BOLT.ordinal(), 2F, 15,
+                    0D, -2D, -8D, 0D, -1D, -9D, 1F));
+            }
+            check(scenes.size() == 24 && scenes.containsKey(512L + aim), "Scene pressure preserves the caster's aim within the fixed budget");
+            var active = (MagicRitualProgress) progress.invoke(null, minecraft);
+            check(active != null && active.spell() == ward && active.stageNumber() == 1 && active.mechanic() == MagicMechanic.SHIELD
+                && active.remainingTicks() == stage.durationTicks() - 4, "Stage progress survives scene pressure and uses server time");
+        } finally {
+            invoke("clear");
+            set(clientLevel, "players", new ArrayList<>());
+            set(minecraft, "player", null);
+        }
+    }
+
     /** The user's camera is inside a cast volume while a second volume carries the attack. */
     static void attackStages(Path out,String platform)throws Exception{
         SpellDefinition spell=SpellCatalogue.byId("lightning_beam");
@@ -248,7 +390,7 @@ public final class MagicRenderPearlProbe {
             var operators=new com.google.gson.JsonArray();
             for(MagicMechanic mechanic:entry.mechanics()){
               var operator=new com.google.gson.JsonObject();operator.addProperty("mechanic",mechanic.name());
-              for(int phase:new int[]{1,2}){
+              for(int phase:new int[]{1,2,3}){
                 invoke("clear");attackEvent(256,entry,0,feet,feet.add(0,0,-1),2.4F);
                 boolean segment=phase==1&&Set.of(0,1,2,5,10,16,17).contains(mechanic.ordinal());
                 Vec3 attackOrigin=new Vec3(segment?-2:0,-1.2,-8),attackEnd=segment?new Vec3(2,-.2,-8):attackOrigin;
@@ -256,7 +398,7 @@ public final class MagicRenderPearlProbe {
                 byte[] both=render(0);scenes.remove(512L);byte[] onlyCast=render(0);
                 long contribution=pixelDifference(both,onlyCast);minimum=java.lang.Math.min(minimum,contribution);
                 check(contribution>1000,"Attack stage hidden by cast: "+entry.id()+":"+mechanic+" phase="+phase+" RGB="+contribution);
-                operator.addProperty(phase==1?"travelAddedRgb":"impactAddedRgb",contribution);stageCount++;
+                operator.addProperty(switch(phase){case 1->"travelAddedRgb";case 2->"impactAddedRgb";default->"finishAddedRgb";},contribution);stageCount++;
                 if(entry.id().equals("fire_bolt")||entry.id().equals("lightning_beam")||entry.id().equals("oceanic_judgement"))
                     image(both,out.resolve(platform+"-"+entry.id()+"-"+mechanic.name().toLowerCase(Locale.ROOT)+"-phase-"+phase+".png"));
               }
@@ -720,7 +862,7 @@ public final class MagicRenderPearlProbe {
         production.getMethod("render",GameRenderer.class).invoke(null,renderer);
         check(!(boolean)field("failed"),"Production shader renderer disabled itself after an exception");
         try(var readback=device.createBuffer(()->"magic regression readback",GpuBuffer.USAGE_COPY_DST|GpuBuffer.USAGE_MAP_READ,WIDTH*HEIGHT*4)){
-            encoder=device.createCommandEncoder();encoder.copyTextureToBuffer(target.getColorTexture(),readback,0,()->{},0);
+            encoder=device.createCommandEncoder();encoder.copyTextureToBuffer(target.getColorTexture(),readback,0,0);
             try(var fence=encoder.createFence()){encoder.submit();check(fence.awaitCompletion(5_000_000_000L),"GPU readback timeout");}
             try(var mapping=readback.map(true,false)){byte[] bytes=new byte[WIDTH*HEIGHT*4];mapping.data().get(bytes);return bytes;}
         }
@@ -728,7 +870,7 @@ public final class MagicRenderPearlProbe {
     static long radiance()throws Exception{
         TextureTarget effect=(TextureTarget)field("effectTarget");int size=effect.width*effect.height*8;
         try(var readback=device.createBuffer(()->"magic HDR regression readback",GpuBuffer.USAGE_COPY_DST|GpuBuffer.USAGE_MAP_READ,size)){
-            var encoder=device.createCommandEncoder();encoder.copyTextureToBuffer(effect.getColorTexture(),readback,0,()->{},0);
+            var encoder=device.createCommandEncoder();encoder.copyTextureToBuffer(effect.getColorTexture(),readback,0,0);
             try(var fence=encoder.createFence()){encoder.submit();check(fence.awaitCompletion(5_000_000_000L),"HDR GPU readback timeout");}
             try(var mapping=readback.map(true,false)){long value=0;var bytes=mapping.data();for(int i=0;i<size;i++)if(i%8<6)value+=Byte.toUnsignedInt(bytes.get(i));return value;}
         }
@@ -812,7 +954,8 @@ public final class MagicRenderPearlProbe {
                     if(suppressDelivery&&location.getPath().endsWith("world_detail.fsh"))
                         return Optional.of(new Resource(null,()->new java.io.ByteArrayInputStream(Files.readString(path)
                             .replace("light+=deliveryDetail(","light+=0.0*deliveryDetail(")
-                            .replace("accent+=exaltedDetail(","accent+=0.0*exaltedDetail(").getBytes(java.nio.charset.StandardCharsets.UTF_8))));
+                            .replace("accent+=exaltedDetail(","accent+=0.0*exaltedDetail(")
+                            .replace("accents=ritualCrown(","accents=0.0*ritualCrown(").getBytes(java.nio.charset.StandardCharsets.UTF_8))));
                     if(isolateDetails&&location.getPath().endsWith("magic_volume.fsh"))
                         return Optional.of(new Resource(null,()->new java.io.ByteArrayInputStream((Files.readString(path).replace("void main()", "void bodyMain()")+"\nvoid main(){fragColor=vec4(0);}\n").getBytes(java.nio.charset.StandardCharsets.UTF_8))));
                     if(isolateDetails&&location.getPath().endsWith("world_detail.fsh"))
@@ -882,6 +1025,15 @@ public final class MagicRenderPearlProbe {
             if(Boolean.getBoolean("tlb.probe.deliveryDetails")){
                 deliveryDetails(out,platform);invoke("close");target.destroyBuffers();
                 System.out.println("PASS delivery details "+platform+" assertions="+assertions);return;
+            }
+            if(Boolean.getBoolean("tlb.probe.magicCombatReadability")){
+                var options = (net.minecraft.client.Options) unsafe.allocateInstance(net.minecraft.client.Options.class);
+                var motion = new net.minecraft.client.OptionInstance<>("options.screenEffectScale", net.minecraft.client.OptionInstance.noTooltip(),
+                    (label, value) -> label, net.minecraft.client.OptionInstance.UnitDouble.INSTANCE, 1D, net.minecraft.client.OptionInstance.NO_ACTION);
+                set(options, "screenEffectScale", motion);
+                set(minecraft, "options", options);
+                magicCombatReadability(out,platform,motion);invoke("close");target.destroyBuffers();
+                System.out.println("PASS magic combat readability "+platform+" assertions="+assertions);return;
             }
             if(Boolean.getBoolean("tlb.probe.attackStages")){
                 attackStages(out,platform);invoke("close");target.destroyBuffers();

@@ -1,0 +1,96 @@
+{
+  "type": "minecraft:notice",
+  "title": "玩法搭配 · 修路赶路",
+  "external_title": "修路赶路",
+  "body": [
+    {
+      "type": "minecraft:plain_message",
+      "contents": {
+        "text": "",
+        "extra": [
+          "手持拓径锹，在露空的草方块、泥土或砂土上潜行铺路。穿驿行靴走上土径即可加速。"
+        ]
+      },
+      "width": 246
+    },
+    {
+      "type": "minecraft:plain_message",
+      "contents": {
+        "text": "",
+        "extra": [
+          "每本 I 级书各需普通书一本居中、左右各一块青金石块，四角留空。"
+        ]
+      },
+      "width": 246
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:enchanted_book"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.trailblazer",
+              "fallback": "拓径"
+            },
+            " · 锹\n上格放 ",
+            {
+              "translate": "item.minecraft.clay_ball",
+              "fallback": "黏土球",
+              "color": "gold"
+            },
+            "，下格放 ",
+            {
+              "translate": "item.minecraft.brick",
+              "fallback": "红砖",
+              "color": "gold"
+            },
+            "。"
+          ]
+        },
+        "width": 246
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "minecraft:enchanted_book"
+      },
+      "description": {
+        "contents": {
+          "text": "",
+          "extra": [
+            {
+              "translate": "enchantment.teamlifebind.wayfarer",
+              "fallback": "驿行"
+            },
+            " · 靴子\n上格放 ",
+            {
+              "translate": "item.minecraft.leather",
+              "fallback": "皮革",
+              "color": "gold"
+            },
+            "，下格放 ",
+            {
+              "translate": "block.minecraft.bricks",
+              "fallback": "红砖块",
+              "color": "gold"
+            },
+            "。"
+          ]
+        },
+        "width": 246
+      }
+    }
+  ],
+  "action": {
+    "label": "返回附魔图鉴",
+    "action": {
+      "type": "minecraft:show_dialog",
+      "dialog": "teamlifebind:field_guide"
+    }
+  }
+}

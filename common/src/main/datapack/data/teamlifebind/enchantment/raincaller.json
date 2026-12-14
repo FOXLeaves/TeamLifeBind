@@ -1,0 +1,53 @@
+{
+  "description": {
+    "translate": "enchantment.teamlifebind.raincaller",
+    "fallback": "听雨"
+  },
+  "supported_items": "#minecraft:enchantable/fishing",
+  "weight": 4,
+  "max_level": 2,
+  "min_cost": {
+    "base": 7,
+    "per_level_above_first": 11
+  },
+  "max_cost": {
+    "base": 27,
+    "per_level_above_first": 11
+  },
+  "anvil_cost": 2,
+  "slots": [
+    "mainhand"
+  ],
+  "effects": {
+    "minecraft:fishing_luck_bonus": [
+      {
+        "requirements": {
+          "type": "minecraft:all_of",
+          "terms": [
+            {
+              "type": "minecraft:weather_check",
+              "raining": true
+            },
+            {
+              "type": "minecraft:entity_properties",
+              "entity": "this",
+              "predicate": {
+                "minecraft:location": {
+                  "can_see_sky": true
+                }
+              }
+            }
+          ]
+        },
+        "effect": {
+          "type": "minecraft:add",
+          "value": {
+            "type": "minecraft:linear",
+            "base": 1,
+            "per_level_above_first": 1
+          }
+        }
+      }
+    ]
+  }
+}

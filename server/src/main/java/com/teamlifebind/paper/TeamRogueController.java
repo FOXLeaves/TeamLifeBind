@@ -26,6 +26,7 @@ final class TeamRogueController {
     private final TeamLifeBindPaperPlugin plugin;
     private final TeamPveController encounter;
     private final RogueRun run = new RogueRun();
+    private final com.teamlifebind.common.RogueReplay replay = new com.teamlifebind.common.RogueReplay();
     private final RogueBallot ballot = new RogueBallot();
     private final java.util.Map<java.util.UUID, OfferNotice> announcedOffers = new java.util.HashMap<>();
     private long lastPulse = -1L;
@@ -35,10 +36,42 @@ final class TeamRogueController {
     RogueBallot ballot() { return ballot; }
     void start(int participants) {
         ballot.clear(); announcedOffers.clear(); lastPulse = -1L;
-        run.start(java.util.concurrent.ThreadLocalRandom.current().nextLong(), participants, plugin.campaigns().rules().pveDifficulty());
+        run.start(replay.take(java.util.concurrent.ThreadLocalRandom.current()::nextLong), participants, plugin.campaigns().rules().pveDifficulty());
         offer();
     }
     void afterWave(int wave) { if (run.advanceAfterWave(wave) && run.waitingForChoice()) offer(); }
+    String nextCode() { return replay.code(); }
+
+    void replay(Player player, String code) {
+        if (!player.hasPermission("teamlifebind.admin")) { message(player, "command.no_permission"); return; }
+        if (plugin.playMode() != PlayMode.RG) { message(player, "rg.replay.mode"); return; }
+        if (plugin.hasActiveMatchSession() && !encounter.state().completed() && !encounter.state().failed()) {
+            message(player, "config.campaign.active_round"); return;
+        }
+        if (code == null) {
+            player.closeInventory();
+            String dialog = replay.dialog(plugin.text(player, "rg.replay.input"), plugin.text(player, "rg.replay.code"),
+                value -> new com.google.gson.JsonPrimitive(value).toString());
+            String name = new com.google.gson.JsonPrimitive(player.getName()).toString();
+            Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "minecraft:dialog show @a[name=" + name + ",limit=1] " + dialog);
+        } else if (!replay.select(code)) {
+            message(player, "rg.replay.invalid");
+        } else {
+            message(player, replay.code().isEmpty() ? "rg.replay.random" : "rg.replay.queued", replay.code());
+        }
+    }
+
+    void result(Player player) {
+        String code = Long.toUnsignedString(run.seed(), 16);
+        message(player, "rg.result", code, run.totalRelics());
+        if (player.hasPermission("teamlifebind.admin")) {
+            var again = new net.md_5.bungee.api.chat.TextComponent(plugin.text(player, "rg.replay.again"));
+            again.setUnderlined(true);
+            again.setClickEvent(new net.md_5.bungee.api.chat.ClickEvent(net.md_5.bungee.api.chat.ClickEvent.Action.RUN_COMMAND,
+                "/tlb rg replay " + code));
+            player.spigot().sendMessage(again);
+        }
+    }
     private boolean eligible(Player player) {
         return run.active() && plugin.playMode() == PlayMode.RG && plugin.isUtilityParticipant(player) && encounter.inArena(player);
     }

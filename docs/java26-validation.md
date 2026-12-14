@@ -1,5 +1,14 @@
 # Java 26 迁移验证
 
+## 2026-12-12 · Minecraft 26.4
+
+构建和运行仍使用 Java 26。四端已通过 `bundleRelease` 和 `scripts/verify-release-bundle.py`，加载器与资源包格式见[本次升级依据](upgrade-research.md)。[安装说明](install-0.7.0.md)列出了各端依赖及 Forge 的 JVM 参数。
+
+- Fabric 实测了 84 个标准界面场景和 18 个对局菜单场景，进入单人存档并连接本地测试服。联机覆盖物品操作、配方、工作站、聊天、法术切换和 HUD 编辑。
+- Forge、NeoForge 各检查了三种窗口尺寸的主菜单。两端的世界内交互和 Paper 插件开服尚未在这轮复测。
+
+## 2026-10-12 · Minecraft 26.3 历史记录
+
 迁移日期：2026-10-12（Asia/Hong_Kong）。Minecraft 保持 **26.3**，游戏内与四端元数据显示版本保持 **0.1.2**，内部构建编号保持 **0.7.0**。此前 Java 25 的完整玩法测试保留在 [原验证记录](gameplay-validation-0.7.0.md)；本页只记录本轮 Java 26 检查。
 
 ## 当前配置

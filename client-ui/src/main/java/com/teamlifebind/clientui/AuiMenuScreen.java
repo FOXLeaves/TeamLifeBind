@@ -42,10 +42,10 @@ public final class AuiMenuScreen extends AbstractContainerScreen<ChestMenu> impl
         var slot = menu.getSlot(entry.slot());
         // A server update between mouse-down and mouse-up invalidates the old button.
         if (!AuiMenuPage.visible(slot.getItem()) || !ItemStack.matches(slot.getItem(), entry.stack())) return;
-        slotClicked(slot, entry.slot(), button, ContainerInput.PICKUP);
+        slotClicked(null, entry.slot(), button, ContainerInput.PICKUP);
     }
-    @Override public void extractBackground(GuiGraphicsExtractor graphics, int x, int y, float tick) {}
-    @Override public void extractRenderState(GuiGraphicsExtractor graphics, int x, int y, float tick) { update(); page.render(graphics, x, y); }
+    @Override public void extractBackground(GuiGraphicsExtractor graphics) {}
+    @Override public void extractRenderState(GuiGraphicsExtractor graphics) { update(); page.render(graphics, graphics.mouseX(), graphics.mouseY()); }
     @Override public boolean mouseClicked(MouseButtonEvent event, boolean twice) { return page.mouse(event, true); }
     @Override public boolean mouseReleased(MouseButtonEvent event) { return page.mouse(event, false); }
     @Override public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) { return true; }

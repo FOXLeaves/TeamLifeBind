@@ -50,6 +50,7 @@ public final class CommonRegressionTest {
         assertions += CampaignRegressionTest.run();
         assertions += PlayModeRegressionTest.run();
         assertions += RogueRegressionTest.run();
+        testRogueReplayAndWipeOutcomes();
         assertions += GunRegressionTest.run();
         assertions += GunPresentationRegressionTest.run();
         assertions += MagicRegressionTest.run();
@@ -66,6 +67,27 @@ public final class CommonRegressionTest {
         assertThrows(IllegalArgumentException.class, () -> new GameOptions(33, HealthPreset.ONE_HEART));
         assertEquals(HealthPreset.HALF_ROW, HealthPreset.fromString(" half_row "));
         assertEquals(HealthPreset.ONE_HEART, HealthPreset.fromString("unknown"));
+    }
+
+    private static void testRogueReplayAndWipeOutcomes() {
+        RogueReplay replay = new RogueReplay();
+        assertEquals(true, replay.select("FFFFFFFFFFFFFFFF"));
+        for (String invalid : List.of("", "-1", "+1", "00000000000000000", "1 2", "0x12")) {
+            assertEquals(false, replay.select(invalid));
+            assertEquals("ffffffffffffffff", replay.code());
+        }
+        assertEquals(-1L, replay.take(() -> { throw new AssertionError("selected seed must win"); }));
+        assertEquals(17L, replay.take(() -> 17));
+        assertEquals(true, replay.select("0000"));
+        assertEquals(0L, replay.take(() -> 17));
+        assertEquals(true, replay.select("a"));
+        assertEquals(true, replay.select("random"));
+        assertEquals("", replay.code());
+        var lastCredit = new RoundCampaignState.WipeResult(true, 1, 0, false);
+        assertEquals("match.wipe.credit", lastCredit.outcomeKey(true, false));
+        assertEquals("match.wipe.respawn", lastCredit.outcomeKey(false, false));
+        assertEquals("match.wipe.spectator", lastCredit.outcomeKey(false, true));
+        assertEquals("match.wipe.eliminated", new RoundCampaignState.WipeResult(true, 1, 0, true).outcomeKey(true, true));
     }
 
     private static void testMatchPace() {
@@ -642,9 +664,25 @@ public final class CommonRegressionTest {
             testPresetTranslationContracts(initial);
             testCampaignTranslationContracts(initial);
             testGunTranslationContracts(initial);
+            testSpellBookText(initial);
             testPresetTranslationContracts(TeamLifeBindLanguage.load(directory, "zh_cn", warnings::add));
             testCampaignTranslationContracts(TeamLifeBindLanguage.load(directory, "zh_cn", warnings::add));
             testGunTranslationContracts(TeamLifeBindLanguage.load(directory, "zh_cn", warnings::add));
+            testSpellBookText(TeamLifeBindLanguage.load(directory, "zh_cn", warnings::add));
+            for (var old : java.util.Map.of(
+                    "en_us", "[TLB] Selected {0} in test slot {1}. Hold the grimoire to cast. Test progression is temporary.",
+                    "zh_cn", "[TLB] 测试槽 {1} 已选择 {0}。主手持总魔典施法；测试记录仅临时保存。").entrySet()) {
+                String key = "magic.dev.test.started";
+                Path file = directory.resolve("lang/" + old.getKey() + ".properties");
+                String original = Files.readString(file);
+                String expected = TeamLifeBindLanguage.load(directory, old.getKey(), warnings::add).text(key);
+                Files.writeString(file, key + "=" + old.getValue());
+                assertEquals(expected, TeamLifeBindLanguage.load(directory, old.getKey(), warnings::add).text(key));
+                assertEquals(key + "=" + old.getValue(), Files.readString(file));
+                Files.writeString(file, key + "=My server | {0}");
+                assertEquals("My server | Ice", TeamLifeBindLanguage.load(directory, old.getKey(), warnings::add).text(key, "Ice"));
+                Files.writeString(file, original);
+            }
             Files.writeString(directory.resolve("lang/fi.properties"), "team.label=Custom {0}\n", StandardCharsets.UTF_8);
             Locale.setDefault(Locale.forLanguageTag("tr-TR"));
             assertEquals("Custom 3", TeamLifeBindLanguage.load(directory, "FI", warnings::add).teamLabel(3));
@@ -796,6 +834,38 @@ public final class CommonRegressionTest {
             assertTrue(language.text(nativeLoreKey, "R").contains("\n"), "Native lore supplies actual separate tooltip lines.");
         }
         assertTrue(language.text("book.weapons.page1").contains("\n"), "Weapon book page uses actual line breaks.");
+    }
+
+    private static void testSpellBookText(TeamLifeBindLanguage language) {
+        for (SpellDefinition spell : SpellCatalogue.all()) {
+            List<SpellBookText.Line> lines = SpellBookText.lore(spell, language::text);
+            assertTrue(lines.size() <= 14, spell.id() + " tooltip has " + lines.size() + " lines");
+            for (var line : lines) {
+                int columns = line.text().codePoints().map(point -> point < 0x2E80 ? 1 : 2).sum();
+                assertTrue(columns <= 44, spell.id() + " tooltip extends past its column budget");
+            }
+            assertTrue(lines.getLast().text().equals("/tlb magic inspect " + spell.id()), spell.id() + " links to its spell inspection command");
+            assertEquals(spell.superTier(), lines.stream().anyMatch(line -> line.tone() == SpellBookText.Tone.RITUAL));
+            List<String> reference = SpellBookText.reference(spell, language::text);
+            assertTrue(reference.contains(language.text("magic.book.description", spell.zhDescription(), spell.enDescription())),
+                spell.id() + " inspection preserves detailed rule text");
+            if (spell.superTier()) {
+                for (int stage = 1; stage <= spell.mechanics().size(); stage++) {
+                    String prefix = stage + "/" + spell.mechanics().size() + "  ·  ";
+                    assertTrue(reference.stream().anyMatch(line -> line.startsWith(prefix) && line.contains("❤")),
+                        spell.id() + " provides per-target damage for stage " + stage);
+                }
+            }
+        }
+        var meteor = SpellBookText.strongestStrike(SpellCatalogue.byId("fire_meteor"));
+        assertEquals(MagicMechanic.METEOR, meteor.mechanic());
+        assertEquals(43.5, meteor.healthPoints());
+        var astral = SpellBookText.strongestStrike(SpellCatalogue.byId("astral_annihilation"));
+        assertEquals(MagicMechanic.MARK, astral.mechanic());
+        assertEquals(174.0, astral.healthPoints());
+        var dawn = SpellBookText.reference(SpellCatalogue.byId("dawn_resurrection"), language::text);
+        assertTrue(dawn.stream().anyMatch(line -> line.startsWith("3/3") && line.contains("12.8 ❤")),
+            "Dawn Rebirth shows each of its three siphon pulses, not their total");
     }
 
     private static void testBundledLanguageParity() throws IOException {

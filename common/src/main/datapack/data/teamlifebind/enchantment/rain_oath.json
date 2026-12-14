@@ -1,0 +1,43 @@
+{
+  "description": {
+    "translate": "enchantment.teamlifebind.rain_oath",
+    "fallback": "雨誓"
+  },
+  "supported_items": "#minecraft:enchantable/trident",
+  "weight": 1,
+  "max_level": 2,
+  "min_cost": {
+    "base": 9,
+    "per_level_above_first": 10
+  },
+  "max_cost": {
+    "base": 35,
+    "per_level_above_first": 10
+  },
+  "anvil_cost": 2,
+  "slots": [
+    "mainhand"
+  ],
+  "effects": {
+    "minecraft:trident_return_acceleration": [
+      {
+        "effect": {
+          "type": "minecraft:add",
+          "value": {
+            "type": "minecraft:linear",
+            "base": 2,
+            "per_level_above_first": 2
+          }
+        },
+        "requirements": {
+          "type": "minecraft:weather_check",
+          "raining": true
+        }
+      }
+    ]
+  },
+  "exclusive_set": [
+    "minecraft:loyalty",
+    "minecraft:riptide"
+  ]
+}

@@ -97,7 +97,7 @@ final class ArchiveScreenMotionProbe {
                 if(!returning){
                     oldUi=newUi;
                     oldEffectId=AuiInkEffect.lastEffectId();
-                    ArchivePresenter.key(mc.gui.screen(),new KeyEvent(InputConstants.KEY_ESCAPE,0,0));
+                    ArchivePresenter.key(mc.gui.screen(),new KeyEvent(InputConstants.KEY_ESCAPE,0,0, false));
                     check(mc.gui.screen()==title,"Escape did not immediately execute native navigation");
                     check(AuiScreenTransitions.frame().direction()<0,"Return wipe did not reverse its direction");
                     returning=true;captures=0;return false;
@@ -107,7 +107,7 @@ final class ArchiveScreenMotionProbe {
             return false;
         }
         AuiScreenTransitions.clockForTest(null);
-        var motionKey=new KeyEvent(InputConstants.KEY_M,0,InputConstants.MOD_CONTROL|InputConstants.MOD_SHIFT);
+        var motionKey=new KeyEvent(InputConstants.KEY_M,0,InputConstants.MOD_CONTROL|InputConstants.MOD_SHIFT, false);
         ArchivePresenter.key(mc.gui.screen(),motionKey);check(!AuiMenuSettings.motion(),"Motion shortcut did not disable animation");
         ArchivePresenter.key(mc.gui.screen(),motionKey);check(AuiMenuSettings.motion(),"Motion shortcut did not restore animation");
         mc.gui.setScreen(new OptionsScreen(title,mc.options));

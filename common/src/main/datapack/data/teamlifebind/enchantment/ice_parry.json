@@ -1,0 +1,28 @@
+{
+  "description": {
+    "translate": "enchantment.teamlifebind.ice_parry",
+    "fallback": "冻返"
+  },
+  "supported_items": "minecraft:shield",
+  "weight": 1,
+  "max_level": 1,
+  "min_cost": {
+    "base": 9,
+    "per_level_above_first": 0
+  },
+  "max_cost": {
+    "base": 35,
+    "per_level_above_first": 0
+  },
+  "anvil_cost": 2,
+  "slots": [
+    "hand"
+  ],
+  "effects": {},
+  "exclusive_set": [
+    "teamlifebind:shield_riposte",
+    "teamlifebind:rolling_guard",
+    "teamlifebind:guard_pulse",
+    "teamlifebind:clear_guard"
+  ]
+}

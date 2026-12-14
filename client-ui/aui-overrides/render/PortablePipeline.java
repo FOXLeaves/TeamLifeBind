@@ -1,8 +1,8 @@
 package com.sighs.apricityui.render;
 
 import com.mojang.renderpearl.api.pipeline.ColorTargetState;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
-import com.mojang.renderpearl.api.vertex.VertexFormat;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import java.util.Optional;
 
 /** 26.3 vanilla equivalent of NeoForge's toBuilder, preserving all material state. */
